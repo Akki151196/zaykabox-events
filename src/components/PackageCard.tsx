@@ -1,0 +1,48 @@
+import { Link } from "react-router-dom";
+import { Users, Leaf, Drumstick } from "lucide-react";
+import { PackageData } from "@/data/mockData";
+import { Badge } from "@/components/ui/badge";
+
+const PackageCard = ({ pkg }: { pkg: PackageData }) => {
+  return (
+    <Link
+      to={`/packages/${pkg.id}`}
+      className="group bg-card rounded-2xl overflow-hidden border shadow-sm hover:shadow-xl transition-all duration-300 hover:-translate-y-1"
+    >
+      <div className="relative h-52 overflow-hidden">
+        <img
+          src={pkg.image}
+          alt={pkg.name}
+          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+          loading="lazy"
+        />
+        <div className="absolute top-3 left-3 flex gap-2">
+          <Badge className={pkg.isVeg ? "bg-green-600 text-primary-foreground" : "bg-primary text-primary-foreground"}>
+            {pkg.isVeg ? <Leaf className="h-3 w-3 mr-1" /> : <Drumstick className="h-3 w-3 mr-1" />}
+            {pkg.isVeg ? "Veg" : "Non-Veg"}
+          </Badge>
+        </div>
+        <div className="absolute bottom-3 right-3 bg-card/90 backdrop-blur-sm rounded-lg px-3 py-1.5">
+          <span className="text-lg font-bold text-primary">₹{pkg.pricePerPerson}</span>
+          <span className="text-xs text-muted-foreground">/person</span>
+        </div>
+      </div>
+
+      <div className="p-5 space-y-3">
+        <h3 className="text-lg font-display font-bold group-hover:text-primary transition-colors">{pkg.name}</h3>
+        <p className="text-sm text-muted-foreground line-clamp-2">{pkg.description}</p>
+        <div className="flex items-center gap-4 text-sm text-muted-foreground">
+          <div className="flex items-center gap-1">
+            <Users className="h-4 w-4" />
+            <span>{pkg.minGuests}–{pkg.maxGuests}</span>
+          </div>
+          <div className="flex items-center gap-1">
+            <span>{pkg.menuItems.length} items</span>
+          </div>
+        </div>
+      </div>
+    </Link>
+  );
+};
+
+export default PackageCard;
