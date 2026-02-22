@@ -25,8 +25,8 @@ export const occasions = [
 
 export const serviceTypes = [
   { 
-    id: "ninja-box", 
-    name: "NinjaBox", 
+    id: "zayka-box", 
+    name: "ZaykaBox", 
     description: "Premium meal boxes delivered for small gatherings (10-25 guests)", 
     icon: "📦",
     features: ["Eco-friendly packaging", "Individual portions", "No service required"]

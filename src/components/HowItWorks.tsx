@@ -2,7 +2,7 @@ import { MapPin, CalendarCheck, UtensilsCrossed, PartyPopper } from "lucide-reac
 
 const steps = [
   { icon: MapPin, title: "Select City", desc: "Choose your location to see local availability" },
-  { icon: UtensilsCrossed, title: "Choose Service", desc: "Select NinjaBox, Buffet, or Live Service" },
+  { icon: UtensilsCrossed, title: "Choose Service", desc: "Select ZaykaBox, Buffet, or Live Service" },
   { icon: CalendarCheck, title: "Customize Menu", desc: "Pick your items and see instant pricing" },
   { icon: PartyPopper, title: "Book & Enjoy", desc: "Confirm your order and leave the rest to us" },
 ];
