@@ -1,41 +1,226 @@
 import { useQuery } from "@tanstack/react-query";
-import { Package, MapPin, ShoppingCart, CreditCard } from "lucide-react";
+import { Package, MapPin, ShoppingCart, CreditCard, TrendingUp, AlertTriangle, IndianRupee, Download } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 
-const statCards = [
-  { label: "Orders", icon: ShoppingCart, key: "orders", color: "bg-blue-500" },
-  { label: "Packages", icon: Package, key: "packages", color: "bg-green-500" },
-  { label: "Locations", icon: MapPin, key: "locations", color: "bg-purple-500" },
-  { label: "Payments", icon: CreditCard, key: "payments", color: "bg-orange-500" },
-];
+const statusColors: Record<string, string> = {
+  pending: "bg-yellow-100 text-yellow-800",
+  confirmed: "bg-blue-100 text-blue-800",
+  preparing: "bg-purple-100 text-purple-800",
+  delivered: "bg-green-100 text-green-800",
+  cancelled: "bg-red-100 text-red-800",
+};
 
 const Dashboard = () => {
-  const { data: orders } = useQuery({ queryKey: ["/api/orders"], queryFn: () => fetch("/api/orders").then(r => r.json()) });
-  const { data: packages } = useQuery({ queryKey: ["/api/packages"], queryFn: () => fetch("/api/packages").then(r => r.json()) });
-  const { data: cities } = useQuery({ queryKey: ["/api/cities"], queryFn: () => fetch("/api/cities").then(r => r.json()) });
-  const { data: payments } = useQuery({ queryKey: ["/api/payments"], queryFn: () => fetch("/api/payments").then(r => r.json()) });
+  const { data: stats, isLoading } = useQuery<any>({
+    queryKey: ["/api/stats"],
+  });
 
-  const counts: Record<string, number> = {
-    orders: orders?.length ?? 0,
-    packages: packages?.length ?? 0,
-    locations: cities?.length ?? 0,
-    payments: payments?.length ?? 0,
-  };
+  if (isLoading) {
+    return (
+      <div className="space-y-6">
+        <h1 className="text-3xl font-display font-bold" data-testid="text-dashboard-title">Admin Dashboard</h1>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {[1, 2, 3, 4].map(i => (
+            <div key={i} className="bg-background rounded-2xl border border-border p-6 animate-pulse h-24" />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  const statCards = [
+    { label: "Total Orders", value: stats?.totalOrders || 0, icon: ShoppingCart, color: "bg-blue-500" },
+    { label: "Packages", value: stats?.totalPackages || 0, icon: Package, color: "bg-green-500" },
+    { label: "Locations", value: stats?.totalLocations || 0, icon: MapPin, color: "bg-purple-500" },
+    { label: "Payments", value: stats?.totalPayments || 0, icon: CreditCard, color: "bg-orange-500" },
+  ];
+
+  const revenueCards = [
+    { label: "Total Revenue", value: stats?.totalRevenue || 0, color: "text-foreground" },
+    { label: "Collected", value: stats?.collectedRevenue || 0, color: "text-green-600" },
+    { label: "Pending", value: stats?.pendingRevenue || 0, color: "text-yellow-600" },
+  ];
+
+  const statusBreakdown = stats?.statusBreakdown || {};
+  const popularPackages = stats?.popularPackages || [];
+  const recentOrders = stats?.recentOrders || [];
+  const monthlyRevenue = stats?.monthlyRevenue || {};
+  const months = Object.keys(monthlyRevenue).sort();
 
   return (
-    <div>
-      <h1 className="text-3xl font-display font-bold mb-8" data-testid="text-dashboard-title">Admin Dashboard</h1>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <h1 className="text-3xl font-display font-bold" data-testid="text-dashboard-title">Admin Dashboard</h1>
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" asChild data-testid="button-export-orders">
+            <a href="/api/export/orders" download>
+              <Download className="h-4 w-4 mr-2" /> Export Orders
+            </a>
+          </Button>
+          <Button variant="outline" size="sm" asChild data-testid="button-export-payments">
+            <a href="/api/export/payments" download>
+              <Download className="h-4 w-4 mr-2" /> Export Payments
+            </a>
+          </Button>
+        </div>
+      </div>
+
+      {stats?.overdueOrders > 0 && (
+        <div className="bg-red-50 border border-red-200 rounded-xl p-4 flex items-center gap-3" data-testid="alert-overdue">
+          <AlertTriangle className="h-5 w-5 text-red-600 flex-shrink-0" />
+          <div>
+            <p className="font-semibold text-red-800">{stats.overdueOrders} Overdue Order{stats.overdueOrders > 1 ? "s" : ""}</p>
+            <p className="text-sm text-red-600">These orders have passed their event date but aren't marked as delivered.</p>
+          </div>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {statCards.map((card) => (
-          <div key={card.key} className="bg-background rounded-2xl border border-border p-6 flex items-center gap-4" data-testid={`card-stat-${card.key}`}>
+          <div key={card.label} className="bg-background rounded-2xl border border-border p-6 flex items-center gap-4" data-testid={`card-stat-${card.label.toLowerCase().replace(/\s+/g, "-")}`}>
             <div className={`${card.color} rounded-xl p-3 text-white`}>
               <card.icon className="h-6 w-6" />
             </div>
             <div>
-              <p className="text-2xl font-bold">{counts[card.key]}</p>
+              <p className="text-2xl font-bold">{card.value}</p>
               <p className="text-sm text-muted-foreground">{card.label}</p>
             </div>
           </div>
         ))}
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {revenueCards.map((card) => (
+          <div key={card.label} className="bg-background rounded-2xl border border-border p-6" data-testid={`card-revenue-${card.label.toLowerCase().replace(/\s+/g, "-")}`}>
+            <div className="flex items-center gap-2 mb-2">
+              <IndianRupee className="h-4 w-4 text-muted-foreground" />
+              <p className="text-sm text-muted-foreground">{card.label}</p>
+            </div>
+            <p className={`text-2xl font-bold ${card.color}`}>
+              ₹{card.value.toLocaleString()}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="bg-background rounded-2xl border border-border p-6">
+          <h3 className="font-bold text-lg mb-4 flex items-center gap-2">
+            <TrendingUp className="h-5 w-5 text-primary" />
+            Order Status Breakdown
+          </h3>
+          {Object.keys(statusBreakdown).length === 0 ? (
+            <p className="text-sm text-muted-foreground">No orders yet</p>
+          ) : (
+            <div className="space-y-3">
+              {Object.entries(statusBreakdown).map(([status, count]) => {
+                const total = stats?.totalOrders || 1;
+                const pct = Math.round(((count as number) / total) * 100);
+                return (
+                  <div key={status} className="space-y-1">
+                    <div className="flex justify-between text-sm">
+                      <span className="capitalize font-medium">{status}</span>
+                      <span className="text-muted-foreground">{count as number} ({pct}%)</span>
+                    </div>
+                    <div className="w-full bg-muted rounded-full h-2">
+                      <div
+                        className={`h-2 rounded-full ${
+                          status === "delivered" ? "bg-green-500" :
+                          status === "confirmed" ? "bg-blue-500" :
+                          status === "preparing" ? "bg-purple-500" :
+                          status === "cancelled" ? "bg-red-500" :
+                          "bg-yellow-500"
+                        }`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <div className="bg-background rounded-2xl border border-border p-6">
+          <h3 className="font-bold text-lg mb-4 flex items-center gap-2">
+            <Package className="h-5 w-5 text-primary" />
+            Popular Packages
+          </h3>
+          {popularPackages.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No packages yet</p>
+          ) : (
+            <div className="space-y-3">
+              {popularPackages.map((pkg: any, idx: number) => (
+                <div key={pkg.id} className="flex items-center justify-between p-3 bg-muted/30 rounded-lg" data-testid={`popular-package-${pkg.id}`}>
+                  <div className="flex items-center gap-3">
+                    <span className="text-xs font-bold text-muted-foreground w-5">#{idx + 1}</span>
+                    <div>
+                      <p className="font-medium text-sm">{pkg.name}</p>
+                      <p className="text-xs text-muted-foreground">₹{pkg.pricePerPerson}/person</p>
+                    </div>
+                  </div>
+                  <Badge variant="outline">{pkg.orderCount} orders</Badge>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {months.length > 0 && (
+        <div className="bg-background rounded-2xl border border-border p-6">
+          <h3 className="font-bold text-lg mb-4">Monthly Revenue</h3>
+          <div className="flex items-end gap-2 h-40">
+            {months.map(month => {
+              const maxVal = Math.max(...Object.values(monthlyRevenue) as number[]);
+              const height = maxVal > 0 ? ((monthlyRevenue[month] as number) / maxVal) * 100 : 0;
+              return (
+                <div key={month} className="flex-1 flex flex-col items-center gap-1">
+                  <span className="text-xs font-semibold">₹{((monthlyRevenue[month] as number) / 1000).toFixed(0)}k</span>
+                  <div className="w-full bg-primary/80 rounded-t" style={{ height: `${Math.max(height, 4)}%` }} />
+                  <span className="text-xs text-muted-foreground">{month.slice(5)}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      <div className="bg-background rounded-2xl border border-border p-6">
+        <h3 className="font-bold text-lg mb-4">Recent Orders</h3>
+        {recentOrders.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No orders yet. Orders will appear here when customers place them.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="border-b border-border">
+                <tr>
+                  <th className="text-left p-3 font-medium">ID</th>
+                  <th className="text-left p-3 font-medium">Customer</th>
+                  <th className="text-left p-3 font-medium">Event Date</th>
+                  <th className="text-left p-3 font-medium">Amount</th>
+                  <th className="text-left p-3 font-medium">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {recentOrders.map((order: any) => (
+                  <tr key={order.id} className="border-b border-border last:border-0" data-testid={`recent-order-${order.id}`}>
+                    <td className="p-3">#{order.id}</td>
+                    <td className="p-3">{order.customerName}</td>
+                    <td className="p-3">{order.eventDate}</td>
+                    <td className="p-3 font-semibold">₹{order.totalAmount?.toLocaleString()}</td>
+                    <td className="p-3">
+                      <Badge className={statusColors[order.status] || "bg-gray-100 text-gray-800"}>
+                        {order.status}
+                      </Badge>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );

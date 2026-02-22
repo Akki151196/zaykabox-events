@@ -10,7 +10,7 @@ import { Plus, Trash2, Pencil } from "lucide-react";
 
 const AdminLocations = () => {
   const queryClient = useQueryClient();
-  const { data: cities = [], isLoading } = useQuery({ queryKey: ["/api/cities"], queryFn: () => fetch("/api/cities").then(r => r.json()) });
+  const { data: cities = [], isLoading } = useQuery<any[]>({ queryKey: ["/api/cities"] });
 
   const [open, setOpen] = useState(false);
   const [editingCity, setEditingCity] = useState<any>(null);

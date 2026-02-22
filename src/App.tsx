@@ -18,7 +18,22 @@ import AdminPackages from "./pages/admin/AdminPackages";
 import AdminLocations from "./pages/admin/AdminLocations";
 import AdminPayments from "./pages/admin/AdminPayments";
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      queryFn: async ({ queryKey }) => {
+        const res = await fetch(queryKey[0] as string, { credentials: "include" });
+        if (!res.ok) {
+          if (res.status === 401) return null;
+          throw new Error(`${res.status}: ${res.statusText}`);
+        }
+        return res.json();
+      },
+      staleTime: 1000 * 60,
+      retry: false,
+    },
+  },
+});
 
 const AppContent = () => {
   const location = useLocation();

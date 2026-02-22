@@ -1,7 +1,7 @@
 import { db } from "./db";
 import { cities, packages, orders, payments } from "../shared/schema";
 import type { City, InsertCity, Package, InsertPackage, Order, InsertOrder, Payment, InsertPayment } from "../shared/schema";
-import { eq } from "drizzle-orm";
+import { eq, desc, sql, count } from "drizzle-orm";
 
 export const storage = {
   async getCities(): Promise<City[]> {
@@ -72,5 +72,66 @@ export const storage = {
   async updatePayment(id: number, data: Partial<InsertPayment>): Promise<Payment | undefined> {
     const [payment] = await db.update(payments).set(data).where(eq(payments.id, id)).returning();
     return payment;
+  },
+
+  async getStats() {
+    const allOrders = await db.select().from(orders);
+    const allPackages = await db.select().from(packages);
+    const allCities = await db.select().from(cities);
+    const allPayments = await db.select().from(payments);
+
+    const totalRevenue = allOrders.reduce((sum, o) => sum + (o.totalAmount || 0), 0);
+    const completedPayments = allPayments.filter(p => p.status === "completed");
+    const collectedRevenue = completedPayments.reduce((sum, p) => sum + (p.amount || 0), 0);
+
+    const statusBreakdown: Record<string, number> = {};
+    allOrders.forEach(o => {
+      statusBreakdown[o.status] = (statusBreakdown[o.status] || 0) + 1;
+    });
+
+    const packageOrderCounts: Record<number, number> = {};
+    allOrders.forEach(o => {
+      if (o.packageId) packageOrderCounts[o.packageId] = (packageOrderCounts[o.packageId] || 0) + 1;
+    });
+
+    const popularPackages = allPackages
+      .map(p => ({ ...p, orderCount: packageOrderCounts[p.id] || 0 }))
+      .sort((a, b) => b.orderCount - a.orderCount)
+      .slice(0, 5);
+
+    const monthlyRevenue: Record<string, number> = {};
+    allOrders.forEach(o => {
+      if (o.createdAt) {
+        const month = new Date(o.createdAt).toISOString().slice(0, 7);
+        monthlyRevenue[month] = (monthlyRevenue[month] || 0) + (o.totalAmount || 0);
+      }
+    });
+
+    const recentOrders = [...allOrders]
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      .slice(0, 5);
+
+    const now = new Date();
+    const overdueOrders = allOrders.filter(o => {
+      if (o.status === "delivered" || o.status === "cancelled") return false;
+      const eventDate = new Date(o.eventDate);
+      return eventDate < now && o.status !== "delivered";
+    });
+
+    return {
+      totalOrders: allOrders.length,
+      totalPackages: allPackages.length,
+      totalLocations: allCities.length,
+      totalPayments: allPayments.length,
+      totalRevenue,
+      collectedRevenue,
+      pendingRevenue: totalRevenue - collectedRevenue,
+      statusBreakdown,
+      popularPackages,
+      monthlyRevenue,
+      recentOrders,
+      overdueOrders: overdueOrders.length,
+      overdueOrdersList: overdueOrders,
+    };
   },
 };

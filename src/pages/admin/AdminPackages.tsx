@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
-import { Plus, Trash2, Pencil, X } from "lucide-react";
+import { Plus, Trash2, Pencil, X, Copy, Eye, EyeOff } from "lucide-react";
 
 const serviceTypeOptions = [
   { value: "zayka-box", label: "ZaykaBox" },
@@ -22,20 +22,21 @@ const occasionOptions = ["wedding", "birthday", "corporate", "housewarming", "en
 interface MenuItemForm { name: string; category: string; isVeg: boolean }
 
 const emptyForm = {
-  name: "", description: "", serviceType: "zayka-box", pricePerPerson: 0,
+  name: "", description: "", image: "", serviceType: "zayka-box", pricePerPerson: 0,
   minGuests: 10, maxGuests: 100, isVeg: true, occasion: [] as string[],
   menuItems: [] as MenuItemForm[], serviceFee: 0, deliveryFee: 0, cityId: null as number | null,
 };
 
 const AdminPackages = () => {
   const queryClient = useQueryClient();
-  const { data: pkgs = [], isLoading } = useQuery({ queryKey: ["/api/packages"], queryFn: () => fetch("/api/packages").then(r => r.json()) });
-  const { data: cities = [] } = useQuery({ queryKey: ["/api/cities"], queryFn: () => fetch("/api/cities").then(r => r.json()) });
+  const { data: pkgs = [], isLoading } = useQuery<any[]>({ queryKey: ["/api/packages"] });
+  const { data: cities = [] } = useQuery<any[]>({ queryKey: ["/api/cities"] });
 
   const [open, setOpen] = useState(false);
   const [editingPkg, setEditingPkg] = useState<any>(null);
   const [form, setForm] = useState({ ...emptyForm });
   const [newItem, setNewItem] = useState({ name: "", category: "Starters", isVeg: true });
+  const [filterType, setFilterType] = useState("all");
 
   const createMutation = useMutation({
     mutationFn: (data: any) => apiRequest("POST", "/api/packages", data),
@@ -52,6 +53,12 @@ const AdminPackages = () => {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/packages"] }),
   });
 
+  const toggleActiveMutation = useMutation({
+    mutationFn: ({ id, active }: { id: number; active: boolean }) =>
+      apiRequest("PATCH", `/api/packages/${id}`, { active }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/packages"] }),
+  });
+
   const resetForm = () => { setOpen(false); setEditingPkg(null); setForm({ ...emptyForm }); };
 
   const handleEdit = (pkg: any) => {
@@ -59,6 +66,27 @@ const AdminPackages = () => {
     setForm({
       name: pkg.name,
       description: pkg.description,
+      image: pkg.image || "",
+      serviceType: pkg.serviceType,
+      pricePerPerson: pkg.pricePerPerson,
+      minGuests: pkg.minGuests,
+      maxGuests: pkg.maxGuests,
+      isVeg: pkg.isVeg,
+      occasion: pkg.occasion || [],
+      menuItems: (pkg.menuItems as any[]) || [],
+      serviceFee: pkg.serviceFee,
+      deliveryFee: pkg.deliveryFee,
+      cityId: pkg.cityId,
+    });
+    setOpen(true);
+  };
+
+  const handleDuplicate = (pkg: any) => {
+    setEditingPkg(null);
+    setForm({
+      name: `${pkg.name} (Copy)`,
+      description: pkg.description,
+      image: pkg.image || "",
       serviceType: pkg.serviceType,
       pricePerPerson: pkg.pricePerPerson,
       minGuests: pkg.minGuests,
@@ -100,11 +128,20 @@ const AdminPackages = () => {
     }));
   };
 
+  const filteredPkgs = pkgs.filter((pkg: any) => {
+    if (filterType === "all") return true;
+    if (filterType === "veg") return pkg.isVeg;
+    if (filterType === "nonveg") return !pkg.isVeg;
+    if (filterType === "active") return pkg.active;
+    if (filterType === "inactive") return !pkg.active;
+    return pkg.serviceType === filterType;
+  });
+
   if (isLoading) return <div className="text-muted-foreground">Loading packages...</div>;
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-8">
+      <div className="flex items-center justify-between mb-6">
         <h1 className="text-3xl font-display font-bold" data-testid="text-packages-title">Manage Packages</h1>
         <Dialog open={open} onOpenChange={(v) => { if (!v) resetForm(); setOpen(v); }}>
           <DialogTrigger asChild>
@@ -123,6 +160,15 @@ const AdminPackages = () => {
                 <div className="col-span-2">
                   <Label htmlFor="pkg-desc">Description</Label>
                   <Textarea id="pkg-desc" value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} required data-testid="input-package-description" />
+                </div>
+                <div className="col-span-2">
+                  <Label htmlFor="pkg-image">Image URL</Label>
+                  <Input id="pkg-image" value={form.image} onChange={e => setForm(f => ({ ...f, image: e.target.value }))} placeholder="https://example.com/image.jpg" data-testid="input-package-image" />
+                  {form.image && (
+                    <div className="mt-2 rounded-lg overflow-hidden border border-border h-32 w-full">
+                      <img src={form.image} alt="Preview" className="h-full w-full object-cover" onError={(e) => (e.currentTarget.style.display = "none")} />
+                    </div>
+                  )}
                 </div>
                 <div>
                   <Label>Service Type</Label>
@@ -234,31 +280,68 @@ const AdminPackages = () => {
         </Dialog>
       </div>
 
+      <div className="flex gap-2 mb-6 flex-wrap">
+        {[
+          { value: "all", label: "All" },
+          { value: "veg", label: "Veg" },
+          { value: "nonveg", label: "Non-Veg" },
+          { value: "active", label: "Active" },
+          { value: "inactive", label: "Hidden" },
+          ...serviceTypeOptions.map(s => ({ value: s.value, label: s.label })),
+        ].map(f => (
+          <Badge
+            key={f.value}
+            variant={filterType === f.value ? "default" : "outline"}
+            className="cursor-pointer"
+            onClick={() => setFilterType(f.value)}
+            data-testid={`filter-${f.value}`}
+          >
+            {f.label}
+          </Badge>
+        ))}
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {pkgs.map((pkg: any) => (
-          <div key={pkg.id} className="bg-background rounded-2xl border border-border p-6" data-testid={`card-package-${pkg.id}`}>
-            <div className="flex items-start justify-between mb-3">
-              <div>
-                <h3 className="text-xl font-bold">{pkg.name}</h3>
-                <p className="text-sm text-muted-foreground line-clamp-2">{pkg.description}</p>
+        {filteredPkgs.map((pkg: any) => (
+          <div key={pkg.id} className={`bg-background rounded-2xl border border-border overflow-hidden ${!pkg.active ? "opacity-60" : ""}`} data-testid={`card-package-${pkg.id}`}>
+            {pkg.image && (
+              <div className="h-40 w-full overflow-hidden">
+                <img src={pkg.image} alt={pkg.name} className="w-full h-full object-cover" />
               </div>
-              <div className="flex gap-1">
-                <Button variant="ghost" size="icon" onClick={() => handleEdit(pkg)} data-testid={`button-edit-package-${pkg.id}`}>
-                  <Pencil className="h-4 w-4" />
-                </Button>
-                <Button variant="ghost" size="icon" onClick={() => deleteMutation.mutate(pkg.id)} data-testid={`button-delete-package-${pkg.id}`}>
-                  <Trash2 className="h-4 w-4 text-destructive" />
-                </Button>
+            )}
+            <div className="p-6">
+              <div className="flex items-start justify-between mb-3">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-xl font-bold">{pkg.name}</h3>
+                    {!pkg.active && <Badge variant="secondary" className="text-xs">Hidden</Badge>}
+                  </div>
+                  <p className="text-sm text-muted-foreground line-clamp-2">{pkg.description}</p>
+                </div>
+                <div className="flex gap-1 flex-shrink-0">
+                  <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => toggleActiveMutation.mutate({ id: pkg.id, active: !pkg.active })} title={pkg.active ? "Hide package" : "Show package"} data-testid={`button-toggle-package-${pkg.id}`}>
+                    {pkg.active ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </Button>
+                  <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleDuplicate(pkg)} title="Duplicate" data-testid={`button-duplicate-package-${pkg.id}`}>
+                    <Copy className="h-4 w-4" />
+                  </Button>
+                  <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleEdit(pkg)} data-testid={`button-edit-package-${pkg.id}`}>
+                    <Pencil className="h-4 w-4" />
+                  </Button>
+                  <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => deleteMutation.mutate(pkg.id)} data-testid={`button-delete-package-${pkg.id}`}>
+                    <Trash2 className="h-4 w-4 text-destructive" />
+                  </Button>
+                </div>
               </div>
-            </div>
-            <div className="flex flex-wrap gap-2 mt-4">
-              <Badge variant={pkg.isVeg ? "default" : "secondary"}>{pkg.isVeg ? "Veg" : "Non-Veg"}</Badge>
-              <Badge variant="outline">₹{pkg.pricePerPerson}/person</Badge>
-              <Badge variant="outline">{pkg.minGuests}-{pkg.maxGuests} guests</Badge>
-              <Badge variant="outline" className="capitalize">{serviceTypeOptions.find(s => s.value === pkg.serviceType)?.label || pkg.serviceType}</Badge>
-            </div>
-            <div className="mt-3 text-xs text-muted-foreground">
-              {(pkg.menuItems as any[])?.length || 0} menu items
+              <div className="flex flex-wrap gap-2 mt-4">
+                <Badge variant={pkg.isVeg ? "default" : "secondary"}>{pkg.isVeg ? "Veg" : "Non-Veg"}</Badge>
+                <Badge variant="outline">₹{pkg.pricePerPerson}/person</Badge>
+                <Badge variant="outline">{pkg.minGuests}-{pkg.maxGuests} guests</Badge>
+                <Badge variant="outline" className="capitalize">{serviceTypeOptions.find(s => s.value === pkg.serviceType)?.label || pkg.serviceType}</Badge>
+              </div>
+              <div className="mt-3 text-xs text-muted-foreground">
+                {(pkg.menuItems as any[])?.length || 0} menu items
+              </div>
             </div>
           </div>
         ))}

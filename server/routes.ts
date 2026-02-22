@@ -104,4 +104,35 @@ export function registerRoutes(app: Express) {
     if (!payment) return res.status(404).json({ error: "Not found" });
     res.json(payment);
   });
+
+  app.get("/api/stats", isAuthenticated, async (_req: Request, res: Response) => {
+    try {
+      const stats = await storage.getStats();
+      res.json(stats);
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  app.get("/api/export/orders", isAuthenticated, async (_req: Request, res: Response) => {
+    const data = await storage.getOrders();
+    const header = "ID,Customer Name,Email,Phone,Event Date,Guests,Occasion,Service Type,Amount,Status,Created At\n";
+    const rows = data.map(o =>
+      `${o.id},"${o.customerName}","${o.customerEmail}","${o.customerPhone}","${o.eventDate}",${o.guestCount},"${o.occasion || ""}","${o.serviceType || ""}",${o.totalAmount},"${o.status}","${o.createdAt}"`
+    ).join("\n");
+    res.setHeader("Content-Type", "text/csv");
+    res.setHeader("Content-Disposition", "attachment; filename=orders.csv");
+    res.send(header + rows);
+  });
+
+  app.get("/api/export/payments", isAuthenticated, async (_req: Request, res: Response) => {
+    const data = await storage.getPayments();
+    const header = "ID,Order ID,Amount,Method,Status,Transaction ID,Created At\n";
+    const rows = data.map(p =>
+      `${p.id},${p.orderId},${p.amount},"${p.method}","${p.status}","${p.transactionId || ""}","${p.createdAt}"`
+    ).join("\n");
+    res.setHeader("Content-Type", "text/csv");
+    res.setHeader("Content-Disposition", "attachment; filename=payments.csv");
+    res.send(header + rows);
+  });
 }
