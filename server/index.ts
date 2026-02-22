@@ -1,0 +1,36 @@
+import express from "express";
+import { createServer as createViteServer } from "vite";
+import { router } from "./routes";
+import { seed } from "./seed";
+import path from "path";
+
+async function start() {
+  const app = express();
+  app.use(express.json());
+  app.use(router);
+
+  await seed().catch(console.error);
+
+  const isDev = process.env.NODE_ENV !== "production";
+
+  if (isDev) {
+    const vite = await createViteServer({
+      server: { middlewareMode: true, hmr: { server: undefined } },
+      appType: "spa",
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distPath = path.resolve(process.cwd(), "dist");
+    app.use(express.static(distPath));
+    app.get("*", (_req, res) => {
+      res.sendFile(path.join(distPath, "index.html"));
+    });
+  }
+
+  const port = 5000;
+  app.listen(port, "0.0.0.0", () => {
+    console.log(`Server running on http://0.0.0.0:${port}`);
+  });
+}
+
+start().catch(console.error);

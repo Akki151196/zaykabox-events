@@ -2,17 +2,56 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
 import { EventProvider } from "@/contexts/EventContext";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import AdminLayout from "@/components/AdminLayout";
 import Index from "./pages/Index";
 import Packages from "./pages/Packages";
 import PackageDetail from "./pages/PackageDetail";
 import Checkout from "./pages/Checkout";
 import NotFound from "./pages/NotFound";
+import Dashboard from "./pages/admin/Dashboard";
+import AdminOrders from "./pages/admin/AdminOrders";
+import AdminPackages from "./pages/admin/AdminPackages";
+import AdminLocations from "./pages/admin/AdminLocations";
+import AdminPayments from "./pages/admin/AdminPayments";
 
 const queryClient = new QueryClient();
+
+const AppContent = () => {
+  const location = useLocation();
+  const isAdmin = location.pathname.startsWith("/admin");
+
+  if (isAdmin) {
+    return (
+      <Routes>
+        <Route path="/admin" element={<AdminLayout />}>
+          <Route index element={<Dashboard />} />
+          <Route path="orders" element={<AdminOrders />} />
+          <Route path="packages" element={<AdminPackages />} />
+          <Route path="locations" element={<AdminLocations />} />
+          <Route path="payments" element={<AdminPayments />} />
+        </Route>
+      </Routes>
+    );
+  }
+
+  return (
+    <>
+      <Header />
+      <Routes>
+        <Route path="/" element={<Index />} />
+        <Route path="/packages" element={<Packages />} />
+        <Route path="/packages/:id" element={<PackageDetail />} />
+        <Route path="/checkout" element={<Checkout />} />
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+      <Footer />
+    </>
+  );
+};
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
@@ -21,15 +60,7 @@ const App = () => (
         <Toaster />
         <Sonner />
         <BrowserRouter>
-          <Header />
-          <Routes>
-            <Route path="/" element={<Index />} />
-            <Route path="/packages" element={<Packages />} />
-            <Route path="/packages/:id" element={<PackageDetail />} />
-            <Route path="/checkout" element={<Checkout />} />
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-          <Footer />
+          <AppContent />
         </BrowserRouter>
       </EventProvider>
     </TooltipProvider>

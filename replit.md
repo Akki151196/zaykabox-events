@@ -1,20 +1,26 @@
 # Zayka Box - Event Catering Platform
 
 ## Overview
-Zayka Box is a frontend event catering website built with React, TypeScript, and Vite. It allows users to browse catering packages, view package details, and go through a checkout flow. The app was migrated from Lovable to Replit.
+Zayka Box is a full-stack event catering website built with React, TypeScript, Vite, Express, and PostgreSQL. It allows users to browse catering packages, view package details, and go through a checkout flow. Admins can manage orders, packages, locations, and payments via a dedicated admin panel.
 
 ## Recent Changes
 - 2026-02-22: Migrated from Lovable to Replit environment
   - Updated Vite config to use port 5000 and allow all hosts
   - Removed lovable-tagger plugin dependency
-  - Configured static deployment
 - 2026-02-22: Implemented ZaykaBox features
   - Added "Our Services" section to Index page featuring ZaykaBox, NinjaBuffet, and NinjaLive.
   - Updated service types in mock data with new descriptions and features.
   - Refined "How It Works" section to align with the new service flow.
+- 2026-02-22: Added full-stack backend and admin panel
+  - Set up Express server with Vite middleware integration
+  - Created PostgreSQL database with Drizzle ORM (cities, packages, orders, payments tables)
+  - Built admin dashboard at /admin with sidebar navigation
+  - Admin pages: Dashboard, Orders, Packages (veg/non-veg), Locations, Payments
+  - Seeded database with initial cities and packages
 
 ## Project Architecture
 - **Framework**: React 18 + TypeScript + Vite
+- **Backend**: Express.js + PostgreSQL + Drizzle ORM
 - **Styling**: Tailwind CSS + shadcn/ui components
 - **Routing**: react-router-dom v6
 - **State Management**: @tanstack/react-query, React Context (EventContext)
@@ -23,17 +29,26 @@ Zayka Box is a frontend event catering website built with React, TypeScript, and
 ### Directory Structure
 ```
 src/
-  App.tsx          - Main app with routes
-  main.tsx         - Entry point
-  index.css        - Global styles
-  components/      - Reusable UI components
-  pages/           - Page components (Index, Packages, PackageDetail, Checkout, NotFound)
-  contexts/        - React contexts (EventContext)
-  hooks/           - Custom hooks
-  data/            - Static data files
-  lib/             - Utility functions
-  assets/          - Static assets
-  test/            - Test files
+  App.tsx              - Main app with public and admin routes
+  main.tsx             - Entry point
+  index.css            - Global styles
+  components/          - Reusable UI components (AdminLayout, Header, Footer, etc.)
+  pages/               - Public pages (Index, Packages, PackageDetail, Checkout, NotFound)
+  pages/admin/         - Admin pages (Dashboard, AdminOrders, AdminPackages, AdminLocations, AdminPayments)
+  contexts/            - React contexts (EventContext)
+  hooks/               - Custom hooks
+  data/                - Static data files (mockData for public pages)
+  lib/                 - Utility functions (api.ts, utils.ts)
+  assets/              - Static assets
+  test/                - Test files
+server/
+  index.ts             - Express server entry point with Vite middleware
+  db.ts                - Database connection (Drizzle + pg)
+  routes.ts            - API routes for CRUD operations
+  storage.ts           - Storage interface for database operations
+  seed.ts              - Database seed script
+shared/
+  schema.ts            - Drizzle schema (cities, packages, orders, payments)
 ```
 
 ### Key Pages
@@ -41,11 +56,27 @@ src/
 - `/packages` - Browse catering packages
 - `/packages/:id` - Package detail view
 - `/checkout` - Checkout flow
+- `/admin` - Admin dashboard
+- `/admin/orders` - Manage orders
+- `/admin/packages` - Manage packages (add veg/non-veg)
+- `/admin/locations` - Manage cities/locations
+- `/admin/payments` - Manage payments
+
+### API Endpoints
+- `GET/POST /api/cities` - List/create cities
+- `PATCH/DELETE /api/cities/:id` - Update/delete city
+- `GET/POST /api/packages` - List/create packages
+- `GET/PATCH/DELETE /api/packages/:id` - Get/update/delete package
+- `GET/POST /api/orders` - List/create orders
+- `GET/PATCH /api/orders/:id` - Get/update order
+- `GET/POST /api/payments` - List/create payments
+- `PATCH /api/payments/:id` - Update payment
 
 ## Running the Project
-- Dev server: `npm run dev` (Vite on port 5000)
+- Dev server: `npm run dev` (Express + Vite on port 5000)
 - Build: `npm run build`
-- Deployment: Static site (dist/ directory)
+- DB push: `npm run db:push`
+- Deployment: Autoscale with Express backend
 
 ## User Preferences
-- None recorded yet
+- Prefers "ZaykaBox" branding over "NinjaBox"
