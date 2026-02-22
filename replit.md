@@ -8,6 +8,10 @@ Zayka Box is a frontend event catering website built with React, TypeScript, and
   - Updated Vite config to use port 5000 and allow all hosts
   - Removed lovable-tagger plugin dependency
   - Configured static deployment
+- 2026-02-22: Implemented CaterNinja-inspired features
+  - Added "Our Services" section to Index page featuring NinjaBox, NinjaBuffet, and NinjaLive.
+  - Updated service types in mock data with new descriptions and features.
+  - Refined "How It Works" section to align with the new service flow.
 
 ## Project Architecture
 - **Framework**: React 18 + TypeScript + Vite
