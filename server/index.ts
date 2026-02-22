@@ -1,13 +1,18 @@
 import express from "express";
 import { createServer as createViteServer } from "vite";
-import { router } from "./routes";
+import { registerRoutes } from "./routes";
 import { seed } from "./seed";
+import { setupAuth, registerAuthRoutes } from "./replit_integrations/auth";
 import path from "path";
 
 async function start() {
   const app = express();
   app.use(express.json());
-  app.use(router);
+
+  await setupAuth(app);
+  registerAuthRoutes(app);
+
+  registerRoutes(app);
 
   await seed().catch(console.error);
 

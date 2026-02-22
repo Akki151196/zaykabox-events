@@ -17,6 +17,11 @@ Zayka Box is a full-stack event catering website built with React, TypeScript, V
   - Built admin dashboard at /admin with sidebar navigation
   - Admin pages: Dashboard, Orders, Packages (veg/non-veg), Locations, Payments
   - Seeded database with initial cities and packages
+- 2026-02-22: Added authentication for admin panel
+  - Integrated Replit Auth (OpenID Connect) for login via Google, GitHub, Apple, email
+  - Protected all admin API routes with isAuthenticated middleware
+  - Admin panel shows login screen for unauthenticated users
+  - Public pages (home, packages, checkout) remain accessible without login
 
 ## Project Architecture
 - **Framework**: React 18 + TypeScript + Vite

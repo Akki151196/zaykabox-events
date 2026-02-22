@@ -1,6 +1,8 @@
 import { Link, useLocation, Outlet } from "react-router-dom";
-import { Package, MapPin, ShoppingCart, CreditCard, LayoutDashboard, ArrowLeft } from "lucide-react";
+import { Package, MapPin, ShoppingCart, CreditCard, LayoutDashboard, ArrowLeft, LogOut, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/hooks/use-auth";
+import { Button } from "@/components/ui/button";
 
 const navItems = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
@@ -12,6 +14,39 @@ const navItems = [
 
 const AdminLayout = () => {
   const location = useLocation();
+  const { user, isLoading, isAuthenticated } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen bg-muted/30">
+        <div className="flex flex-col items-center gap-4">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+          <p className="text-muted-foreground">Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <div className="flex items-center justify-center min-h-screen bg-muted/30">
+        <div className="bg-background rounded-2xl shadow-lg p-8 max-w-md w-full mx-4 text-center">
+          <h1 className="text-2xl font-display font-bold text-primary mb-2">Admin Panel</h1>
+          <p className="text-muted-foreground mb-6">Please log in to access the Zayka Box admin panel.</p>
+          <Button
+            asChild
+            className="w-full bg-primary hover:bg-primary/90 text-white"
+            data-testid="button-admin-login"
+          >
+            <a href="/api/login">Log In</a>
+          </Button>
+          <Link to="/" className="block mt-4 text-sm text-muted-foreground hover:text-foreground transition-colors" data-testid="link-back-home">
+            Back to Site
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen bg-muted/30">
@@ -38,8 +73,26 @@ const AdminLayout = () => {
             </Link>
           ))}
         </nav>
-        <div className="p-4 border-t border-border">
-          <Link to="/" className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors" data-testid="link-back-site">
+        <div className="p-4 border-t border-border space-y-2">
+          {user && (
+            <div className="flex items-center gap-2 px-2 py-1">
+              {user.profileImageUrl && (
+                <img src={user.profileImageUrl} alt="" className="h-6 w-6 rounded-full" />
+              )}
+              <span className="text-xs text-muted-foreground truncate">
+                {user.firstName || user.email || "Admin"}
+              </span>
+            </div>
+          )}
+          <a
+            href="/api/logout"
+            className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors px-2"
+            data-testid="link-logout"
+          >
+            <LogOut className="h-4 w-4" />
+            Log Out
+          </a>
+          <Link to="/" className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors px-2" data-testid="link-back-site">
             <ArrowLeft className="h-4 w-4" />
             Back to Site
           </Link>
