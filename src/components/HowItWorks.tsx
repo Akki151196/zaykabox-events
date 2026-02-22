@@ -1,10 +1,10 @@
 import { MapPin, CalendarCheck, UtensilsCrossed, PartyPopper } from "lucide-react";
 
 const steps = [
-  { icon: MapPin, title: "Select City", desc: "Choose your location to see local vendors" },
-  { icon: CalendarCheck, title: "Configure Event", desc: "Pick occasion, guests & service type" },
-  { icon: UtensilsCrossed, title: "Choose Package", desc: "Browse curated menus & customize" },
-  { icon: PartyPopper, title: "Book & Celebrate", desc: "Pay advance and enjoy your event" },
+  { icon: MapPin, title: "Select City", desc: "Choose your location to see local availability" },
+  { icon: UtensilsCrossed, title: "Choose Service", desc: "Select NinjaBox, Buffet, or Live Service" },
+  { icon: CalendarCheck, title: "Customize Menu", desc: "Pick your items and see instant pricing" },
+  { icon: PartyPopper, title: "Book & Enjoy", desc: "Confirm your order and leave the rest to us" },
 ];
 
 const HowItWorks = () => (

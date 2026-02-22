@@ -1,0 +1,46 @@
+import { serviceTypes } from "@/data/mockData";
+import { Check } from "lucide-react";
+import { Button } from "./ui/button";
+
+const OurServices = () => {
+  return (
+    <section className="py-20 bg-accent/30">
+      <div className="container">
+        <div className="text-center mb-16">
+          <h2 className="text-3xl md:text-4xl font-display font-bold mb-4">
+            Our <span className="text-primary">Service Offerings</span>
+          </h2>
+          <p className="text-muted-foreground max-w-2xl mx-auto">
+            From intimate home gatherings to grand celebrations, we have the perfect catering solution for every occasion.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+          {serviceTypes.map((service) => (
+            <div 
+              key={service.id} 
+              className="bg-background rounded-3xl p-8 border border-border shadow-sm hover:shadow-md transition-all flex flex-col"
+            >
+              <div className="text-4xl mb-6">{service.icon}</div>
+              <h3 className="text-2xl font-display font-bold mb-3">{service.name}</h3>
+              <p className="text-muted-foreground mb-6 flex-grow">{service.description}</p>
+              
+              <ul className="space-y-3 mb-8">
+                {service.features?.map((feature, idx) => (
+                  <li key={idx} className="flex items-center gap-2 text-sm">
+                    <Check className="h-4 w-4 text-primary shrink-0" />
+                    <span>{feature}</span>
+                  </li>
+                ))}
+              </ul>
+              
+              <Button className="w-full rounded-xl">Explore {service.name}</Button>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+};
+
+export default OurServices;

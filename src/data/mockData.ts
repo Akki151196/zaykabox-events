@@ -24,9 +24,27 @@ export const occasions = [
 ];
 
 export const serviceTypes = [
-  { id: "bulk-delivery", name: "Bulk Delivery", description: "Food delivered in bulk containers", icon: "📦" },
-  { id: "buffet", name: "Buffet Setup", description: "Full buffet with setup & serving", icon: "🍽️" },
-  { id: "live-service", name: "Live Counter", description: "Live cooking stations at your venue", icon: "👨‍🍳" },
+  { 
+    id: "ninja-box", 
+    name: "NinjaBox", 
+    description: "Premium meal boxes delivered for small gatherings (10-25 guests)", 
+    icon: "📦",
+    features: ["Eco-friendly packaging", "Individual portions", "No service required"]
+  },
+  { 
+    id: "ninja-buffet", 
+    name: "NinjaBuffet", 
+    description: "Full buffet setup with professional service for medium to large events", 
+    icon: "🍽️",
+    features: ["Professional setup", "Warm food service", "Complete cleanup"]
+  },
+  { 
+    id: "ninja-live", 
+    name: "NinjaLive", 
+    description: "Interactive live cooking stations for a premium guest experience", 
+    icon: "👨‍🍳",
+    features: ["Live pasta/chaat counters", "Chef on-site", "Gourmet experience"]
+  },
 ];
 
 export const guestCountOptions = [
