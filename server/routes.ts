@@ -1,7 +1,7 @@
 import type { Express, Request, Response } from "express";
 import { storage } from "./storage";
 import { isAdmin } from "./replit_integrations/auth";
-import { insertTestimonialSchema, insertGalleryItemSchema, insertOrderStatusHistorySchema } from "../shared/schema";
+import { insertTestimonialSchema, insertGalleryItemSchema, insertOrderStatusHistorySchema, insertDailyDishSchema } from "../shared/schema";
 
 export function registerRoutes(app: Express) {
   app.get("/api/public/cities", async (_req: Request, res: Response) => {
@@ -264,5 +264,25 @@ export function registerRoutes(app: Express) {
     res.setHeader("Content-Type", "text/csv");
     res.setHeader("Content-Disposition", "attachment; filename=payments.csv");
     res.send(header + rows);
+  });
+
+  app.get("/api/public/daily-dish", async (_req: Request, res: Response) => {
+    const dish = await storage.getDailyDish();
+    res.json(dish || null);
+  });
+
+  app.get("/api/daily-dish", isAdmin, async (_req: Request, res: Response) => {
+    const dish = await storage.getDailyDish();
+    res.json(dish || null);
+  });
+
+  app.post("/api/daily-dish", isAdmin, async (req: Request, res: Response) => {
+    try {
+      const parsed = insertDailyDishSchema.parse(req.body);
+      const dish = await storage.upsertDailyDish(parsed);
+      res.json(dish);
+    } catch (e: any) {
+      res.status(400).json({ error: e.message });
+    }
   });
 }

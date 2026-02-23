@@ -5,11 +5,13 @@ import HowItWorks from "@/components/HowItWorks";
 import OurServices from "@/components/OurServices";
 import EventShowcase from "@/components/EventShowcase";
 import TrustBadges from "@/components/TrustBadges";
+import DailyDish from "@/components/DailyDish";
 
 const Index = () => (
   <main>
     <HeroSection />
     <TrustBadges />
+    <DailyDish />
     <CitySelector />
     <OurServices />
     <EventShowcase />

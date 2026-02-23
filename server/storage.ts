@@ -1,9 +1,10 @@
 import { db } from "./db";
-import { cities, packages, orders, payments, testimonials, galleryItems, orderStatusHistory } from "../shared/schema";
+import { cities, packages, orders, payments, testimonials, galleryItems, orderStatusHistory, dailyDish } from "../shared/schema";
 import type {
   City, InsertCity, Package, InsertPackage, Order, InsertOrder,
   Payment, InsertPayment, Testimonial, InsertTestimonial,
-  GalleryItem, InsertGalleryItem, OrderStatusHistory, InsertOrderStatusHistory
+  GalleryItem, InsertGalleryItem, OrderStatusHistory, InsertOrderStatusHistory,
+  DailyDish, InsertDailyDish
 } from "../shared/schema";
 import { eq, desc, sql } from "drizzle-orm";
 
@@ -221,5 +222,22 @@ export const storage = {
       tierBreakdown,
       profitByPackage,
     };
+  },
+
+  async getDailyDish(): Promise<DailyDish | undefined> {
+    const [dish] = await db.select().from(dailyDish).orderBy(desc(dailyDish.updatedAt)).limit(1);
+    return dish;
+  },
+  async upsertDailyDish(data: InsertDailyDish): Promise<DailyDish> {
+    const existing = await this.getDailyDish();
+    if (existing) {
+      const [updated] = await db.update(dailyDish)
+        .set({ ...data, updatedAt: new Date() })
+        .where(eq(dailyDish.id, existing.id))
+        .returning();
+      return updated;
+    }
+    const [created] = await db.insert(dailyDish).values(data).returning();
+    return created;
   },
 };

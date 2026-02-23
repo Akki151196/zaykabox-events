@@ -96,6 +96,15 @@ export const orderStatusHistory = pgTable("order_status_history", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+export const dailyDish = pgTable("daily_dish", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 200 }).notNull(),
+  description: text("description").notNull(),
+  image: text("image"),
+  isVeg: boolean("is_veg").notNull().default(true),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
 export type City = typeof cities.$inferSelect;
 export type InsertCity = typeof cities.$inferInsert;
 export type Package = typeof packages.$inferSelect;
@@ -111,8 +120,12 @@ export type InsertGalleryItem = typeof galleryItems.$inferInsert;
 export type OrderStatusHistory = typeof orderStatusHistory.$inferSelect;
 export type InsertOrderStatusHistory = typeof orderStatusHistory.$inferInsert;
 
+export type DailyDish = typeof dailyDish.$inferSelect;
+export type InsertDailyDish = typeof dailyDish.$inferInsert;
+
 export const insertTestimonialSchema = createInsertSchema(testimonials).omit({ id: true, createdAt: true });
 export const insertGalleryItemSchema = createInsertSchema(galleryItems).omit({ id: true, createdAt: true });
 export const insertOrderStatusHistorySchema = createInsertSchema(orderStatusHistory).omit({ id: true, createdAt: true });
+export const insertDailyDishSchema = createInsertSchema(dailyDish).omit({ id: true, updatedAt: true });
 
 export * from "./models/auth";
