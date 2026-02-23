@@ -1,7 +1,11 @@
 import { db } from "./db";
-import { cities, packages, orders, payments } from "../shared/schema";
-import type { City, InsertCity, Package, InsertPackage, Order, InsertOrder, Payment, InsertPayment } from "../shared/schema";
-import { eq, desc, sql, count, and } from "drizzle-orm";
+import { cities, packages, orders, payments, testimonials, galleryItems, orderStatusHistory } from "../shared/schema";
+import type {
+  City, InsertCity, Package, InsertPackage, Order, InsertOrder,
+  Payment, InsertPayment, Testimonial, InsertTestimonial,
+  GalleryItem, InsertGalleryItem, OrderStatusHistory, InsertOrderStatusHistory
+} from "../shared/schema";
+import { eq, desc, sql } from "drizzle-orm";
 
 export const storage = {
   async getCities(): Promise<City[]> {
@@ -52,7 +56,7 @@ export const storage = {
   },
 
   async getOrders(): Promise<Order[]> {
-    return db.select().from(orders);
+    return db.select().from(orders).orderBy(desc(orders.createdAt));
   },
   async getOrder(id: number): Promise<Order | undefined> {
     const [order] = await db.select().from(orders).where(eq(orders.id, id));
@@ -60,6 +64,11 @@ export const storage = {
   },
   async createOrder(data: InsertOrder): Promise<Order> {
     const [order] = await db.insert(orders).values(data).returning();
+    await db.insert(orderStatusHistory).values({
+      orderId: order.id,
+      status: "confirmed",
+      note: "Order placed by customer",
+    });
     return order;
   },
   async updateOrder(id: number, data: Partial<InsertOrder>): Promise<Order | undefined> {
@@ -68,7 +77,7 @@ export const storage = {
   },
 
   async getPayments(): Promise<Payment[]> {
-    return db.select().from(payments);
+    return db.select().from(payments).orderBy(desc(payments.createdAt));
   },
   async getPayment(id: number): Promise<Payment | undefined> {
     const [payment] = await db.select().from(payments).where(eq(payments.id, id));
@@ -81,6 +90,52 @@ export const storage = {
   async updatePayment(id: number, data: Partial<InsertPayment>): Promise<Payment | undefined> {
     const [payment] = await db.update(payments).set(data).where(eq(payments.id, id)).returning();
     return payment;
+  },
+
+  async getTestimonials(): Promise<Testimonial[]> {
+    return db.select().from(testimonials).orderBy(desc(testimonials.createdAt));
+  },
+  async getActiveTestimonials(): Promise<Testimonial[]> {
+    return db.select().from(testimonials).where(eq(testimonials.active, true)).orderBy(desc(testimonials.createdAt));
+  },
+  async createTestimonial(data: InsertTestimonial): Promise<Testimonial> {
+    const [t] = await db.insert(testimonials).values(data).returning();
+    return t;
+  },
+  async updateTestimonial(id: number, data: Partial<InsertTestimonial>): Promise<Testimonial | undefined> {
+    const [t] = await db.update(testimonials).set(data).where(eq(testimonials.id, id)).returning();
+    return t;
+  },
+  async deleteTestimonial(id: number): Promise<void> {
+    await db.delete(testimonials).where(eq(testimonials.id, id));
+  },
+
+  async getGalleryItems(): Promise<GalleryItem[]> {
+    return db.select().from(galleryItems).orderBy(desc(galleryItems.createdAt));
+  },
+  async getActiveGalleryItems(): Promise<GalleryItem[]> {
+    return db.select().from(galleryItems).where(eq(galleryItems.active, true)).orderBy(desc(galleryItems.createdAt));
+  },
+  async createGalleryItem(data: InsertGalleryItem): Promise<GalleryItem> {
+    const [g] = await db.insert(galleryItems).values(data).returning();
+    return g;
+  },
+  async updateGalleryItem(id: number, data: Partial<InsertGalleryItem>): Promise<GalleryItem | undefined> {
+    const [g] = await db.update(galleryItems).set(data).where(eq(galleryItems.id, id)).returning();
+    return g;
+  },
+  async deleteGalleryItem(id: number): Promise<void> {
+    await db.delete(galleryItems).where(eq(galleryItems.id, id));
+  },
+
+  async getOrderStatusHistory(orderId: number): Promise<OrderStatusHistory[]> {
+    return db.select().from(orderStatusHistory)
+      .where(eq(orderStatusHistory.orderId, orderId))
+      .orderBy(desc(orderStatusHistory.createdAt));
+  },
+  async addOrderStatusEntry(data: InsertOrderStatusHistory): Promise<OrderStatusHistory> {
+    const [entry] = await db.insert(orderStatusHistory).values(data).returning();
+    return entry;
   },
 
   async getStats() {
@@ -127,6 +182,24 @@ export const storage = {
       return eventDate < now && o.status !== "delivered";
     });
 
+    const totalCosts = allOrders.reduce((sum, o) =>
+      sum + (o.estimatedRawCost || 0) + (o.staffCost || 0) + (o.transportCost || 0), 0);
+    const totalProfit = totalRevenue - totalCosts;
+
+    const avgBookingValue = allOrders.length > 0 ? Math.round(totalRevenue / allOrders.length) : 0;
+
+    const tierBreakdown: Record<string, number> = {};
+    allPackages.forEach(p => {
+      tierBreakdown[p.tier] = (tierBreakdown[p.tier] || 0) + 1;
+    });
+
+    const profitByPackage = allPackages.map(p => {
+      const pkgOrders = allOrders.filter(o => o.packageId === p.id);
+      const rev = pkgOrders.reduce((s, o) => s + (o.totalAmount || 0), 0);
+      const cost = pkgOrders.reduce((s, o) => s + (o.estimatedRawCost || 0) + (o.staffCost || 0) + (o.transportCost || 0), 0);
+      return { id: p.id, name: p.name, tier: p.tier, revenue: rev, cost, profit: rev - cost, orders: pkgOrders.length };
+    }).filter(p => p.orders > 0).sort((a, b) => b.profit - a.profit);
+
     return {
       totalOrders: allOrders.length,
       totalPackages: allPackages.length,
@@ -141,6 +214,12 @@ export const storage = {
       recentOrders,
       overdueOrders: overdueOrders.length,
       overdueOrdersList: overdueOrders,
+      totalCosts,
+      totalProfit,
+      profitMargin: totalRevenue > 0 ? Math.round((totalProfit / totalRevenue) * 100) : 0,
+      avgBookingValue,
+      tierBreakdown,
+      profitByPackage,
     };
   },
 };

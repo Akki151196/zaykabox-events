@@ -1,6 +1,7 @@
 import type { Express, Request, Response } from "express";
 import { storage } from "./storage";
 import { isAdmin } from "./replit_integrations/auth";
+import { insertTestimonialSchema, insertGalleryItemSchema, insertOrderStatusHistorySchema } from "../shared/schema";
 
 export function registerRoutes(app: Express) {
   app.get("/api/public/cities", async (_req: Request, res: Response) => {
@@ -21,6 +22,30 @@ export function registerRoutes(app: Express) {
       if (!city || !city.active) return res.status(404).json({ error: "Not found" });
     }
     res.json(pkg);
+  });
+
+  app.get("/api/public/testimonials", async (_req: Request, res: Response) => {
+    const data = await storage.getActiveTestimonials();
+    res.json(data);
+  });
+
+  app.get("/api/public/gallery", async (_req: Request, res: Response) => {
+    const data = await storage.getActiveGalleryItems();
+    res.json(data);
+  });
+
+  app.get("/api/public/order-tracking/:id", async (req: Request, res: Response) => {
+    const order = await storage.getOrder(Number(req.params.id));
+    if (!order) return res.status(404).json({ error: "Not found" });
+    const history = await storage.getOrderStatusHistory(order.id);
+    res.json({
+      orderId: order.id,
+      customerName: order.customerName,
+      eventDate: order.eventDate,
+      trackingStatus: order.trackingStatus,
+      status: order.status,
+      history,
+    });
   });
 
   app.get("/api/cities", async (_req: Request, res: Response) => {
@@ -105,6 +130,23 @@ export function registerRoutes(app: Express) {
     res.json(order);
   });
 
+  app.get("/api/orders/:id/tracking", isAdmin, async (req: Request, res: Response) => {
+    const history = await storage.getOrderStatusHistory(Number(req.params.id));
+    res.json(history);
+  });
+
+  app.post("/api/orders/:id/tracking", isAdmin, async (req: Request, res: Response) => {
+    try {
+      const orderId = Number(req.params.id);
+      const parsed = insertOrderStatusHistorySchema.parse({ ...req.body, orderId });
+      const entry = await storage.addOrderStatusEntry(parsed);
+      await storage.updateOrder(orderId, { trackingStatus: parsed.status });
+      res.status(201).json(entry);
+    } catch (e: any) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+
   app.get("/api/payments", isAdmin, async (_req: Request, res: Response) => {
     const data = await storage.getPayments();
     res.json(data);
@@ -123,6 +165,68 @@ export function registerRoutes(app: Express) {
     const payment = await storage.updatePayment(Number(req.params.id), req.body);
     if (!payment) return res.status(404).json({ error: "Not found" });
     res.json(payment);
+  });
+
+  app.get("/api/testimonials", isAdmin, async (_req: Request, res: Response) => {
+    const data = await storage.getTestimonials();
+    res.json(data);
+  });
+
+  app.post("/api/testimonials", isAdmin, async (req: Request, res: Response) => {
+    try {
+      const parsed = insertTestimonialSchema.parse(req.body);
+      const t = await storage.createTestimonial(parsed);
+      res.status(201).json(t);
+    } catch (e: any) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+
+  app.patch("/api/testimonials/:id", isAdmin, async (req: Request, res: Response) => {
+    try {
+      const parsed = insertTestimonialSchema.partial().parse(req.body);
+      const t = await storage.updateTestimonial(Number(req.params.id), parsed);
+      if (!t) return res.status(404).json({ error: "Not found" });
+      res.json(t);
+    } catch (e: any) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+
+  app.delete("/api/testimonials/:id", isAdmin, async (req: Request, res: Response) => {
+    await storage.deleteTestimonial(Number(req.params.id));
+    res.status(204).end();
+  });
+
+  app.get("/api/gallery", isAdmin, async (_req: Request, res: Response) => {
+    const data = await storage.getGalleryItems();
+    res.json(data);
+  });
+
+  app.post("/api/gallery", isAdmin, async (req: Request, res: Response) => {
+    try {
+      const parsed = insertGalleryItemSchema.parse(req.body);
+      const g = await storage.createGalleryItem(parsed);
+      res.status(201).json(g);
+    } catch (e: any) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+
+  app.patch("/api/gallery/:id", isAdmin, async (req: Request, res: Response) => {
+    try {
+      const parsed = insertGalleryItemSchema.partial().parse(req.body);
+      const g = await storage.updateGalleryItem(Number(req.params.id), parsed);
+      if (!g) return res.status(404).json({ error: "Not found" });
+      res.json(g);
+    } catch (e: any) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+
+  app.delete("/api/gallery/:id", isAdmin, async (req: Request, res: Response) => {
+    await storage.deleteGalleryItem(Number(req.params.id));
+    res.status(204).end();
   });
 
   app.get("/api/stats", isAdmin, async (_req: Request, res: Response) => {

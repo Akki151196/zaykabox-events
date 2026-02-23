@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Package, MapPin, ShoppingCart, CreditCard, TrendingUp, AlertTriangle, IndianRupee, Download } from "lucide-react";
+import { Package, MapPin, ShoppingCart, CreditCard, TrendingUp, AlertTriangle, IndianRupee, Download, BarChart3, Target, Percent } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
@@ -9,6 +9,12 @@ const statusColors: Record<string, string> = {
   preparing: "bg-purple-100 text-purple-800",
   delivered: "bg-green-100 text-green-800",
   cancelled: "bg-red-100 text-red-800",
+};
+
+const tierColors: Record<string, string> = {
+  silver: "bg-gray-100 text-gray-700",
+  gold: "bg-amber-100 text-amber-700",
+  platinum: "bg-purple-100 text-purple-700",
 };
 
 const Dashboard = () => {
@@ -42,11 +48,20 @@ const Dashboard = () => {
     { label: "Pending", value: stats?.pendingRevenue || 0, color: "text-yellow-600" },
   ];
 
+  const profitCards = [
+    { label: "Total Costs", value: stats?.totalCosts || 0, color: "text-red-600", icon: Target },
+    { label: "Net Profit", value: stats?.totalProfit || 0, color: (stats?.totalProfit || 0) >= 0 ? "text-green-600" : "text-red-600", icon: TrendingUp },
+    { label: "Profit Margin", value: `${stats?.profitMargin || 0}%`, color: (stats?.profitMargin || 0) >= 0 ? "text-green-600" : "text-red-600", icon: Percent, isText: true },
+    { label: "Avg Booking Value", value: stats?.avgBookingValue || 0, color: "text-blue-600", icon: BarChart3 },
+  ];
+
   const statusBreakdown = stats?.statusBreakdown || {};
   const popularPackages = stats?.popularPackages || [];
   const recentOrders = stats?.recentOrders || [];
   const monthlyRevenue = stats?.monthlyRevenue || {};
   const months = Object.keys(monthlyRevenue).sort();
+  const tierBreakdown = stats?.tierBreakdown || {};
+  const profitByPackage = stats?.profitByPackage || [];
 
   return (
     <div className="space-y-6">
@@ -99,6 +114,20 @@ const Dashboard = () => {
             </div>
             <p className={`text-2xl font-bold ${card.color}`}>
               ₹{card.value.toLocaleString()}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {profitCards.map((card) => (
+          <div key={card.label} className="bg-background rounded-2xl border border-border p-6" data-testid={`card-profit-${card.label.toLowerCase().replace(/\s+/g, "-")}`}>
+            <div className="flex items-center gap-2 mb-2">
+              <card.icon className="h-4 w-4 text-muted-foreground" />
+              <p className="text-sm text-muted-foreground">{card.label}</p>
+            </div>
+            <p className={`text-2xl font-bold ${card.color}`}>
+              {(card as any).isText ? card.value : `₹${typeof card.value === "number" ? card.value.toLocaleString() : card.value}`}
             </p>
           </div>
         ))}
@@ -157,7 +186,10 @@ const Dashboard = () => {
                     <span className="text-xs font-bold text-muted-foreground w-5">#{idx + 1}</span>
                     <div>
                       <p className="font-medium text-sm">{pkg.name}</p>
-                      <p className="text-xs text-muted-foreground">₹{pkg.pricePerPerson}/person</p>
+                      <div className="flex gap-1 mt-1">
+                        <Badge variant="outline" className="text-xs">₹{pkg.pricePerPerson}/person</Badge>
+                        <Badge className={`text-xs ${tierColors[pkg.tier] || ""}`}>{pkg.tier}</Badge>
+                      </div>
                     </div>
                   </div>
                   <Badge variant="outline">{pkg.orderCount} orders</Badge>
@@ -168,21 +200,95 @@ const Dashboard = () => {
         </div>
       </div>
 
-      {months.length > 0 && (
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {months.length > 0 && (
+          <div className="bg-background rounded-2xl border border-border p-6">
+            <h3 className="font-bold text-lg mb-4 flex items-center gap-2">
+              <BarChart3 className="h-5 w-5 text-primary" />
+              Monthly Revenue
+            </h3>
+            <div className="flex items-end gap-2 h-40">
+              {months.map(month => {
+                const maxVal = Math.max(...Object.values(monthlyRevenue) as number[]);
+                const height = maxVal > 0 ? ((monthlyRevenue[month] as number) / maxVal) * 100 : 0;
+                return (
+                  <div key={month} className="flex-1 flex flex-col items-center gap-1">
+                    <span className="text-xs font-semibold">₹{((monthlyRevenue[month] as number) / 1000).toFixed(0)}k</span>
+                    <div className="w-full bg-primary/80 rounded-t" style={{ height: `${Math.max(height, 4)}%` }} />
+                    <span className="text-xs text-muted-foreground">{month.slice(5)}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {Object.keys(tierBreakdown).length > 0 && (
+          <div className="bg-background rounded-2xl border border-border p-6">
+            <h3 className="font-bold text-lg mb-4">Package Tier Distribution</h3>
+            <div className="space-y-3">
+              {Object.entries(tierBreakdown).map(([tier, count]) => {
+                const total = stats?.totalPackages || 1;
+                const pct = Math.round(((count as number) / total) * 100);
+                return (
+                  <div key={tier} className="space-y-1">
+                    <div className="flex justify-between text-sm">
+                      <div className="flex items-center gap-2">
+                        <Badge className={`${tierColors[tier] || ""} capitalize`}>{tier}</Badge>
+                      </div>
+                      <span className="text-muted-foreground">{count as number} ({pct}%)</span>
+                    </div>
+                    <div className="w-full bg-muted rounded-full h-2">
+                      <div
+                        className={`h-2 rounded-full ${
+                          tier === "platinum" ? "bg-purple-500" :
+                          tier === "gold" ? "bg-amber-500" :
+                          "bg-gray-400"
+                        }`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {profitByPackage.length > 0 && (
         <div className="bg-background rounded-2xl border border-border p-6">
-          <h3 className="font-bold text-lg mb-4">Monthly Revenue</h3>
-          <div className="flex items-end gap-2 h-40">
-            {months.map(month => {
-              const maxVal = Math.max(...Object.values(monthlyRevenue) as number[]);
-              const height = maxVal > 0 ? ((monthlyRevenue[month] as number) / maxVal) * 100 : 0;
-              return (
-                <div key={month} className="flex-1 flex flex-col items-center gap-1">
-                  <span className="text-xs font-semibold">₹{((monthlyRevenue[month] as number) / 1000).toFixed(0)}k</span>
-                  <div className="w-full bg-primary/80 rounded-t" style={{ height: `${Math.max(height, 4)}%` }} />
-                  <span className="text-xs text-muted-foreground">{month.slice(5)}</span>
-                </div>
-              );
-            })}
+          <h3 className="font-bold text-lg mb-4 flex items-center gap-2">
+            <Target className="h-5 w-5 text-primary" />
+            Profit by Package
+          </h3>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="border-b border-border">
+                <tr>
+                  <th className="text-left p-3 font-medium">Package</th>
+                  <th className="text-left p-3 font-medium">Tier</th>
+                  <th className="text-left p-3 font-medium">Orders</th>
+                  <th className="text-left p-3 font-medium">Revenue</th>
+                  <th className="text-left p-3 font-medium">Cost</th>
+                  <th className="text-left p-3 font-medium">Profit</th>
+                </tr>
+              </thead>
+              <tbody>
+                {profitByPackage.map((p: any) => (
+                  <tr key={p.id} className="border-b border-border last:border-0" data-testid={`profit-row-${p.id}`}>
+                    <td className="p-3 font-medium">{p.name}</td>
+                    <td className="p-3"><Badge className={`${tierColors[p.tier] || ""} capitalize text-xs`}>{p.tier}</Badge></td>
+                    <td className="p-3">{p.orders}</td>
+                    <td className="p-3">₹{p.revenue.toLocaleString()}</td>
+                    <td className="p-3 text-red-600">₹{p.cost.toLocaleString()}</td>
+                    <td className={`p-3 font-semibold ${p.profit >= 0 ? "text-green-600" : "text-red-600"}`}>
+                      ₹{p.profit.toLocaleString()}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
       )}

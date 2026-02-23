@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Users, Leaf, Drumstick, AlertTriangle, ShoppingBag } from "lucide-react";
+import { Users, Leaf, Drumstick, AlertTriangle, ShoppingBag, Crown, Award, Medal, Sparkles, UserCheck } from "lucide-react";
 
 const PackageDetail = () => {
   const { id } = useParams();
@@ -37,8 +37,8 @@ const PackageDetail = () => {
     if (!pkg) return null;
     const base = pkg.pricePerPerson * guestCount;
     const addOnTotal = addOns
-      .filter((a: any) => selectedAddOns.includes(a.id))
-      .reduce((sum: number, a: any) => sum + a.pricePerPerson * guestCount, 0);
+      .filter((a: any) => selectedAddOns.includes(a.name || a.id))
+      .reduce((sum: number, a: any) => sum + (a.price || a.pricePerPerson || 0) * guestCount, 0);
     const total = base + addOnTotal + (pkg.serviceFee || 0) + (pkg.deliveryFee || 0);
     const advance = Math.ceil(total * 0.3);
     return { base, addOnTotal, total, advance, perPerson: Math.ceil(total / guestCount) };
@@ -85,8 +85,36 @@ const PackageDetail = () => {
             </div>
 
             <div>
-              <h1 className="text-3xl font-display font-bold mb-2">{pkg.name}</h1>
+              <div className="flex items-center gap-3 mb-2">
+                <h1 className="text-3xl font-display font-bold">{pkg.name}</h1>
+                {pkg.tier && (
+                  <Badge className={
+                    pkg.tier === "platinum" ? "bg-purple-100 text-purple-700" :
+                    pkg.tier === "gold" ? "bg-amber-100 text-amber-700" :
+                    "bg-gray-100 text-gray-700"
+                  }>
+                    {pkg.tier === "platinum" ? <Crown className="h-3 w-3 mr-1" /> :
+                     pkg.tier === "gold" ? <Award className="h-3 w-3 mr-1" /> :
+                     <Medal className="h-3 w-3 mr-1" />}
+                    {pkg.tier?.charAt(0).toUpperCase() + pkg.tier?.slice(1)}
+                  </Badge>
+                )}
+              </div>
               <p className="text-muted-foreground">{pkg.description}</p>
+              <div className="flex flex-wrap gap-3 mt-3">
+                {pkg.staffCount > 0 && (
+                  <div className="flex items-center gap-1 text-sm text-muted-foreground">
+                    <UserCheck className="h-4 w-4" />
+                    <span>{pkg.staffCount} staff included</span>
+                  </div>
+                )}
+                {pkg.includesDecoration && (
+                  <div className="flex items-center gap-1 text-sm text-muted-foreground">
+                    <Sparkles className="h-4 w-4" />
+                    <span>Decoration included</span>
+                  </div>
+                )}
+              </div>
             </div>
 
             {menuItems.length > 0 && (
@@ -115,17 +143,17 @@ const PackageDetail = () => {
                 <h2 className="text-xl font-display font-bold">Add-ons</h2>
                 {addOns.map((addon: any) => (
                   <label
-                    key={addon.id}
+                    key={addon.name || addon.id}
                     className="flex items-center justify-between p-4 bg-secondary rounded-xl cursor-pointer hover:bg-muted transition-colors"
                   >
                     <div className="flex items-center gap-3">
                       <Checkbox
-                        checked={selectedAddOns.includes(addon.id)}
-                        onCheckedChange={() => toggleAddOn(addon.id)}
+                        checked={selectedAddOns.includes(addon.name || addon.id)}
+                        onCheckedChange={() => toggleAddOn(addon.name || addon.id)}
                       />
                       <span className="text-sm font-medium">{addon.name}</span>
                     </div>
-                    <span className="text-sm text-primary font-bold">+₹{addon.pricePerPerson}/person</span>
+                    <span className="text-sm text-primary font-bold">+₹{addon.price || addon.pricePerPerson}/person</span>
                   </label>
                 ))}
               </div>

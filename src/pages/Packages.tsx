@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useEvent } from "@/contexts/EventContext";
 import PackageCard from "@/components/PackageCard";
@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 const Packages = () => {
   const { config } = useEvent();
   const { data: packages = [], isLoading } = useQuery<any[]>({ queryKey: ["/api/public/packages"] });
+  const [tierFilter, setTierFilter] = useState("all");
 
   const filtered = useMemo(() => {
     return packages.filter((p: any) => {
@@ -18,9 +19,10 @@ const Packages = () => {
         if (!occasions.includes(config.occasion)) return false;
       }
       if (config.guestCount && (config.guestCount < p.minGuests || config.guestCount > p.maxGuests)) return false;
+      if (tierFilter !== "all" && p.tier !== tierFilter) return false;
       return true;
     });
-  }, [config, packages]);
+  }, [config, packages, tierFilter]);
 
   const showingAll = filtered.length === 0 && packages.length > 0;
 
@@ -51,6 +53,24 @@ const Packages = () => {
               {config.serviceType && <Badge variant="secondary">{config.serviceType}</Badge>}
             </div>
           )}
+          <div className="flex flex-wrap gap-2 mt-4">
+            {[
+              { value: "all", label: "All Tiers" },
+              { value: "silver", label: "Silver" },
+              { value: "gold", label: "Gold" },
+              { value: "platinum", label: "Platinum" },
+            ].map(f => (
+              <Badge
+                key={f.value}
+                variant={tierFilter === f.value ? "default" : "outline"}
+                className="cursor-pointer"
+                onClick={() => setTierFilter(f.value)}
+                data-testid={`filter-tier-${f.value}`}
+              >
+                {f.label}
+              </Badge>
+            ))}
+          </div>
           {showingAll && (
             <p className="text-muted-foreground mt-2">No exact matches found. Showing all available packages.</p>
           )}

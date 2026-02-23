@@ -1,4 +1,6 @@
 import { pgTable, serial, text, integer, boolean, timestamp, varchar, jsonb } from "drizzle-orm/pg-core";
+import { createInsertSchema } from "drizzle-zod";
+import { z } from "zod";
 
 export const cities = pgTable("cities", {
   id: serial("id").primaryKey(),
@@ -14,6 +16,7 @@ export const packages = pgTable("packages", {
   image: text("image"),
   cityId: integer("city_id").references(() => cities.id),
   serviceType: varchar("service_type", { length: 50 }).notNull(),
+  tier: varchar("tier", { length: 30 }).notNull().default("silver"),
   pricePerPerson: integer("price_per_person").notNull(),
   minGuests: integer("min_guests").notNull().default(10),
   maxGuests: integer("max_guests").notNull().default(500),
@@ -21,6 +24,8 @@ export const packages = pgTable("packages", {
   occasion: text("occasion").array().notNull().default([]),
   menuItems: jsonb("menu_items").notNull().default([]),
   addOns: jsonb("add_ons").notNull().default([]),
+  staffCount: integer("staff_count").notNull().default(0),
+  includesDecoration: boolean("includes_decoration").notNull().default(false),
   serviceFee: integer("service_fee").notNull().default(0),
   deliveryFee: integer("delivery_fee").notNull().default(0),
   active: boolean("active").notNull().default(true),
@@ -39,8 +44,13 @@ export const orders = pgTable("orders", {
   occasion: varchar("occasion", { length: 100 }),
   serviceType: varchar("service_type", { length: 50 }),
   specialRequests: text("special_requests"),
+  selectedAddOns: jsonb("selected_add_ons").notNull().default([]),
   totalAmount: integer("total_amount").notNull(),
+  estimatedRawCost: integer("estimated_raw_cost").default(0),
+  staffCost: integer("staff_cost").default(0),
+  transportCost: integer("transport_cost").default(0),
   status: varchar("status", { length: 30 }).notNull().default("pending"),
+  trackingStatus: varchar("tracking_status", { length: 30 }).notNull().default("confirmed"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
@@ -54,6 +64,35 @@ export const payments = pgTable("payments", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+export const testimonials = pgTable("testimonials", {
+  id: serial("id").primaryKey(),
+  clientName: varchar("client_name", { length: 200 }).notNull(),
+  clientImage: text("client_image"),
+  eventType: varchar("event_type", { length: 50 }).notNull(),
+  rating: integer("rating").notNull().default(5),
+  quote: text("quote").notNull(),
+  videoUrl: text("video_url"),
+  active: boolean("active").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const galleryItems = pgTable("gallery_items", {
+  id: serial("id").primaryKey(),
+  imageUrl: text("image_url").notNull(),
+  caption: varchar("caption", { length: 300 }),
+  eventType: varchar("event_type", { length: 50 }).notNull(),
+  active: boolean("active").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const orderStatusHistory = pgTable("order_status_history", {
+  id: serial("id").primaryKey(),
+  orderId: integer("order_id").references(() => orders.id).notNull(),
+  status: varchar("status", { length: 30 }).notNull(),
+  note: text("note"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
 export type City = typeof cities.$inferSelect;
 export type InsertCity = typeof cities.$inferInsert;
 export type Package = typeof packages.$inferSelect;
@@ -62,5 +101,15 @@ export type Order = typeof orders.$inferSelect;
 export type InsertOrder = typeof orders.$inferInsert;
 export type Payment = typeof payments.$inferSelect;
 export type InsertPayment = typeof payments.$inferInsert;
+export type Testimonial = typeof testimonials.$inferSelect;
+export type InsertTestimonial = typeof testimonials.$inferInsert;
+export type GalleryItem = typeof galleryItems.$inferSelect;
+export type InsertGalleryItem = typeof galleryItems.$inferInsert;
+export type OrderStatusHistory = typeof orderStatusHistory.$inferSelect;
+export type InsertOrderStatusHistory = typeof orderStatusHistory.$inferInsert;
+
+export const insertTestimonialSchema = createInsertSchema(testimonials).omit({ id: true, createdAt: true });
+export const insertGalleryItemSchema = createInsertSchema(galleryItems).omit({ id: true, createdAt: true });
+export const insertOrderStatusHistorySchema = createInsertSchema(orderStatusHistory).omit({ id: true, createdAt: true });
 
 export * from "./models/auth";

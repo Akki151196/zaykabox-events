@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
-import { Plus, Trash2, Pencil, X, Copy, Eye, EyeOff } from "lucide-react";
+import { Plus, Trash2, Pencil, X, Copy, Eye, EyeOff, Users, Sparkles } from "lucide-react";
 
 const serviceTypeOptions = [
   { value: "zayka-box", label: "ZaykaBox" },
@@ -17,14 +17,30 @@ const serviceTypeOptions = [
   { value: "ninja-live", label: "NinjaLive" },
 ];
 
+const tierOptions = [
+  { value: "silver", label: "Silver" },
+  { value: "gold", label: "Gold" },
+  { value: "platinum", label: "Platinum" },
+];
+
 const occasionOptions = ["wedding", "birthday", "corporate", "housewarming", "engagement", "kitty-party", "pooja", "other"];
 
 interface MenuItemForm { name: string; category: string; isVeg: boolean }
+interface AddOnForm { name: string; price: number }
 
 const emptyForm = {
   name: "", description: "", image: "", serviceType: "zayka-box", pricePerPerson: 0,
   minGuests: 10, maxGuests: 100, isVeg: true, occasion: [] as string[],
   menuItems: [] as MenuItemForm[], serviceFee: 0, deliveryFee: 0, cityId: null as number | null,
+  tier: "silver", staffCount: 0, includesDecoration: false, addOns: [] as AddOnForm[],
+};
+
+const getTierBadgeClass = (tier: string) => {
+  switch (tier) {
+    case "gold": return "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-300 dark:border-amber-600";
+    case "platinum": return "bg-purple-500/15 text-purple-700 dark:text-purple-400 border-purple-300 dark:border-purple-600";
+    default: return "bg-gray-500/15 text-gray-700 dark:text-gray-400 border-gray-300 dark:border-gray-600";
+  }
 };
 
 const AdminPackages = () => {
@@ -36,6 +52,7 @@ const AdminPackages = () => {
   const [editingPkg, setEditingPkg] = useState<any>(null);
   const [form, setForm] = useState({ ...emptyForm });
   const [newItem, setNewItem] = useState({ name: "", category: "Starters", isVeg: true });
+  const [newAddOn, setNewAddOn] = useState({ name: "", price: 0 });
   const [filterType, setFilterType] = useState("all");
 
   const createMutation = useMutation({
@@ -77,6 +94,10 @@ const AdminPackages = () => {
       serviceFee: pkg.serviceFee,
       deliveryFee: pkg.deliveryFee,
       cityId: pkg.cityId,
+      tier: pkg.tier || "silver",
+      staffCount: pkg.staffCount || 0,
+      includesDecoration: pkg.includesDecoration || false,
+      addOns: (pkg.addOns as AddOnForm[]) || [],
     });
     setOpen(true);
   };
@@ -97,6 +118,10 @@ const AdminPackages = () => {
       serviceFee: pkg.serviceFee,
       deliveryFee: pkg.deliveryFee,
       cityId: pkg.cityId,
+      tier: pkg.tier || "silver",
+      staffCount: pkg.staffCount || 0,
+      includesDecoration: pkg.includesDecoration || false,
+      addOns: (pkg.addOns as AddOnForm[]) || [],
     });
     setOpen(true);
   };
@@ -121,6 +146,16 @@ const AdminPackages = () => {
     setForm(f => ({ ...f, menuItems: f.menuItems.filter((_, i) => i !== idx) }));
   };
 
+  const addAddOn = () => {
+    if (!newAddOn.name.trim()) return;
+    setForm(f => ({ ...f, addOns: [...f.addOns, { ...newAddOn }] }));
+    setNewAddOn({ name: "", price: 0 });
+  };
+
+  const removeAddOn = (idx: number) => {
+    setForm(f => ({ ...f, addOns: f.addOns.filter((_, i) => i !== idx) }));
+  };
+
   const toggleOccasion = (occ: string) => {
     setForm(f => ({
       ...f,
@@ -134,6 +169,7 @@ const AdminPackages = () => {
     if (filterType === "nonveg") return !pkg.isVeg;
     if (filterType === "active") return pkg.active;
     if (filterType === "inactive") return !pkg.active;
+    if (filterType === "silver" || filterType === "gold" || filterType === "platinum") return pkg.tier === filterType;
     return pkg.serviceType === filterType;
   });
 
@@ -180,6 +216,15 @@ const AdminPackages = () => {
                   </Select>
                 </div>
                 <div>
+                  <Label>Tier</Label>
+                  <Select value={form.tier} onValueChange={v => setForm(f => ({ ...f, tier: v }))}>
+                    <SelectTrigger data-testid="select-tier"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {tierOptions.map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
                   <Label>City</Label>
                   <Select value={form.cityId?.toString() || ""} onValueChange={v => setForm(f => ({ ...f, cityId: parseInt(v) }))}>
                     <SelectTrigger data-testid="select-city"><SelectValue placeholder="Select city" /></SelectTrigger>
@@ -189,7 +234,7 @@ const AdminPackages = () => {
                   </Select>
                 </div>
                 <div>
-                  <Label htmlFor="pkg-price">Price Per Person (₹)</Label>
+                  <Label htmlFor="pkg-price">Price Per Person (&#8377;)</Label>
                   <Input id="pkg-price" type="number" value={form.pricePerPerson} onChange={e => setForm(f => ({ ...f, pricePerPerson: parseInt(e.target.value) || 0 }))} required data-testid="input-price" />
                 </div>
                 <div className="flex items-center gap-3 pt-6">
@@ -205,11 +250,19 @@ const AdminPackages = () => {
                   <Input id="pkg-max" type="number" value={form.maxGuests} onChange={e => setForm(f => ({ ...f, maxGuests: parseInt(e.target.value) || 100 }))} data-testid="input-max-guests" />
                 </div>
                 <div>
-                  <Label htmlFor="pkg-sfee">Service Fee (₹)</Label>
+                  <Label htmlFor="pkg-staff">Staff Count</Label>
+                  <Input id="pkg-staff" type="number" value={form.staffCount} onChange={e => setForm(f => ({ ...f, staffCount: parseInt(e.target.value) || 0 }))} data-testid="input-staff-count" />
+                </div>
+                <div className="flex items-center gap-3 pt-6">
+                  <Switch checked={form.includesDecoration} onCheckedChange={v => setForm(f => ({ ...f, includesDecoration: v }))} data-testid="switch-includes-decoration" />
+                  <Label>{form.includesDecoration ? "Includes Decoration" : "No Decoration"}</Label>
+                </div>
+                <div>
+                  <Label htmlFor="pkg-sfee">Service Fee (&#8377;)</Label>
                   <Input id="pkg-sfee" type="number" value={form.serviceFee} onChange={e => setForm(f => ({ ...f, serviceFee: parseInt(e.target.value) || 0 }))} data-testid="input-service-fee" />
                 </div>
                 <div>
-                  <Label htmlFor="pkg-dfee">Delivery Fee (₹)</Label>
+                  <Label htmlFor="pkg-dfee">Delivery Fee (&#8377;)</Label>
                   <Input id="pkg-dfee" type="number" value={form.deliveryFee} onChange={e => setForm(f => ({ ...f, deliveryFee: parseInt(e.target.value) || 0 }))} data-testid="input-delivery-fee" />
                 </div>
               </div>
@@ -241,7 +294,7 @@ const AdminPackages = () => {
                       </Badge>
                       <span className="flex-1">{item.name}</span>
                       <span className="text-muted-foreground">{item.category}</span>
-                      <Button type="button" variant="ghost" size="icon" className="h-6 w-6" onClick={() => removeMenuItem(idx)}>
+                      <Button type="button" variant="ghost" size="icon" onClick={() => removeMenuItem(idx)} data-testid={`button-remove-menu-item-${idx}`}>
                         <X className="h-3 w-3" />
                       </Button>
                     </div>
@@ -272,6 +325,41 @@ const AdminPackages = () => {
                 </div>
               </div>
 
+              <div>
+                <Label className="mb-2 block">Add-Ons</Label>
+                <div className="space-y-2 mb-3">
+                  {form.addOns.map((addon, idx) => (
+                    <div key={idx} className="flex items-center gap-2 bg-muted/50 rounded-lg px-3 py-2 text-sm" data-testid={`addon-item-${idx}`}>
+                      <span className="flex-1">{addon.name}</span>
+                      <span className="text-muted-foreground">&#8377;{addon.price}</span>
+                      <Button type="button" variant="ghost" size="icon" onClick={() => removeAddOn(idx)} data-testid={`button-remove-addon-${idx}`}>
+                        <X className="h-3 w-3" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+                <div className="flex gap-2 items-end">
+                  <div className="flex-1">
+                    <Input
+                      placeholder="Add-on name"
+                      value={newAddOn.name}
+                      onChange={e => setNewAddOn(n => ({ ...n, name: e.target.value }))}
+                      data-testid="input-addon-name"
+                    />
+                  </div>
+                  <div className="w-[120px]">
+                    <Input
+                      type="number"
+                      placeholder="Price"
+                      value={newAddOn.price}
+                      onChange={e => setNewAddOn(n => ({ ...n, price: parseInt(e.target.value) || 0 }))}
+                      data-testid="input-addon-price"
+                    />
+                  </div>
+                  <Button type="button" variant="outline" onClick={addAddOn} data-testid="button-add-addon">Add</Button>
+                </div>
+              </div>
+
               <Button type="submit" className="w-full" disabled={createMutation.isPending || updateMutation.isPending} data-testid="button-save-package">
                 {editingPkg ? "Update" : "Create"} Package
               </Button>
@@ -288,6 +376,7 @@ const AdminPackages = () => {
           { value: "active", label: "Active" },
           { value: "inactive", label: "Hidden" },
           ...serviceTypeOptions.map(s => ({ value: s.value, label: s.label })),
+          ...tierOptions.map(t => ({ value: t.value, label: t.label })),
         ].map(f => (
           <Badge
             key={f.value}
@@ -312,35 +401,51 @@ const AdminPackages = () => {
             <div className="p-6">
               <div className="flex items-start justify-between mb-3">
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <h3 className="text-xl font-bold">{pkg.name}</h3>
                     {!pkg.active && <Badge variant="secondary" className="text-xs">Hidden</Badge>}
+                    <Badge variant="outline" className={`text-xs capitalize ${getTierBadgeClass(pkg.tier)}`} data-testid={`badge-tier-${pkg.id}`}>
+                      {pkg.tier || "silver"}
+                    </Badge>
                   </div>
                   <p className="text-sm text-muted-foreground line-clamp-2">{pkg.description}</p>
                 </div>
                 <div className="flex gap-1 flex-shrink-0">
-                  <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => toggleActiveMutation.mutate({ id: pkg.id, active: !pkg.active })} title={pkg.active ? "Hide package" : "Show package"} data-testid={`button-toggle-package-${pkg.id}`}>
+                  <Button variant="ghost" size="icon" onClick={() => toggleActiveMutation.mutate({ id: pkg.id, active: !pkg.active })} title={pkg.active ? "Hide package" : "Show package"} data-testid={`button-toggle-package-${pkg.id}`}>
                     {pkg.active ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </Button>
-                  <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleDuplicate(pkg)} title="Duplicate" data-testid={`button-duplicate-package-${pkg.id}`}>
+                  <Button variant="ghost" size="icon" onClick={() => handleDuplicate(pkg)} title="Duplicate" data-testid={`button-duplicate-package-${pkg.id}`}>
                     <Copy className="h-4 w-4" />
                   </Button>
-                  <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleEdit(pkg)} data-testid={`button-edit-package-${pkg.id}`}>
+                  <Button variant="ghost" size="icon" onClick={() => handleEdit(pkg)} data-testid={`button-edit-package-${pkg.id}`}>
                     <Pencil className="h-4 w-4" />
                   </Button>
-                  <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => deleteMutation.mutate(pkg.id)} data-testid={`button-delete-package-${pkg.id}`}>
+                  <Button variant="ghost" size="icon" onClick={() => deleteMutation.mutate(pkg.id)} data-testid={`button-delete-package-${pkg.id}`}>
                     <Trash2 className="h-4 w-4 text-destructive" />
                   </Button>
                 </div>
               </div>
               <div className="flex flex-wrap gap-2 mt-4">
                 <Badge variant={pkg.isVeg ? "default" : "secondary"}>{pkg.isVeg ? "Veg" : "Non-Veg"}</Badge>
-                <Badge variant="outline">₹{pkg.pricePerPerson}/person</Badge>
+                <Badge variant="outline">&#8377;{pkg.pricePerPerson}/person</Badge>
                 <Badge variant="outline">{pkg.minGuests}-{pkg.maxGuests} guests</Badge>
                 <Badge variant="outline" className="capitalize">{serviceTypeOptions.find(s => s.value === pkg.serviceType)?.label || pkg.serviceType}</Badge>
+                {pkg.staffCount > 0 && (
+                  <Badge variant="outline" data-testid={`badge-staff-${pkg.id}`}>
+                    <Users className="h-3 w-3 mr-1" />{pkg.staffCount} staff
+                  </Badge>
+                )}
+                {pkg.includesDecoration && (
+                  <Badge variant="outline" className="bg-pink-500/15 text-pink-700 dark:text-pink-400 border-pink-300 dark:border-pink-600" data-testid={`badge-decoration-${pkg.id}`}>
+                    <Sparkles className="h-3 w-3 mr-1" />Decoration
+                  </Badge>
+                )}
               </div>
               <div className="mt-3 text-xs text-muted-foreground">
                 {(pkg.menuItems as any[])?.length || 0} menu items
+                {((pkg.addOns as any[])?.length || 0) > 0 && (
+                  <span data-testid={`text-addons-count-${pkg.id}`}> &middot; {(pkg.addOns as any[]).length} add-on{(pkg.addOns as any[]).length !== 1 ? "s" : ""}</span>
+                )}
               </div>
             </div>
           </div>

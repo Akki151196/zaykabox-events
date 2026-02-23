@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Link } from "react-router-dom";
 import { Search, Eye, Download, AlertTriangle } from "lucide-react";
 
 const statusColors: Record<string, string> = {
@@ -136,8 +137,10 @@ const AdminOrders = () => {
                   </td>
                   <td className="p-4">
                     <div className="flex items-center gap-1">
-                      <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setSelectedOrder(order)} data-testid={`button-view-order-${order.id}`}>
-                        <Eye className="h-4 w-4" />
+                      <Button variant="ghost" size="icon" asChild data-testid={`button-view-order-${order.id}`}>
+                        <Link to={`/admin/orders/${order.id}`}>
+                          <Eye className="h-4 w-4" />
+                        </Link>
                       </Button>
                       <Select
                         value={order.status}

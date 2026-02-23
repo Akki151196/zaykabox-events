@@ -1,7 +1,7 @@
 # Zayka Box - Event Catering Platform
 
 ## Overview
-Zayka Box is a full-stack event catering website built with React, TypeScript, Vite, Express, and PostgreSQL. It allows users to browse catering packages, view package details, and go through a checkout flow. Admins can manage orders, packages, locations, and payments via a dedicated admin panel.
+Zayka Box is a full-stack event catering website built with React, TypeScript, Vite, Express, and PostgreSQL. It allows users to browse catering packages, view package details, and go through a checkout flow. Admins can manage orders, packages, locations, payments, testimonials, and gallery via a dedicated admin panel.
 
 ## Recent Changes
 - 2026-02-22: Migrated from Lovable to Replit environment
@@ -51,6 +51,19 @@ Zayka Box is a full-stack event catering website built with React, TypeScript, V
   - Frontend shows "Access Denied" screen for non-admin users at /admin
   - Login callback redirects admins to /admin, regular users to /
   - Non-admin users cannot access any admin data via API (403 Forbidden)
+- 2026-02-23: Added advanced features
+  - Database tables: testimonials, gallery_items, order_status_history
+  - Package tiers (Silver/Gold/Platinum) with tier-specific badges, staff count, decoration
+  - Structured add-ons with per-item pricing
+  - Profit tracking: estimatedRawCost, staffCost, transportCost per order
+  - Event-day live tracking with 6-status workflow
+  - Admin testimonials CRUD with active toggle
+  - Admin gallery CRUD with event type filtering
+  - Admin order detail with profit calculator and event tracking timeline
+  - Premium Event Showcase on homepage (gallery grid, testimonials carousel, animated stats)
+  - Trust badges component (FSSAI Certified, Hygiene Assured, events count, rating)
+  - Tier filter on public packages page
+  - Enhanced admin analytics: profit metrics, tier distribution, profit-by-package
 
 ## Project Architecture
 - **Framework**: React 18 + TypeScript + Vite
@@ -66,9 +79,9 @@ src/
   App.tsx              - Main app with public and admin routes
   main.tsx             - Entry point
   index.css            - Global styles
-  components/          - Reusable UI components (AdminLayout, Header, Footer, etc.)
+  components/          - Reusable UI components (AdminLayout, Header, Footer, EventShowcase, TrustBadges, etc.)
   pages/               - Public pages (Index, Packages, PackageDetail, Checkout, NotFound)
-  pages/admin/         - Admin pages (Dashboard, AdminOrders, AdminPackages, AdminLocations, AdminPayments)
+  pages/admin/         - Admin pages (Dashboard, AdminOrders, AdminOrderDetail, AdminPackages, AdminLocations, AdminPayments, AdminTestimonials, AdminGallery)
   contexts/            - React contexts (EventContext)
   hooks/               - Custom hooks
   data/                - Static data files (mockData for public pages)
@@ -82,21 +95,25 @@ server/
   storage.ts           - Storage interface for database operations
   seed.ts              - Database seed script
 shared/
-  schema.ts            - Drizzle schema (cities, packages, orders, payments)
+  schema.ts            - Drizzle schema (cities, packages, orders, payments, testimonials, gallery_items, order_status_history, users)
 ```
 
 ### Key Pages
-- `/` - Home page (Index)
-- `/packages` - Browse catering packages
-- `/packages/:id` - Package detail view
+- `/` - Home page (Index) with hero, services, how it works, event showcase, trust badges
+- `/packages` - Browse catering packages with tier filter
+- `/packages/:id` - Package detail view with tier badge, add-ons, decoration/staff info
 - `/checkout` - Checkout flow
-- `/admin` - Admin dashboard
-- `/admin/orders` - Manage orders
-- `/admin/packages` - Manage packages (add veg/non-veg)
+- `/admin` - Admin dashboard with profit metrics, charts, tier distribution
+- `/admin/orders` - Manage orders with search/filter
+- `/admin/orders/:id` - Order detail with profit calculator and event tracking
+- `/admin/packages` - Manage packages (add veg/non-veg) with tiers, add-ons
 - `/admin/locations` - Manage cities/locations
 - `/admin/payments` - Manage payments
+- `/admin/testimonials` - Manage testimonials
+- `/admin/gallery` - Manage event gallery
 
 ### API Endpoints
+#### Admin (requires admin role)
 - `GET/POST /api/cities` - List/create cities
 - `PATCH/DELETE /api/cities/:id` - Update/delete city
 - `GET/POST /api/packages` - List/create packages
@@ -105,6 +122,32 @@ shared/
 - `GET/PATCH /api/orders/:id` - Get/update order
 - `GET/POST /api/payments` - List/create payments
 - `PATCH /api/payments/:id` - Update payment
+- `GET/POST /api/testimonials` - List/create testimonials
+- `PATCH/DELETE /api/testimonials/:id` - Update/delete testimonial
+- `GET/POST /api/gallery` - List/create gallery items
+- `PATCH/DELETE /api/gallery/:id` - Update/delete gallery item
+- `GET /api/admin/stats` - Dashboard statistics with profit metrics
+- `POST /api/orders/:id/status-history` - Add status history entry
+- `GET /api/orders/:id/status-history` - Get order status history
+
+#### Public (no auth required)
+- `GET /api/public/cities` - Active cities only
+- `GET /api/public/packages` - Active packages in active cities
+- `GET /api/public/packages/:id` - Single package detail
+- `GET /api/public/testimonials` - Active testimonials
+- `GET /api/public/gallery` - Active gallery items
+- `GET /api/public/order-tracking/:id` - Customer order tracking
+- `POST /api/public/orders` - Create order from checkout
+
+### Database Tables
+- **cities** - City/location data with active toggle
+- **packages** - Catering packages with tiers (silver/gold/platinum), add-ons, veg/non-veg
+- **orders** - Customer orders with cost tracking (estimatedRawCost, staffCost, transportCost)
+- **payments** - Payment records linked to orders
+- **testimonials** - Customer testimonials with active toggle
+- **gallery_items** - Event gallery images with event type
+- **order_status_history** - Timestamped status change log for orders
+- **users** - User accounts with role (user/admin)
 
 ## Running the Project
 - Dev server: `npm run dev` (Express + Vite on port 5000)

@@ -17,6 +17,9 @@ import AdminOrders from "./pages/admin/AdminOrders";
 import AdminPackages from "./pages/admin/AdminPackages";
 import AdminLocations from "./pages/admin/AdminLocations";
 import AdminPayments from "./pages/admin/AdminPayments";
+import AdminOrderDetail from "./pages/admin/AdminOrderDetail";
+import AdminTestimonials from "./pages/admin/AdminTestimonials";
+import AdminGallery from "./pages/admin/AdminGallery";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -45,9 +48,12 @@ const AppContent = () => {
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<Dashboard />} />
           <Route path="orders" element={<AdminOrders />} />
+          <Route path="orders/:id" element={<AdminOrderDetail />} />
           <Route path="packages" element={<AdminPackages />} />
           <Route path="locations" element={<AdminLocations />} />
           <Route path="payments" element={<AdminPayments />} />
+          <Route path="testimonials" element={<AdminTestimonials />} />
+          <Route path="gallery" element={<AdminGallery />} />
         </Route>
       </Routes>
     );

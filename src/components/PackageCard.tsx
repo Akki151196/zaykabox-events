@@ -1,9 +1,17 @@
 import { Link } from "react-router-dom";
-import { Users, Leaf, Drumstick } from "lucide-react";
+import { Users, Leaf, Drumstick, Crown, Award, Medal } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+
+const tierConfig: Record<string, { label: string; icon: any; bg: string; text: string }> = {
+  silver: { label: "Silver", icon: Medal, bg: "bg-gray-100", text: "text-gray-700" },
+  gold: { label: "Gold", icon: Award, bg: "bg-amber-100", text: "text-amber-700" },
+  platinum: { label: "Platinum", icon: Crown, bg: "bg-purple-100", text: "text-purple-700" },
+};
 
 const PackageCard = ({ pkg }: { pkg: any }) => {
   const menuItems = Array.isArray(pkg.menuItems) ? pkg.menuItems : [];
+  const tier = tierConfig[pkg.tier] || tierConfig.silver;
+  const TierIcon = tier.icon;
 
   return (
     <Link
@@ -29,6 +37,10 @@ const PackageCard = ({ pkg }: { pkg: any }) => {
             {pkg.isVeg ? <Leaf className="h-3 w-3 mr-1" /> : <Drumstick className="h-3 w-3 mr-1" />}
             {pkg.isVeg ? "Veg" : "Non-Veg"}
           </Badge>
+          <Badge className={`${tier.bg} ${tier.text}`}>
+            <TierIcon className="h-3 w-3 mr-1" />
+            {tier.label}
+          </Badge>
         </div>
         <div className="absolute bottom-3 right-3 bg-card/90 backdrop-blur-sm rounded-lg px-3 py-1.5">
           <span className="text-lg font-bold text-primary">₹{pkg.pricePerPerson}</span>
@@ -48,6 +60,9 @@ const PackageCard = ({ pkg }: { pkg: any }) => {
             <div className="flex items-center gap-1">
               <span>{menuItems.length} items</span>
             </div>
+          )}
+          {pkg.includesDecoration && (
+            <Badge variant="outline" className="text-xs">Decor included</Badge>
           )}
         </div>
       </div>
