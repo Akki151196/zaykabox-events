@@ -75,7 +75,7 @@ const PackageCard = ({ pkg }: { pkg: any }) => {
         <div className="mt-auto pt-3">
           <Button
             variant="outline"
-            className="w-full group-hover:bg-primary group-hover:text-primary-foreground transition-colors"
+            className="w-full bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
             data-testid={`button-view-package-${pkg.id}`}
           >
             View Details <ArrowRight className="ml-2 h-4 w-4" />
