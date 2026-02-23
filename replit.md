@@ -82,6 +82,15 @@ Zayka Box is a full-stack event catering website built with React, TypeScript, V
   - Order ID shown in booking confirmation with link to tracking page
   - "Track Order" link added to header navigation
   - Fixed session cookie sameSite setting (lax) for deployed auth flow
+- 2026-02-23: Customer experience improvements
+  - Floating WhatsApp chat button on all public pages with pulse animation
+  - Mobile hamburger menu with slide-down navigation (auto-close on nav/outside click)
+  - Enhanced booking confirmation: order ID card with copy button, WhatsApp share, next steps timeline
+  - Skeleton loading states for packages page
+  - Staggered slide-up animations for package cards
+  - Fade-in page transitions for Packages and PackageDetail
+  - Scroll-to-top on page navigation
+  - Mobile floating "Book Now" bar on PackageDetail page
 
 ## Project Architecture
 - **Framework**: React 18 + TypeScript + Vite

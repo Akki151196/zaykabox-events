@@ -129,10 +129,10 @@ const PackageDetail = () => {
   const extraCategories = [...new Set(availableExtras.map(e => e.category))];
 
   return (
-    <main className="py-12">
+    <main className="py-12 animate-fade-in">
       <div className="container max-w-6xl">
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-10">
-          <div className="lg:col-span-3 space-y-8">
+          <div className="lg:col-span-3 space-y-8 pb-24 lg:pb-0">
             <div className="relative rounded-2xl overflow-hidden h-72 md:h-96">
               {pkg.image ? (
                 <img src={pkg.image} alt={pkg.name} className="w-full h-full object-cover" />
@@ -453,6 +453,28 @@ const PackageDetail = () => {
               </Button>
             </div>
           </div>
+        </div>
+      </div>
+
+      <div className="fixed bottom-0 left-0 right-0 lg:hidden bg-card border-t shadow-lg p-4 z-50">
+        <div className="container flex items-center justify-between gap-4">
+          <div>
+            <p className="text-xs text-muted-foreground">Total for {guestCount} guests</p>
+            <p className="text-lg font-bold text-primary" data-testid="text-mobile-total">₹{pricing?.total.toLocaleString() || 0}</p>
+          </div>
+          <Button
+            data-testid="button-mobile-book-now"
+            className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-full px-8"
+            disabled={belowMin || aboveMax}
+            onClick={() => {
+              const params = new URLSearchParams({ package: String(pkg.id) });
+              if (customItems.length > 0) params.set("customItems", JSON.stringify(customItems));
+              if (selectedAddOns.length > 0) params.set("addOns", JSON.stringify(selectedAddOns));
+              navigate(`/checkout?${params.toString()}`);
+            }}
+          >
+            <ShoppingBag className="mr-2 h-4 w-4" /> Book Now
+          </Button>
         </div>
       </div>
     </main>

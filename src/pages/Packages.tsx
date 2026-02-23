@@ -29,8 +29,26 @@ const Packages = () => {
   if (isLoading) {
     return (
       <main className="py-12">
-        <div className="container text-center">
-          <p className="text-muted-foreground">Loading packages...</p>
+        <div className="container">
+          <div className="mb-10">
+            <div className="h-10 w-64 bg-muted rounded-lg animate-pulse" />
+            <div className="flex gap-2 mt-4">
+              {[1,2,3,4].map(i => <div key={i} className="h-7 w-16 bg-muted rounded-full animate-pulse" />)}
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {[1,2,3,4,5,6].map(i => (
+              <div key={i} className="bg-card rounded-2xl border overflow-hidden">
+                <div className="h-48 bg-muted animate-pulse" />
+                <div className="p-5 space-y-3">
+                  <div className="h-5 w-3/4 bg-muted rounded animate-pulse" />
+                  <div className="h-4 w-full bg-muted rounded animate-pulse" />
+                  <div className="h-4 w-1/2 bg-muted rounded animate-pulse" />
+                  <div className="h-10 w-full bg-muted rounded-lg animate-pulse mt-4" />
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       </main>
     );
@@ -77,8 +95,10 @@ const Packages = () => {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {(showingAll ? packages : filtered).map((pkg: any) => (
-            <PackageCard key={pkg.id} pkg={pkg} />
+          {(showingAll ? packages : filtered).map((pkg: any, i: number) => (
+            <div key={pkg.id} className="animate-slide-up" style={{ animationDelay: `${i * 80}ms`, opacity: 0 }}>
+              <PackageCard pkg={pkg} />
+            </div>
           ))}
         </div>
 

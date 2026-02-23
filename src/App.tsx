@@ -2,6 +2,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
 import { EventProvider } from "@/contexts/EventContext";
 import Header from "@/components/Header";
@@ -21,6 +22,7 @@ import AdminPayments from "./pages/admin/AdminPayments";
 import AdminOrderDetail from "./pages/admin/AdminOrderDetail";
 import AdminTestimonials from "./pages/admin/AdminTestimonials";
 import AdminGallery from "./pages/admin/AdminGallery";
+import WhatsAppButton from "@/components/WhatsAppButton";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -38,6 +40,12 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+const ScrollToTop = () => {
+  const { pathname } = useLocation();
+  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
+  return null;
+};
 
 const AppContent = () => {
   const location = useLocation();
@@ -72,6 +80,7 @@ const AppContent = () => {
         <Route path="*" element={<NotFound />} />
       </Routes>
       <Footer />
+      <WhatsAppButton />
     </>
   );
 };
@@ -83,6 +92,7 @@ const App = () => (
         <Toaster />
         <Sonner />
         <BrowserRouter>
+          <ScrollToTop />
           <AppContent />
         </BrowserRouter>
       </EventProvider>

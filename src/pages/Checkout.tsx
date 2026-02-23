@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
-import { CalendarIcon, CheckCircle, Users, AlertTriangle, Minus, Plus } from "lucide-react";
+import { CalendarIcon, CheckCircle, Users, AlertTriangle, Minus, Plus, Copy, Share2, Clock, Phone, FileText } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -131,28 +131,109 @@ const Checkout = () => {
     }
   };
 
+  const copyOrderId = () => {
+    if (createdOrderId) {
+      navigator.clipboard.writeText(String(createdOrderId));
+      toast({ title: "Order ID copied!" });
+    }
+  };
+
+  const shareOnWhatsApp = () => {
+    const text = `*ZaykaBox Booking Confirmed!*\n\nOrder #${createdOrderId}\nPackage: ${pkg?.name || ""}\nGuests: ${guestCount}\nDate: ${date ? format(date, "PPP") : ""}\nTotal: Rs.${pricing?.total.toLocaleString()}\nAdvance: Rs.${pricing?.advance.toLocaleString()}\n\nTrack your order at: ${window.location.origin}/track-order`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
+  };
+
   if (submitted) {
     return (
-      <main className="py-20">
-        <div className="container max-w-lg text-center space-y-6 animate-scale-in">
-          <CheckCircle className="h-20 w-20 text-accent mx-auto" />
-          <h1 className="text-3xl font-display font-bold" data-testid="text-booking-confirmed">Booking Confirmed!</h1>
-          <p className="text-muted-foreground">
-            Thank you for choosing ZaykaBox. Our team will reach out within 24 hours to finalize your event details.
-          </p>
-          <div className="bg-card rounded-2xl border p-6 text-left space-y-2 text-sm">
-            {createdOrderId && <p><strong>Order ID:</strong> #{createdOrderId}</p>}
-            {pkg && <p><strong>Package:</strong> {pkg.name}</p>}
-            <p><strong>Guests:</strong> {guestCount}</p>
-            <p><strong>Date:</strong> {date ? format(date, "PPP") : "—"}</p>
-            <p><strong>Total:</strong> ₹{pricing?.total.toLocaleString()}</p>
-            <p><strong>Advance Paid:</strong> ₹{pricing?.advance.toLocaleString()}</p>
+      <main className="py-12">
+        <div className="container max-w-lg space-y-6 animate-fade-in">
+          <div className="text-center space-y-3">
+            <div className="h-20 w-20 rounded-full bg-green-100 flex items-center justify-center mx-auto">
+              <CheckCircle className="h-10 w-10 text-green-600" />
+            </div>
+            <h1 className="text-3xl font-display font-bold" data-testid="text-booking-confirmed">Booking Confirmed!</h1>
+            <p className="text-muted-foreground">
+              Thank you for choosing ZaykaBox. Save your order ID for tracking.
+            </p>
           </div>
-          {createdOrderId && (
-            <a href={`/track-order`} className="inline-block mt-2 text-primary underline text-sm" data-testid="link-track-order">
-              Track your order
-            </a>
-          )}
+
+          <div className="bg-card rounded-2xl border p-6 space-y-4">
+            {createdOrderId && (
+              <div className="flex items-center justify-between bg-primary/5 rounded-xl p-4">
+                <div>
+                  <p className="text-xs text-muted-foreground">Order ID</p>
+                  <p className="text-2xl font-display font-bold text-primary" data-testid="text-order-id">#{createdOrderId}</p>
+                </div>
+                <Button variant="outline" size="sm" onClick={copyOrderId} data-testid="button-copy-order-id">
+                  <Copy className="h-4 w-4 mr-1" /> Copy
+                </Button>
+              </div>
+            )}
+            <div className="grid grid-cols-2 gap-3 text-sm">
+              {pkg && (
+                <div>
+                  <p className="text-muted-foreground">Package</p>
+                  <p className="font-medium">{pkg.name}</p>
+                </div>
+              )}
+              <div>
+                <p className="text-muted-foreground">Guests</p>
+                <p className="font-medium">{guestCount}</p>
+              </div>
+              <div>
+                <p className="text-muted-foreground">Event Date</p>
+                <p className="font-medium">{date ? format(date, "PPP") : "—"}</p>
+              </div>
+              <div>
+                <p className="text-muted-foreground">Total Amount</p>
+                <p className="font-medium text-primary">₹{pricing?.total.toLocaleString()}</p>
+              </div>
+            </div>
+            <div className="border-t pt-3 flex justify-between text-sm">
+              <span className="text-muted-foreground">Advance (30%)</span>
+              <span className="font-bold text-primary">₹{pricing?.advance.toLocaleString()}</span>
+            </div>
+          </div>
+
+          <div className="bg-card rounded-2xl border p-6 space-y-4">
+            <h3 className="font-display font-bold text-sm">What Happens Next</h3>
+            <div className="space-y-3">
+              {[
+                { icon: Phone, label: "Confirmation call within 24 hours", time: "Today" },
+                { icon: FileText, label: "Menu finalization & tasting options", time: "3 days before" },
+                { icon: Clock, label: "Final headcount confirmation", time: "1 day before" },
+                { icon: CheckCircle, label: "Delivery & setup at venue", time: "Event day" },
+              ].map((step, i) => (
+                <div key={i} className="flex items-start gap-3">
+                  <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0 mt-0.5">
+                    <step.icon className="h-4 w-4 text-primary" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium">{step.label}</p>
+                    <p className="text-xs text-muted-foreground">{step.time}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex gap-3">
+            <Button
+              className="flex-1 bg-green-600 hover:bg-green-700 text-white"
+              onClick={shareOnWhatsApp}
+              data-testid="button-share-whatsapp"
+            >
+              <Share2 className="h-4 w-4 mr-2" /> Share on WhatsApp
+            </Button>
+            <Button
+              variant="outline"
+              className="flex-1"
+              onClick={() => window.location.href = "/track-order"}
+              data-testid="link-track-order"
+            >
+              Track Order
+            </Button>
+          </div>
         </div>
       </main>
     );
