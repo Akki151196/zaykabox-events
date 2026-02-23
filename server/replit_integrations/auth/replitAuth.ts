@@ -120,12 +120,18 @@ export async function setupAuth(app: Express) {
         const userId = user?.claims?.sub;
         if (userId) {
           const dbUser = await authStorage.getUser(userId);
-          if (dbUser?.role === "admin") {
-            return res.redirect("/admin");
-          }
+          const redirectUrl = dbUser?.role === "admin" ? "/admin" : "/";
+          req.session.save((err) => {
+            if (err) {
+              console.error("Session save error:", err);
+            }
+            res.redirect(redirectUrl);
+          });
+          return;
         }
-        res.redirect("/");
-      } catch {
+        req.session.save(() => res.redirect("/"));
+      } catch (err) {
+        console.error("Callback error:", err);
         res.redirect("/");
       }
     });

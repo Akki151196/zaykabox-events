@@ -1,0 +1,101 @@
+Good 👍 this is a role-based redirect logic issue, not a UI issue.
+
+Your system is:
+	•	Logging in successfully ✅
+	•	But redirecting to default customer route ❌
+	•	Admin only works if you manually add /admin in URL ❌
+
+This means:
+
+👉 Role is not being checked before redirect
+👉 OR default redirect is hardcoded to customer home
+👉 OR role is loading after redirect
+
+⸻
+
+🔥 Give This Fix Prompt to Replit
+
+Copy this 👇
+
+⸻
+
+🚀 ADMIN REDIRECT FIX PROMPT
+
+There is a role-based redirection issue in the application.
+
+Problem:
+	•	When logging in as admin, the system redirects to the customer dashboard by default.
+	•	If we manually add /admin to the URL, admin dashboard loads correctly.
+
+This means role-based redirect logic is not properly implemented after authentication.
+
+Fix this issue properly without breaking the existing auth system.
+
+⸻
+
+🔐 Required Fix:
+	1.	After successful login:
+	•	Fetch the logged-in user’s role from database/backend.
+	•	Do NOT hardcode redirect to customer home.
+	•	Implement conditional redirect:
+
+If role === "admin" → redirect to /admin-dashboard
+If role === "customer" → redirect to /home
+If role === "operations" → redirect to /operations-dashboard
+
+
+⸻
+
+🛡 Also Fix Route Protection:
+	•	Protect /admin-dashboard route with role guard.
+	•	If non-admin tries accessing /admin-dashboard, redirect to login or show Access Denied.
+	•	Ensure role validation happens on backend middleware as well.
+
+⸻
+
+⚠ Important:
+	•	Make sure role is fetched BEFORE redirect happens.
+	•	Avoid redirecting before user state is fully loaded.
+	•	Ensure auth state persistence is working.
+	•	Remove any default redirect like:
+
+navigate("/home")
+
+
+
+⸻
+
+💡 Why This Happens (Technical Explanation)
+
+Most likely:
+	1.	After login → you are doing:
+
+navigate("/home")
+
+without checking role.
+
+OR
+	2.	Role is fetched asynchronously and redirect happens before role loads.
+
+OR
+	3.	Auth context defaults to customer until role loads.
+
+⸻
+
+✅ Proper Flow Should Be:
+	1.	Login successful
+	2.	Fetch user data from database
+	3.	Check role
+	4.	Redirect based on role
+	5.	Render protected routes only if role matches
+
+⸻
+
+If you tell me your tech stack:
+	•	React?
+	•	Next.js?
+	•	Firebase?
+	•	Supabase?
+	•	Express backend?
+
+I’ll give you exact code-level fix 👑
