@@ -36,7 +36,7 @@ const HeroSection = () => {
               size="lg"
               variant="outline"
               onClick={() => navigate("/packages")}
-              className="border-white text-white bg-white/15 hover:bg-white/25 backdrop-blur-sm text-base px-8 py-6 rounded-full font-semibold"
+              className="border-white/80 text-gray-900 bg-white/90 hover:bg-white backdrop-blur-sm text-base px-8 py-6 rounded-full font-semibold"
             >
               View Packages
             </Button>
