@@ -43,6 +43,7 @@ const Checkout = () => {
   const { config, setGuestCount } = useEvent();
   const { toast } = useToast();
   const [submitted, setSubmitted] = useState(false);
+  const [createdOrderId, setCreatedOrderId] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [date, setDate] = useState<Date>();
   const [form, setForm] = useState({
@@ -119,6 +120,8 @@ const Checkout = () => {
         }),
       });
       if (!res.ok) throw new Error("Failed to create order");
+      const orderData = await res.json();
+      setCreatedOrderId(orderData.id);
       setSubmitted(true);
       toast({ title: "Booking Confirmed!", description: "We'll contact you shortly to confirm details." });
     } catch {
@@ -138,12 +141,18 @@ const Checkout = () => {
             Thank you for choosing ZaykaBox. Our team will reach out within 24 hours to finalize your event details.
           </p>
           <div className="bg-card rounded-2xl border p-6 text-left space-y-2 text-sm">
+            {createdOrderId && <p><strong>Order ID:</strong> #{createdOrderId}</p>}
             {pkg && <p><strong>Package:</strong> {pkg.name}</p>}
             <p><strong>Guests:</strong> {guestCount}</p>
             <p><strong>Date:</strong> {date ? format(date, "PPP") : "—"}</p>
             <p><strong>Total:</strong> ₹{pricing?.total.toLocaleString()}</p>
             <p><strong>Advance Paid:</strong> ₹{pricing?.advance.toLocaleString()}</p>
           </div>
+          {createdOrderId && (
+            <a href={`/track-order`} className="inline-block mt-2 text-primary underline text-sm" data-testid="link-track-order">
+              Track your order
+            </a>
+          )}
         </div>
       </main>
     );

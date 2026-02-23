@@ -76,6 +76,12 @@ Zayka Box is a full-stack event catering website built with React, TypeScript, V
   - Trust badges component (FSSAI Certified, Hygiene Assured, events count, rating)
   - Tier filter on public packages page
   - Enhanced admin analytics: profit metrics, tier distribution, profit-by-package
+- 2026-02-23: Customer order tracking & auth fix
+  - Built /track-order page with 6-step progress visualization (confirmed → delivered)
+  - Status history timeline showing all status changes with timestamps
+  - Order ID shown in booking confirmation with link to tracking page
+  - "Track Order" link added to header navigation
+  - Fixed session cookie sameSite setting (lax) for deployed auth flow
 
 ## Project Architecture
 - **Framework**: React 18 + TypeScript + Vite
@@ -114,7 +120,8 @@ shared/
 - `/` - Home page (Index) with hero, services, how it works, event showcase, trust badges
 - `/packages` - Browse catering packages with tier filter
 - `/packages/:id` - Package detail view with tier badge, add-ons, decoration/staff info
-- `/checkout` - Checkout flow
+- `/checkout` - Checkout flow with order ID + tracking link on confirmation
+- `/track-order` - Customer order tracking with 6-step progress visualization
 - `/admin` - Admin dashboard with profit metrics, charts, tier distribution
 - `/admin/orders` - Manage orders with search/filter
 - `/admin/orders/:id` - Order detail with profit calculator and event tracking

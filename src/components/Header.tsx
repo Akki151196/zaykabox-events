@@ -1,5 +1,5 @@
 import { Link, useLocation } from "react-router-dom";
-import { MapPin, ShoppingBag } from "lucide-react";
+import { MapPin, ShoppingBag, Search } from "lucide-react";
 import { useEvent } from "@/contexts/EventContext";
 import { cities } from "@/data/mockData";
 
@@ -32,6 +32,14 @@ const Header = () => {
             }`}
           >
             Packages
+          </Link>
+          <Link
+            to="/track-order"
+            className={`text-sm font-medium transition-colors hover:text-primary ${
+              location.pathname === "/track-order" ? "text-primary" : "text-muted-foreground"
+            }`}
+          >
+            Track Order
           </Link>
         </nav>
 

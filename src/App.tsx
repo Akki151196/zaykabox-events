@@ -11,6 +11,7 @@ import Index from "./pages/Index";
 import Packages from "./pages/Packages";
 import PackageDetail from "./pages/PackageDetail";
 import Checkout from "./pages/Checkout";
+import OrderTracking from "./pages/OrderTracking";
 import NotFound from "./pages/NotFound";
 import Dashboard from "./pages/admin/Dashboard";
 import AdminOrders from "./pages/admin/AdminOrders";
@@ -67,6 +68,7 @@ const AppContent = () => {
         <Route path="/packages" element={<Packages />} />
         <Route path="/packages/:id" element={<PackageDetail />} />
         <Route path="/checkout" element={<Checkout />} />
+        <Route path="/track-order" element={<OrderTracking />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
       <Footer />
