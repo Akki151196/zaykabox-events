@@ -1,12 +1,15 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Package, MapPin, ShoppingCart, CreditCard, TrendingUp, AlertTriangle, IndianRupee, Download, BarChart3, Target, Percent, Gift, Leaf, Drumstick } from "lucide-react";
+import { Package, MapPin, ShoppingCart, CreditCard, TrendingUp, AlertTriangle, IndianRupee, Download, BarChart3, Target, Percent, Gift, Leaf, Drumstick, Image } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
+import { apiRequest } from "@/lib/api";
 
 const statusColors: Record<string, string> = {
   pending: "bg-yellow-100 text-yellow-800",
@@ -21,6 +24,161 @@ const tierColors: Record<string, string> = {
   gold: "bg-amber-100 text-amber-700",
   platinum: "bg-purple-100 text-purple-700",
 };
+
+function DailyDishManager() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const { data: dish, isLoading: dishLoading } = useQuery<any>({
+    queryKey: ["/api/daily-dish"],
+  });
+
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [image, setImage] = useState("");
+  const [isVeg, setIsVeg] = useState(true);
+
+  useEffect(() => {
+    if (dish) {
+      setName(dish.name || "");
+      setDescription(dish.description || "");
+      setImage(dish.image || "");
+      setIsVeg(dish.isVeg ?? true);
+    }
+  }, [dish]);
+
+  const mutation = useMutation({
+    mutationFn: (data: any) => apiRequest("POST", "/api/daily-dish", data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/daily-dish"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/public/daily-dish"] });
+      toast({ title: "Daily dish updated successfully" });
+    },
+    onError: (err: any) => {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    },
+  });
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    mutation.mutate({ name, description, image: image || null, isVeg });
+  };
+
+  if (dishLoading) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Gift className="h-5 w-5 text-primary" />
+            Daily Complimentary Dish
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="animate-pulse space-y-3">
+            <div className="h-9 bg-muted rounded-md" />
+            <div className="h-20 bg-muted rounded-md" />
+            <div className="h-9 bg-muted rounded-md" />
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Gift className="h-5 w-5 text-primary" />
+          Daily Complimentary Dish
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="dish-name">Dish Name</Label>
+            <Input
+              id="dish-name"
+              data-testid="input-daily-dish-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g. Gulab Jamun"
+              required
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="dish-description">Description</Label>
+            <Textarea
+              id="dish-description"
+              data-testid="input-daily-dish-description"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Describe the dish..."
+              required
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="dish-image">Image URL</Label>
+            <Input
+              id="dish-image"
+              data-testid="input-daily-dish-image"
+              value={image}
+              onChange={(e) => setImage(e.target.value)}
+              placeholder="https://example.com/dish.jpg"
+            />
+          </div>
+
+          {image && (
+            <div className="rounded-md border overflow-hidden" data-testid="preview-daily-dish-image">
+              <img
+                src={image}
+                alt="Dish preview"
+                className="w-full h-40 object-cover"
+                onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
+              />
+            </div>
+          )}
+
+          <div className="flex items-center gap-3">
+            <Switch
+              id="dish-veg"
+              data-testid="switch-daily-dish-veg"
+              checked={isVeg}
+              onCheckedChange={setIsVeg}
+            />
+            <Label htmlFor="dish-veg" className="flex items-center gap-1.5 cursor-pointer">
+              {isVeg ? <Leaf className="h-4 w-4 text-green-600" /> : <Drumstick className="h-4 w-4 text-red-600" />}
+              {isVeg ? "Vegetarian" : "Non-Vegetarian"}
+            </Label>
+          </div>
+
+          {dish && (
+            <div className="rounded-md border p-4 bg-muted/30 space-y-2" data-testid="preview-daily-dish-current">
+              <p className="text-xs font-medium text-muted-foreground">Current Daily Dish</p>
+              <div className="flex items-center gap-2">
+                <Badge className={dish.isVeg ? "bg-green-600 text-white" : "bg-red-600 text-white"}>
+                  {dish.isVeg ? <Leaf className="h-3 w-3 mr-1" /> : <Drumstick className="h-3 w-3 mr-1" />}
+                  {dish.isVeg ? "Veg" : "Non-Veg"}
+                </Badge>
+                <span className="font-semibold text-sm" data-testid="text-current-daily-dish-name">{dish.name}</span>
+              </div>
+              <p className="text-sm text-muted-foreground" data-testid="text-current-daily-dish-desc">{dish.description}</p>
+              {dish.updatedAt && (
+                <p className="text-xs text-muted-foreground">
+                  Last updated: {new Date(dish.updatedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
+                </p>
+              )}
+            </div>
+          )}
+
+          <Button type="submit" data-testid="button-update-daily-dish" disabled={mutation.isPending}>
+            {mutation.isPending ? "Updating..." : dish ? "Update Daily Dish" : "Set Daily Dish"}
+          </Button>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}
 
 const Dashboard = () => {
   const { data: stats, isLoading } = useQuery<any>({
@@ -137,6 +295,8 @@ const Dashboard = () => {
           </div>
         ))}
       </div>
+
+      <DailyDishManager />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-background rounded-2xl border border-border p-6">

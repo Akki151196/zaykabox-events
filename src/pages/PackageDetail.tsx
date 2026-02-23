@@ -23,26 +23,6 @@ interface AddOn {
   price?: number;
 }
 
-const extraMenuItems: MenuItem[] = [
-  { id: "ex1", name: "Veg Manchurian", category: "Starters", isVeg: true, pricePerPerson: 35 },
-  { id: "ex2", name: "Spring Rolls", category: "Starters", isVeg: true, pricePerPerson: 30 },
-  { id: "ex3", name: "Chilli Paneer", category: "Starters", isVeg: true, pricePerPerson: 40 },
-  { id: "ex4", name: "Chicken 65", category: "Starters", isVeg: false, pricePerPerson: 50 },
-  { id: "ex5", name: "Tandoori Chicken", category: "Starters", isVeg: false, pricePerPerson: 55 },
-  { id: "ex6", name: "Palak Paneer", category: "Main Course", isVeg: true, pricePerPerson: 35 },
-  { id: "ex7", name: "Chole Bhature", category: "Main Course", isVeg: true, pricePerPerson: 30 },
-  { id: "ex8", name: "Chicken Korma", category: "Main Course", isVeg: false, pricePerPerson: 45 },
-  { id: "ex9", name: "Egg Curry", category: "Main Course", isVeg: false, pricePerPerson: 35 },
-  { id: "ex10", name: "Pulao", category: "Breads & Rice", isVeg: true, pricePerPerson: 25 },
-  { id: "ex11", name: "Garlic Naan", category: "Breads & Rice", isVeg: true, pricePerPerson: 20 },
-  { id: "ex12", name: "Jalebi", category: "Desserts", isVeg: true, pricePerPerson: 25 },
-  { id: "ex13", name: "Fruit Custard", category: "Desserts", isVeg: true, pricePerPerson: 30 },
-  { id: "ex14", name: "Rabri", category: "Desserts", isVeg: true, pricePerPerson: 35 },
-  { id: "ex15", name: "Live Dosa Counter", category: "Live Counters", isVeg: true, pricePerPerson: 60 },
-  { id: "ex16", name: "Live Pasta Counter", category: "Live Counters", isVeg: true, pricePerPerson: 70 },
-  { id: "ex17", name: "Live Chaat Counter", category: "Live Counters", isVeg: true, pricePerPerson: 50 },
-];
-
 const PackageDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -56,6 +36,16 @@ const PackageDetail = () => {
     },
     enabled: !!id,
   });
+  const { data: dbExtraItems = [] } = useQuery<any[]>({
+    queryKey: ["/api/public/extra-menu-items"],
+  });
+  const extraMenuItems: MenuItem[] = dbExtraItems.map((item: any) => ({
+    id: `ex${item.id}`,
+    name: item.name,
+    category: item.category,
+    isVeg: item.isVeg,
+    pricePerPerson: item.pricePerPerson,
+  }));
   const [selectedAddOns, setSelectedAddOns] = useState<string[]>([]);
   const [showCustomize, setShowCustomize] = useState(false);
   const [customItems, setCustomItems] = useState<MenuItem[]>([]);

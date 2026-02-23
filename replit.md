@@ -91,6 +91,16 @@ Zayka Box is a full-stack event catering website built with React, TypeScript, V
   - Fade-in page transitions for Packages and PackageDetail
   - Scroll-to-top on page navigation
   - Mobile floating "Book Now" bar on PackageDetail page
+- 2026-02-23: Simplified booking flow & admin content management
+  - Packages page: inline filter controls (diet, service type, tier, guest count) - no configurator required
+  - All packages shown by default, filters are optional
+  - Extra menu items moved from hardcoded array to database (extra_menu_items table)
+  - Admin Extra Menu Items CRUD page (/admin/extra-menu) with category, pricing, veg/non-veg, active toggle
+  - Admin Banner Management page (/admin/banners) for hero images, titles, CTAs
+  - Dynamic HeroSection: fetches banners from DB, auto-cycles with crossfade, fallback to static content
+  - Admin Daily Dish management UI on Dashboard (update name, description, image, veg toggle)
+  - Database tables added: extra_menu_items, banners
+  - Seeded 17 extra menu items from previously hardcoded data
 
 ## Project Architecture
 - **Framework**: React 18 + TypeScript + Vite
@@ -108,7 +118,7 @@ src/
   index.css            - Global styles
   components/          - Reusable UI components (AdminLayout, Header, Footer, EventShowcase, TrustBadges, etc.)
   pages/               - Public pages (Index, Packages, PackageDetail, Checkout, NotFound)
-  pages/admin/         - Admin pages (Dashboard, AdminOrders, AdminOrderDetail, AdminPackages, AdminLocations, AdminPayments, AdminTestimonials, AdminGallery)
+  pages/admin/         - Admin pages (Dashboard, AdminOrders, AdminOrderDetail, AdminPackages, AdminLocations, AdminPayments, AdminTestimonials, AdminGallery, AdminExtraMenuItems, AdminBanners)
   contexts/            - React contexts (EventContext)
   hooks/               - Custom hooks
   data/                - Static data files (mockData for public pages)
@@ -127,7 +137,7 @@ shared/
 
 ### Key Pages
 - `/` - Home page (Index) with hero, services, how it works, event showcase, trust badges
-- `/packages` - Browse catering packages with tier filter
+- `/packages` - Browse catering packages with inline filters (diet, service, tier, guests)
 - `/packages/:id` - Package detail view with tier badge, add-ons, decoration/staff info
 - `/checkout` - Checkout flow with order ID + tracking link on confirmation
 - `/track-order` - Customer order tracking with 6-step progress visualization
@@ -139,6 +149,8 @@ shared/
 - `/admin/payments` - Manage payments
 - `/admin/testimonials` - Manage testimonials
 - `/admin/gallery` - Manage event gallery
+- `/admin/extra-menu` - Manage extra menu items (CRUD, pricing, categories)
+- `/admin/banners` - Manage homepage hero banners (images, titles, CTAs)
 
 ### API Endpoints
 #### Admin (requires admin role)
@@ -157,6 +169,11 @@ shared/
 - `GET /api/admin/stats` - Dashboard statistics with profit metrics
 - `POST /api/orders/:id/status-history` - Add status history entry
 - `GET /api/orders/:id/status-history` - Get order status history
+- `GET/POST /api/extra-menu-items` - List/create extra menu items
+- `PATCH/DELETE /api/extra-menu-items/:id` - Update/delete extra menu item
+- `GET/POST /api/banners` - List/create banners
+- `PATCH/DELETE /api/banners/:id` - Update/delete banner
+- `GET/POST /api/daily-dish` - Get/update daily complimentary dish
 
 #### Public (no auth required)
 - `GET /api/public/cities` - Active cities only
@@ -166,6 +183,9 @@ shared/
 - `GET /api/public/gallery` - Active gallery items
 - `GET /api/public/order-tracking/:id` - Customer order tracking
 - `POST /api/public/orders` - Create order from checkout
+- `GET /api/public/extra-menu-items` - Active extra menu items
+- `GET /api/public/banners` - Active banners for hero section
+- `GET /api/public/daily-dish` - Current daily complimentary dish
 
 ### Database Tables
 - **cities** - City/location data with active toggle
@@ -176,6 +196,9 @@ shared/
 - **gallery_items** - Event gallery images with event type
 - **order_status_history** - Timestamped status change log for orders
 - **users** - User accounts with role (user/admin)
+- **extra_menu_items** - Admin-managed extra dishes with category, pricing, veg/non-veg, active toggle
+- **banners** - Homepage hero banners with title, subtitle, image, CTA button, sort order
+- **daily_dish** - Daily complimentary dish (single active record)
 
 ## Running the Project
 - Dev server: `npm run dev` (Express + Vite on port 5000)

@@ -1,7 +1,7 @@
 import type { Express, Request, Response } from "express";
 import { storage } from "./storage";
 import { isAdmin } from "./replit_integrations/auth";
-import { insertTestimonialSchema, insertGalleryItemSchema, insertOrderStatusHistorySchema, insertDailyDishSchema } from "../shared/schema";
+import { insertTestimonialSchema, insertGalleryItemSchema, insertOrderStatusHistorySchema, insertDailyDishSchema, insertExtraMenuItemSchema, insertBannerSchema } from "../shared/schema";
 
 export function registerRoutes(app: Express) {
   app.get("/api/public/cities", async (_req: Request, res: Response) => {
@@ -284,5 +284,77 @@ export function registerRoutes(app: Express) {
     } catch (e: any) {
       res.status(400).json({ error: e.message });
     }
+  });
+
+  app.get("/api/public/extra-menu-items", async (_req: Request, res: Response) => {
+    const data = await storage.getActiveExtraMenuItems();
+    res.json(data);
+  });
+
+  app.get("/api/extra-menu-items", isAdmin, async (_req: Request, res: Response) => {
+    const data = await storage.getExtraMenuItems();
+    res.json(data);
+  });
+
+  app.post("/api/extra-menu-items", isAdmin, async (req: Request, res: Response) => {
+    try {
+      const parsed = insertExtraMenuItemSchema.parse(req.body);
+      const item = await storage.createExtraMenuItem(parsed);
+      res.status(201).json(item);
+    } catch (e: any) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+
+  app.patch("/api/extra-menu-items/:id", isAdmin, async (req: Request, res: Response) => {
+    try {
+      const parsed = insertExtraMenuItemSchema.partial().parse(req.body);
+      const item = await storage.updateExtraMenuItem(Number(req.params.id), parsed);
+      if (!item) return res.status(404).json({ error: "Not found" });
+      res.json(item);
+    } catch (e: any) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+
+  app.delete("/api/extra-menu-items/:id", isAdmin, async (req: Request, res: Response) => {
+    await storage.deleteExtraMenuItem(Number(req.params.id));
+    res.status(204).end();
+  });
+
+  app.get("/api/public/banners", async (_req: Request, res: Response) => {
+    const data = await storage.getActiveBanners();
+    res.json(data);
+  });
+
+  app.get("/api/banners", isAdmin, async (_req: Request, res: Response) => {
+    const data = await storage.getBanners();
+    res.json(data);
+  });
+
+  app.post("/api/banners", isAdmin, async (req: Request, res: Response) => {
+    try {
+      const parsed = insertBannerSchema.parse(req.body);
+      const banner = await storage.createBanner(parsed);
+      res.status(201).json(banner);
+    } catch (e: any) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+
+  app.patch("/api/banners/:id", isAdmin, async (req: Request, res: Response) => {
+    try {
+      const parsed = insertBannerSchema.partial().parse(req.body);
+      const banner = await storage.updateBanner(Number(req.params.id), parsed);
+      if (!banner) return res.status(404).json({ error: "Not found" });
+      res.json(banner);
+    } catch (e: any) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+
+  app.delete("/api/banners/:id", isAdmin, async (req: Request, res: Response) => {
+    await storage.deleteBanner(Number(req.params.id));
+    res.status(204).end();
   });
 }

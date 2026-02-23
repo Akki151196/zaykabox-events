@@ -22,6 +22,8 @@ import AdminPayments from "./pages/admin/AdminPayments";
 import AdminOrderDetail from "./pages/admin/AdminOrderDetail";
 import AdminTestimonials from "./pages/admin/AdminTestimonials";
 import AdminGallery from "./pages/admin/AdminGallery";
+import AdminBanners from "./pages/admin/AdminBanners";
+import AdminExtraMenuItems from "./pages/admin/AdminExtraMenuItems";
 import WhatsAppButton from "@/components/WhatsAppButton";
 
 const queryClient = new QueryClient({
@@ -61,8 +63,10 @@ const AppContent = () => {
           <Route path="packages" element={<AdminPackages />} />
           <Route path="locations" element={<AdminLocations />} />
           <Route path="payments" element={<AdminPayments />} />
+          <Route path="extra-menu" element={<AdminExtraMenuItems />} />
           <Route path="testimonials" element={<AdminTestimonials />} />
           <Route path="gallery" element={<AdminGallery />} />
+          <Route path="banners" element={<AdminBanners />} />
         </Route>
       </Routes>
     );

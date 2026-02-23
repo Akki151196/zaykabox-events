@@ -1,12 +1,13 @@
 import { db } from "./db";
-import { cities, packages, orders, payments, testimonials, galleryItems, orderStatusHistory, dailyDish } from "../shared/schema";
+import { cities, packages, orders, payments, testimonials, galleryItems, orderStatusHistory, dailyDish, extraMenuItems, banners } from "../shared/schema";
 import type {
   City, InsertCity, Package, InsertPackage, Order, InsertOrder,
   Payment, InsertPayment, Testimonial, InsertTestimonial,
   GalleryItem, InsertGalleryItem, OrderStatusHistory, InsertOrderStatusHistory,
-  DailyDish, InsertDailyDish
+  DailyDish, InsertDailyDish, ExtraMenuItem, InsertExtraMenuItem,
+  Banner, InsertBanner
 } from "../shared/schema";
-import { eq, desc, sql } from "drizzle-orm";
+import { eq, desc, sql, asc } from "drizzle-orm";
 
 export const storage = {
   async getCities(): Promise<City[]> {
@@ -239,5 +240,41 @@ export const storage = {
     }
     const [created] = await db.insert(dailyDish).values(data).returning();
     return created;
+  },
+
+  async getExtraMenuItems(): Promise<ExtraMenuItem[]> {
+    return db.select().from(extraMenuItems).orderBy(asc(extraMenuItems.sortOrder), asc(extraMenuItems.id));
+  },
+  async getActiveExtraMenuItems(): Promise<ExtraMenuItem[]> {
+    return db.select().from(extraMenuItems).where(eq(extraMenuItems.active, true)).orderBy(asc(extraMenuItems.sortOrder), asc(extraMenuItems.id));
+  },
+  async createExtraMenuItem(data: InsertExtraMenuItem): Promise<ExtraMenuItem> {
+    const [item] = await db.insert(extraMenuItems).values(data).returning();
+    return item;
+  },
+  async updateExtraMenuItem(id: number, data: Partial<InsertExtraMenuItem>): Promise<ExtraMenuItem | undefined> {
+    const [item] = await db.update(extraMenuItems).set(data).where(eq(extraMenuItems.id, id)).returning();
+    return item;
+  },
+  async deleteExtraMenuItem(id: number): Promise<void> {
+    await db.delete(extraMenuItems).where(eq(extraMenuItems.id, id));
+  },
+
+  async getBanners(): Promise<Banner[]> {
+    return db.select().from(banners).orderBy(asc(banners.sortOrder), desc(banners.createdAt));
+  },
+  async getActiveBanners(): Promise<Banner[]> {
+    return db.select().from(banners).where(eq(banners.active, true)).orderBy(asc(banners.sortOrder), desc(banners.createdAt));
+  },
+  async createBanner(data: InsertBanner): Promise<Banner> {
+    const [banner] = await db.insert(banners).values(data).returning();
+    return banner;
+  },
+  async updateBanner(id: number, data: Partial<InsertBanner>): Promise<Banner | undefined> {
+    const [banner] = await db.update(banners).set(data).where(eq(banners.id, id)).returning();
+    return banner;
+  },
+  async deleteBanner(id: number): Promise<void> {
+    await db.delete(banners).where(eq(banners.id, id));
   },
 };

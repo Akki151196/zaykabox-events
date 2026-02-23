@@ -96,6 +96,28 @@ export const orderStatusHistory = pgTable("order_status_history", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+export const extraMenuItems = pgTable("extra_menu_items", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 200 }).notNull(),
+  category: varchar("category", { length: 100 }).notNull(),
+  isVeg: boolean("is_veg").notNull().default(true),
+  pricePerPerson: integer("price_per_person").notNull(),
+  active: boolean("active").notNull().default(true),
+  sortOrder: integer("sort_order").notNull().default(0),
+});
+
+export const banners = pgTable("banners", {
+  id: serial("id").primaryKey(),
+  title: varchar("title", { length: 300 }).notNull(),
+  subtitle: text("subtitle"),
+  imageUrl: text("image_url").notNull(),
+  buttonText: varchar("button_text", { length: 100 }),
+  buttonLink: varchar("button_link", { length: 300 }),
+  active: boolean("active").notNull().default(true),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
 export const dailyDish = pgTable("daily_dish", {
   id: serial("id").primaryKey(),
   name: varchar("name", { length: 200 }).notNull(),
@@ -122,10 +144,16 @@ export type InsertOrderStatusHistory = typeof orderStatusHistory.$inferInsert;
 
 export type DailyDish = typeof dailyDish.$inferSelect;
 export type InsertDailyDish = typeof dailyDish.$inferInsert;
+export type ExtraMenuItem = typeof extraMenuItems.$inferSelect;
+export type InsertExtraMenuItem = typeof extraMenuItems.$inferInsert;
+export type Banner = typeof banners.$inferSelect;
+export type InsertBanner = typeof banners.$inferInsert;
 
 export const insertTestimonialSchema = createInsertSchema(testimonials).omit({ id: true, createdAt: true });
 export const insertGalleryItemSchema = createInsertSchema(galleryItems).omit({ id: true, createdAt: true });
 export const insertOrderStatusHistorySchema = createInsertSchema(orderStatusHistory).omit({ id: true, createdAt: true });
 export const insertDailyDishSchema = createInsertSchema(dailyDish).omit({ id: true, updatedAt: true });
+export const insertExtraMenuItemSchema = createInsertSchema(extraMenuItems).omit({ id: true });
+export const insertBannerSchema = createInsertSchema(banners).omit({ id: true, createdAt: true });
 
 export * from "./models/auth";

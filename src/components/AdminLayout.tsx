@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useLocation, Outlet } from "react-router-dom";
-import { Package, MapPin, ShoppingCart, CreditCard, LayoutDashboard, ArrowLeft, LogOut, Loader2, ShieldAlert, MessageSquare, ImageIcon, PanelLeftClose, PanelLeft } from "lucide-react";
+import { Package, MapPin, ShoppingCart, CreditCard, LayoutDashboard, ArrowLeft, LogOut, Loader2, ShieldAlert, MessageSquare, ImageIcon, PanelLeftClose, PanelLeft, UtensilsCrossed, Megaphone } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
@@ -11,8 +11,10 @@ const navItems = [
   { href: "/admin/packages", label: "Packages", icon: Package },
   { href: "/admin/locations", label: "Locations", icon: MapPin },
   { href: "/admin/payments", label: "Payments", icon: CreditCard },
+  { href: "/admin/extra-menu", label: "Extra Menu", icon: UtensilsCrossed },
   { href: "/admin/testimonials", label: "Testimonials", icon: MessageSquare },
   { href: "/admin/gallery", label: "Gallery", icon: ImageIcon },
+  { href: "/admin/banners", label: "Banners", icon: Megaphone },
 ];
 
 const SIDEBAR_EXPANDED = 256;
