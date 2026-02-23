@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { Link, useLocation, Outlet } from "react-router-dom";
-import { Package, MapPin, ShoppingCart, CreditCard, LayoutDashboard, ArrowLeft, LogOut, Loader2, ShieldAlert, MessageSquare, ImageIcon } from "lucide-react";
+import { Package, MapPin, ShoppingCart, CreditCard, LayoutDashboard, ArrowLeft, LogOut, Loader2, ShieldAlert, MessageSquare, ImageIcon, PanelLeftClose, PanelLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
@@ -14,9 +15,16 @@ const navItems = [
   { href: "/admin/gallery", label: "Gallery", icon: ImageIcon },
 ];
 
+const SIDEBAR_EXPANDED = 256;
+const SIDEBAR_COLLAPSED = 68;
+
 const AdminLayout = () => {
   const location = useLocation();
   const { user, isLoading, isAuthenticated } = useAuth();
+  const [pinned, setPinned] = useState(true);
+  const [hovered, setHovered] = useState(false);
+
+  const showExpanded = pinned || hovered;
 
   if (isLoading) {
     return (
@@ -81,51 +89,126 @@ const AdminLayout = () => {
 
   return (
     <div className="flex min-h-screen bg-muted/30">
-      <aside className="w-64 bg-background border-r border-border flex flex-col">
-        <div className="p-6 border-b border-border">
-          <h2 className="text-xl font-display font-bold text-primary">Admin Panel</h2>
-          <p className="text-xs text-muted-foreground mt-1">Zayka Box Management</p>
-        </div>
-        <nav className="flex-1 p-4 space-y-1">
-          {navItems.map((item) => (
-            <Link
-              key={item.href}
-              to={item.href}
-              data-testid={`nav-${item.label.toLowerCase()}`}
-              className={cn(
-                "flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-colors",
-                location.pathname === item.href
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:bg-accent hover:text-foreground"
-              )}
+      <div
+        className="flex-shrink-0 transition-all duration-300 ease-in-out"
+        style={{ width: pinned ? SIDEBAR_EXPANDED : SIDEBAR_COLLAPSED }}
+      />
+
+      <aside
+        onMouseEnter={() => { if (!pinned) setHovered(true); }}
+        onMouseLeave={() => setHovered(false)}
+        className={cn(
+          "fixed top-0 left-0 h-full bg-background border-r border-border flex flex-col z-30 transition-all duration-300 ease-in-out",
+          !pinned && hovered && "shadow-xl"
+        )}
+        style={{ width: showExpanded ? SIDEBAR_EXPANDED : SIDEBAR_COLLAPSED }}
+        data-testid="admin-sidebar"
+      >
+        <div className={cn(
+          "border-b border-border flex items-center transition-all duration-300",
+          showExpanded ? "p-6 justify-between" : "p-4 justify-center"
+        )}>
+          {showExpanded ? (
+            <>
+              <div className="min-w-0">
+                <h2 className="text-xl font-display font-bold text-primary whitespace-nowrap">Admin Panel</h2>
+                <p className="text-xs text-muted-foreground mt-1 whitespace-nowrap">Zayka Box Management</p>
+              </div>
+              <button
+                onClick={() => { setPinned(!pinned); setHovered(false); }}
+                className="text-muted-foreground hover:text-foreground transition-colors flex-shrink-0 ml-2"
+                data-testid="button-toggle-sidebar"
+                aria-label={pinned ? "Collapse sidebar" : "Pin sidebar open"}
+                title={pinned ? "Collapse sidebar" : "Pin sidebar open"}
+              >
+                {pinned ? <PanelLeftClose className="h-4 w-4" /> : <PanelLeft className="h-4 w-4" />}
+              </button>
+            </>
+          ) : (
+            <button
+              onClick={() => setPinned(true)}
+              className="text-muted-foreground hover:text-foreground transition-colors"
+              data-testid="button-expand-sidebar"
+              aria-label="Expand sidebar"
+              title="Expand sidebar"
             >
-              <item.icon className="h-4 w-4" />
-              {item.label}
-            </Link>
-          ))}
+              <PanelLeft className="h-5 w-5" />
+            </button>
+          )}
+        </div>
+        <nav className={cn(
+          "flex-1 space-y-1 transition-all duration-300",
+          showExpanded ? "p-4" : "p-2"
+        )}>
+          {navItems.map((item) => {
+            const isActive = location.pathname === item.href;
+            return (
+              <Link
+                key={item.href}
+                to={item.href}
+                data-testid={`nav-${item.label.toLowerCase()}`}
+                title={!showExpanded ? item.label : undefined}
+                aria-label={item.label}
+                className={cn(
+                  "flex items-center rounded-lg text-sm font-medium transition-all duration-200",
+                  showExpanded ? "gap-3 px-4 py-3" : "justify-center px-2 py-3",
+                  isActive
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:bg-accent hover:text-foreground"
+                )}
+              >
+                <item.icon className="h-4 w-4 flex-shrink-0" />
+                {showExpanded && (
+                  <span className="whitespace-nowrap">{item.label}</span>
+                )}
+              </Link>
+            );
+          })}
         </nav>
-        <div className="p-4 border-t border-border space-y-2">
-          {user && (
+        <div className={cn(
+          "border-t border-border space-y-2 transition-all duration-300",
+          showExpanded ? "p-4" : "p-2"
+        )}>
+          {user && showExpanded && (
             <div className="flex items-center gap-2 px-2 py-1">
               {user.profileImageUrl && (
-                <img src={user.profileImageUrl} alt="" className="h-6 w-6 rounded-full" />
+                <img src={user.profileImageUrl} alt="" className="h-6 w-6 rounded-full flex-shrink-0" />
               )}
               <span className="text-xs text-muted-foreground truncate">
                 {user.firstName || user.email || "Admin"}
               </span>
             </div>
           )}
+          {user && !showExpanded && user.profileImageUrl && (
+            <div className="flex justify-center py-1">
+              <img src={user.profileImageUrl} alt="" className="h-6 w-6 rounded-full" title={user.firstName || user.email || "Admin"} />
+            </div>
+          )}
           <a
             href="/api/logout"
-            className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors px-2"
+            title={!showExpanded ? "Log Out" : undefined}
+            aria-label="Log Out"
+            className={cn(
+              "flex items-center text-sm text-muted-foreground hover:text-foreground transition-colors",
+              showExpanded ? "gap-2 px-2" : "justify-center px-2 py-1"
+            )}
             data-testid="link-logout"
           >
-            <LogOut className="h-4 w-4" />
-            Log Out
+            <LogOut className="h-4 w-4 flex-shrink-0" />
+            {showExpanded && <span className="whitespace-nowrap">Log Out</span>}
           </a>
-          <Link to="/" className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors px-2" data-testid="link-back-site">
-            <ArrowLeft className="h-4 w-4" />
-            Back to Site
+          <Link
+            to="/"
+            title={!showExpanded ? "Back to Site" : undefined}
+            aria-label="Back to Site"
+            className={cn(
+              "flex items-center text-sm text-muted-foreground hover:text-foreground transition-colors",
+              showExpanded ? "gap-2 px-2" : "justify-center px-2 py-1"
+            )}
+            data-testid="link-back-site"
+          >
+            <ArrowLeft className="h-4 w-4 flex-shrink-0" />
+            {showExpanded && <span className="whitespace-nowrap">Back to Site</span>}
           </Link>
         </div>
       </aside>
