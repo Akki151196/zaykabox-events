@@ -1,0 +1,121 @@
+I checked the CaterNinja platform and analyzed publicly available information about how their customer-facing side works. While the direct page content at the exact URL you shared didn’t return detailed text, here’s a breakdown of key customer features and user flows based on the live service and what similar pages and listings show about the platform’s functionality and offerings 👇  ￼
+
+⸻
+
+📌 Core Customer Features on CaterNinja-style Platform
+
+1. Event & City Selection
+
+Customers start by selecting:
+	•	Event Type (Wedding, Birthday, Corporate, House Party, etc.)
+	•	City/Location where they need catering service
+This drives service availability and pricing.  ￼
+
+⸻
+
+2. Menu & Pricing Preview
+
+Users can:
+	•	Select city → choose menu → see price → pay
+This typically includes a step-by-step booking UI:
+Select Event → Select Menu → Get Price → Payment → Event Details.  ￼
+
+⸻
+
+3. Multiple Catering Formats
+
+CaterNinja offers different delivery/serving formats:
+
+✔ NinjaBox — Box meal catering (ideal for small groups)
+✔ NinjaBuffet — Buffet style catering for events
+✔ Corporate Meal Boxes — Office/employee meals
+These serve various guest counts and purposes.  ￼
+
+⸻
+
+4. Minimum Guest Counts
+
+Different formats have minimum guest requirements, like:
+	•	Minimum 6–10 guests for some NinjaBox services
+	•	Around 10 guests for typical party packages
+	•	Larger minimums (15+) for corporate meal plans
+This ensures you only book feasible group sizes.  ￼
+
+⸻
+
+5. Custom Menu Option
+
+Although not fully published in all summaries, the platform does support customized menus in some cases, especially for NinjaBox or buffet packages (i.e., DIY menu options).  ￼
+
+⸻
+
+6. Verified Reviews & Ratings
+
+Users can see:
+	•	Verified reviews of caterers
+	•	Rating scores for food quality, delivery, value, etc.
+This helps customers choose better providers.  ￼
+
+⸻
+
+7. Booking Flexibility
+
+Customers can often:
+	•	Change menu items
+	•	Choose preferred cuisines
+	•	Request special requirements
+Provided some listings explicitly mention customization options.  ￼
+
+⸻
+
+8. Corporate & Pantry Services
+
+Beyond event catering, there are options for:
+	•	Office daily meal plans
+	•	Pantry replenishment orders
+	•	Business accounts with consolidated billing
+This is a unique segment feature for corporate clients.  ￼
+
+⸻
+
+📊 Additional Observed Features (Inferred)
+
+🔹 Verified Caterer Listings
+
+CaterNinja curates caterers in each city and may show only top-rated services after vetting kitchens and reviews.  ￼
+
+🔹 Free Cancellation Window
+
+Many listings highlight free cancellation if you change plans before a cutoff.  ￼
+
+🔹 Multi-City Support
+
+The platform covers metro cities like Mumbai, Bangalore, Delhi NCR, Chennai, Hyderabad, Pune, etc.  ￼
+
+⸻
+
+🧠 What You Can Use for Your Own Customer App
+
+If you want to model your features after what CaterNinja does (plus your improvements), include:
+
+✔ Easy Event → Menu → Price flow
+
+✔ Multiple service types (Box Meals, Buffet, Corporate)
+
+✔ Minimum guest enforcement (e.g., 10 guests)
+
+✔ Custom menu builders
+
+✔ Verified review & rating display
+
+✔ Flexible cancellation
+
+✔ Location-aware pricing & service availability
+
+✔ Corporate/pantry services (optional premium)
+
+✔ Dynamic cost calculator with breakdown
+
+⸻
+
+If you want, I can map these features into a tech spec or UI flow (e.g., screen by screen for your web app) as well as backend API design for each major function. Just tell me which area you want next 🧠.

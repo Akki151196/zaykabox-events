@@ -6,7 +6,42 @@ import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Users, Leaf, Drumstick, AlertTriangle, ShoppingBag, Crown, Award, Medal, Sparkles, UserCheck } from "lucide-react";
+import { Users, Leaf, Drumstick, AlertTriangle, ShoppingBag, Crown, Award, Medal, Sparkles, UserCheck, ChefHat, X, Plus, Minus } from "lucide-react";
+
+interface MenuItem {
+  id: string;
+  name: string;
+  category: string;
+  isVeg: boolean;
+  pricePerPerson?: number;
+}
+
+interface AddOn {
+  id: string;
+  name: string;
+  pricePerPerson?: number;
+  price?: number;
+}
+
+const extraMenuItems: MenuItem[] = [
+  { id: "ex1", name: "Veg Manchurian", category: "Starters", isVeg: true, pricePerPerson: 35 },
+  { id: "ex2", name: "Spring Rolls", category: "Starters", isVeg: true, pricePerPerson: 30 },
+  { id: "ex3", name: "Chilli Paneer", category: "Starters", isVeg: true, pricePerPerson: 40 },
+  { id: "ex4", name: "Chicken 65", category: "Starters", isVeg: false, pricePerPerson: 50 },
+  { id: "ex5", name: "Tandoori Chicken", category: "Starters", isVeg: false, pricePerPerson: 55 },
+  { id: "ex6", name: "Palak Paneer", category: "Main Course", isVeg: true, pricePerPerson: 35 },
+  { id: "ex7", name: "Chole Bhature", category: "Main Course", isVeg: true, pricePerPerson: 30 },
+  { id: "ex8", name: "Chicken Korma", category: "Main Course", isVeg: false, pricePerPerson: 45 },
+  { id: "ex9", name: "Egg Curry", category: "Main Course", isVeg: false, pricePerPerson: 35 },
+  { id: "ex10", name: "Pulao", category: "Breads & Rice", isVeg: true, pricePerPerson: 25 },
+  { id: "ex11", name: "Garlic Naan", category: "Breads & Rice", isVeg: true, pricePerPerson: 20 },
+  { id: "ex12", name: "Jalebi", category: "Desserts", isVeg: true, pricePerPerson: 25 },
+  { id: "ex13", name: "Fruit Custard", category: "Desserts", isVeg: true, pricePerPerson: 30 },
+  { id: "ex14", name: "Rabri", category: "Desserts", isVeg: true, pricePerPerson: 35 },
+  { id: "ex15", name: "Live Dosa Counter", category: "Live Counters", isVeg: true, pricePerPerson: 60 },
+  { id: "ex16", name: "Live Pasta Counter", category: "Live Counters", isVeg: true, pricePerPerson: 70 },
+  { id: "ex17", name: "Live Chaat Counter", category: "Live Counters", isVeg: true, pricePerPerson: 50 },
+];
 
 const PackageDetail = () => {
   const { id } = useParams();
@@ -22,7 +57,9 @@ const PackageDetail = () => {
     enabled: !!id,
   });
   const [selectedAddOns, setSelectedAddOns] = useState<string[]>([]);
-  const guestCount = config.guestCount || 50;
+  const [showCustomize, setShowCustomize] = useState(false);
+  const [customItems, setCustomItems] = useState<MenuItem[]>([]);
+  const guestCount = config.guestCount || 10;
 
   const toggleAddOn = (addonId: string) => {
     setSelectedAddOns((prev) =>
@@ -30,24 +67,45 @@ const PackageDetail = () => {
     );
   };
 
-  const menuItems = pkg ? (Array.isArray(pkg.menuItems) ? pkg.menuItems : []) : [];
-  const addOns = pkg ? (Array.isArray(pkg.addOns) ? pkg.addOns : []) : [];
+  const addCustomItem = (item: MenuItem) => {
+    if (!customItems.find(c => c.id === item.id)) {
+      setCustomItems(prev => [...prev, item]);
+    }
+  };
+
+  const removeCustomItem = (itemId: string) => {
+    setCustomItems(prev => prev.filter(c => c.id !== itemId));
+  };
+
+  const menuItems: MenuItem[] = pkg ? (Array.isArray(pkg.menuItems) ? pkg.menuItems : []) : [];
+  const addOns: AddOn[] = pkg ? (Array.isArray(pkg.addOns) ? pkg.addOns : []) : [];
+
+  const getEffectivePrice = (p: any, guests: number) => {
+    if (p.priceSlab1 && p.priceSlab2) {
+      return guests <= 25 ? p.priceSlab1 : p.priceSlab2;
+    }
+    return p.pricePerPerson;
+  };
 
   const pricing = useMemo(() => {
     if (!pkg) return null;
-    const base = pkg.pricePerPerson * guestCount;
+    const effectivePrice = getEffectivePrice(pkg, guestCount);
+    const base = effectivePrice * guestCount;
     const addOnTotal = addOns
-      .filter((a: any) => selectedAddOns.includes(a.name || a.id))
-      .reduce((sum: number, a: any) => sum + (a.price || a.pricePerPerson || 0) * guestCount, 0);
-    const total = base + addOnTotal + (pkg.serviceFee || 0) + (pkg.deliveryFee || 0);
+      .filter((a) => selectedAddOns.includes(a.name || a.id))
+      .reduce((sum, a) => sum + (a.price || a.pricePerPerson || 0) * guestCount, 0);
+    const customItemsTotal = customItems.reduce((sum, item) => sum + (item.pricePerPerson || 0) * guestCount, 0);
+    const subtotal = base + addOnTotal + customItemsTotal;
+    const gst = Math.ceil(subtotal * 0.05);
+    const total = subtotal + gst + (pkg.serviceFee || 0) + (pkg.deliveryFee || 0);
     const advance = Math.ceil(total * 0.3);
-    return { base, addOnTotal, total, advance, perPerson: Math.ceil(total / guestCount) };
-  }, [pkg, guestCount, selectedAddOns, addOns]);
+    return { base, effectivePrice, addOnTotal, customItemsTotal, gst, total, advance, perPerson: Math.ceil(total / guestCount) };
+  }, [pkg, guestCount, selectedAddOns, addOns, customItems]);
 
   if (isLoading) {
     return (
       <div className="container py-20 text-center">
-        <p className="text-muted-foreground">Loading package...</p>
+        <p className="text-muted-foreground" data-testid="text-loading">Loading package...</p>
       </div>
     );
   }
@@ -55,13 +113,20 @@ const PackageDetail = () => {
   if (!pkg) {
     return (
       <div className="container py-20 text-center">
-        <h1 className="text-2xl font-display font-bold">Package not found</h1>
+        <h1 className="text-2xl font-display font-bold" data-testid="text-not-found">Package not found</h1>
       </div>
     );
   }
 
-  const belowMin = guestCount < pkg.minGuests;
-  const categories = [...new Set(menuItems.map((m: any) => m.category))];
+  const belowMin = guestCount < (pkg.minGuests || 10);
+  const aboveMax = guestCount > (pkg.maxGuests || 500);
+  const categories = [...new Set(menuItems.map((m) => m.category))];
+  const hasSlabs = pkg.priceSlab1 && pkg.priceSlab2;
+
+  const availableExtras = extraMenuItems.filter(
+    ex => !menuItems.find((m: MenuItem) => m.id === ex.id) && !customItems.find(c => c.id === ex.id)
+  );
+  const extraCategories = [...new Set(availableExtras.map(e => e.category))];
 
   return (
     <main className="py-12">
@@ -72,11 +137,11 @@ const PackageDetail = () => {
               {pkg.image ? (
                 <img src={pkg.image} alt={pkg.name} className="w-full h-full object-cover" />
               ) : (
-                <div className="w-full h-full bg-muted flex items-center justify-center">
+                <div className="w-full h-full bg-gradient-to-br from-orange-50 to-red-50 flex items-center justify-center">
                   <span className="text-6xl">🍽️</span>
                 </div>
               )}
-              <div className="absolute top-4 left-4">
+              <div className="absolute top-4 left-4 flex gap-2">
                 <Badge className={pkg.isVeg ? "bg-green-600 text-primary-foreground" : "bg-primary text-primary-foreground"}>
                   {pkg.isVeg ? <Leaf className="h-3 w-3 mr-1" /> : <Drumstick className="h-3 w-3 mr-1" />}
                   {pkg.isVeg ? "Vegetarian" : "Non-Vegetarian"}
@@ -86,7 +151,7 @@ const PackageDetail = () => {
 
             <div>
               <div className="flex items-center gap-3 mb-2">
-                <h1 className="text-3xl font-display font-bold">{pkg.name}</h1>
+                <h1 className="text-3xl font-display font-bold" data-testid="text-package-name">{pkg.name}</h1>
                 {pkg.tier && (
                   <Badge className={
                     pkg.tier === "platinum" ? "bg-purple-100 text-purple-700" :
@@ -103,31 +168,51 @@ const PackageDetail = () => {
               <p className="text-muted-foreground">{pkg.description}</p>
               <div className="flex flex-wrap gap-3 mt-3">
                 {pkg.staffCount > 0 && (
-                  <div className="flex items-center gap-1 text-sm text-muted-foreground">
+                  <div className="flex items-center gap-1 text-sm text-muted-foreground" data-testid="text-staff-count">
                     <UserCheck className="h-4 w-4" />
                     <span>{pkg.staffCount} staff included</span>
                   </div>
                 )}
                 {pkg.includesDecoration && (
-                  <div className="flex items-center gap-1 text-sm text-muted-foreground">
+                  <div className="flex items-center gap-1 text-sm text-muted-foreground" data-testid="text-decoration">
                     <Sparkles className="h-4 w-4" />
                     <span>Decoration included</span>
                   </div>
                 )}
+                <div className="flex items-center gap-1 text-sm text-muted-foreground" data-testid="text-guest-range">
+                  <Users className="h-4 w-4" />
+                  <span>{pkg.minGuests}–{pkg.maxGuests} guests</span>
+                </div>
               </div>
+
+              {hasSlabs && (
+                <div className="mt-4 bg-secondary rounded-xl p-4">
+                  <h3 className="text-sm font-bold mb-2">Guest Range Pricing</h3>
+                  <div className="grid grid-cols-2 gap-3 text-sm">
+                    <div className={`p-3 rounded-lg border-2 ${guestCount <= 25 ? "border-primary bg-primary/5" : "border-transparent bg-background"}`}>
+                      <p className="text-muted-foreground">10–25 guests</p>
+                      <p className="text-lg font-bold text-primary">₹{pkg.priceSlab1}/person</p>
+                    </div>
+                    <div className={`p-3 rounded-lg border-2 ${guestCount > 25 ? "border-primary bg-primary/5" : "border-transparent bg-background"}`}>
+                      <p className="text-muted-foreground">26–50 guests</p>
+                      <p className="text-lg font-bold text-primary">₹{pkg.priceSlab2}/person</p>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
 
             {menuItems.length > 0 && (
               <div className="space-y-6">
                 <h2 className="text-xl font-display font-bold">Menu</h2>
-                {categories.map((cat: any) => (
+                {categories.map((cat) => (
                   <div key={cat}>
                     <h3 className="text-sm font-bold text-primary uppercase tracking-wider mb-3">{cat}</h3>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {menuItems
-                        .filter((m: any) => m.category === cat)
-                        .map((item: any) => (
-                          <div key={item.id} className="flex items-center gap-2 p-3 bg-secondary rounded-lg">
+                        .filter((m) => m.category === cat)
+                        .map((item) => (
+                          <div key={item.id} className="flex items-center gap-2 p-3 bg-secondary rounded-lg" data-testid={`menu-item-${item.id}`}>
                             <span className={`h-3 w-3 rounded-full ${item.isVeg ? "bg-green-600" : "bg-primary"}`} />
                             <span className="text-sm">{item.name}</span>
                           </div>
@@ -138,13 +223,91 @@ const PackageDetail = () => {
               </div>
             )}
 
+            {customItems.length > 0 && (
+              <div className="space-y-4">
+                <h2 className="text-xl font-display font-bold">Your Custom Additions</h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {customItems.map((item) => (
+                    <div key={item.id} className="flex items-center justify-between p-3 bg-accent/10 border border-accent/20 rounded-lg">
+                      <div className="flex items-center gap-2">
+                        <span className={`h-3 w-3 rounded-full ${item.isVeg ? "bg-green-600" : "bg-primary"}`} />
+                        <span className="text-sm">{item.name}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs text-muted-foreground">+₹{item.pricePerPerson}/pp</span>
+                        <button
+                          onClick={() => removeCustomItem(item.id)}
+                          className="text-destructive hover:bg-destructive/10 rounded p-1"
+                          data-testid={`button-remove-custom-${item.id}`}
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <Button
+              variant="outline"
+              className="w-full border-dashed border-2 border-primary/30 text-primary hover:bg-primary/5 py-6"
+              onClick={() => setShowCustomize(!showCustomize)}
+              data-testid="button-customize-menu"
+            >
+              <ChefHat className="mr-2 h-5 w-5" />
+              {showCustomize ? "Hide Customization" : "Customize Your Menu"}
+              {customItems.length > 0 && (
+                <Badge className="ml-2 bg-primary text-primary-foreground">{customItems.length} added</Badge>
+              )}
+            </Button>
+
+            {showCustomize && (
+              <div className="bg-gradient-to-br from-orange-50 to-amber-50 rounded-2xl p-6 border border-orange-200 space-y-6" data-testid="section-customize-menu">
+                <div>
+                  <h2 className="text-xl font-display font-bold flex items-center gap-2">
+                    <ChefHat className="h-5 w-5 text-primary" />
+                    Customize Your Menu
+                  </h2>
+                  <p className="text-sm text-muted-foreground mt-1">Add extra dishes to your package. Price updates in real-time.</p>
+                </div>
+                {extraCategories.map((cat) => (
+                  <div key={cat}>
+                    <h3 className="text-sm font-bold text-primary uppercase tracking-wider mb-3">{cat}</h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {availableExtras
+                        .filter(e => e.category === cat)
+                        .map((item) => (
+                          <button
+                            key={item.id}
+                            onClick={() => addCustomItem(item)}
+                            className="flex items-center justify-between p-3 bg-white rounded-lg hover:bg-primary/5 transition-colors text-left"
+                            data-testid={`button-add-custom-${item.id}`}
+                          >
+                            <div className="flex items-center gap-2">
+                              <span className={`h-3 w-3 rounded-full ${item.isVeg ? "bg-green-600" : "bg-primary"}`} />
+                              <span className="text-sm">{item.name}</span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs text-muted-foreground">₹{item.pricePerPerson}/pp</span>
+                              <Plus className="h-4 w-4 text-primary" />
+                            </div>
+                          </button>
+                        ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
             {addOns.length > 0 && (
               <div className="space-y-4">
                 <h2 className="text-xl font-display font-bold">Add-ons</h2>
-                {addOns.map((addon: any) => (
+                {addOns.map((addon) => (
                   <label
                     key={addon.name || addon.id}
                     className="flex items-center justify-between p-4 bg-secondary rounded-xl cursor-pointer hover:bg-muted transition-colors"
+                    data-testid={`addon-${addon.id}`}
                   >
                     <div className="flex items-center gap-3">
                       <Checkbox
@@ -163,30 +326,61 @@ const PackageDetail = () => {
           <div className="lg:col-span-2">
             <div className="sticky top-24 bg-card rounded-2xl border shadow-lg p-6 space-y-6">
               <div className="text-center">
-                <span className="text-sm text-muted-foreground">Starting at</span>
-                <div className="text-4xl font-display font-bold text-primary">₹{pkg.pricePerPerson}</div>
+                <span className="text-sm text-muted-foreground">
+                  {hasSlabs ? (guestCount <= 25 ? "10–25 guest rate" : "26–50 guest rate") : "Starting at"}
+                </span>
+                <div className="text-4xl font-display font-bold text-primary" data-testid="text-price-display">
+                  ₹{pricing?.effectivePrice || pkg.pricePerPerson}
+                </div>
                 <span className="text-sm text-muted-foreground">per person</span>
               </div>
 
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-medium">Guest Count</span>
-                  <div className="flex items-center gap-1">
-                    <Users className="h-4 w-4 text-primary" />
-                    <span className="font-bold">{guestCount}</span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => setGuestCount(Math.max(pkg.minGuests || 10, guestCount - 5))}
+                      className="h-7 w-7 rounded-full border flex items-center justify-center hover:bg-muted"
+                      data-testid="button-guest-minus"
+                    >
+                      <Minus className="h-3 w-3" />
+                    </button>
+                    <div className="flex items-center gap-1">
+                      <Users className="h-4 w-4 text-primary" />
+                      <span className="font-bold w-8 text-center" data-testid="text-guest-count">{guestCount}</span>
+                    </div>
+                    <button
+                      onClick={() => setGuestCount(Math.min(pkg.maxGuests || 500, guestCount + 5))}
+                      className="h-7 w-7 rounded-full border flex items-center justify-center hover:bg-muted"
+                      data-testid="button-guest-plus"
+                    >
+                      <Plus className="h-3 w-3" />
+                    </button>
                   </div>
                 </div>
                 <Slider
                   value={[guestCount]}
                   onValueChange={([v]) => setGuestCount(v)}
-                  min={10}
-                  max={500}
+                  min={pkg.minGuests || 10}
+                  max={pkg.maxGuests || 500}
                   step={5}
+                  data-testid="slider-guest-count"
                 />
+                <div className="flex justify-between text-xs text-muted-foreground">
+                  <span>Min: {pkg.minGuests || 10}</span>
+                  <span>Max: {pkg.maxGuests || 500}</span>
+                </div>
                 {belowMin && (
+                  <div className="flex items-center gap-2 text-xs text-destructive bg-destructive/10 p-2 rounded-lg" data-testid="alert-min-guests">
+                    <AlertTriangle className="h-4 w-4" />
+                    Minimum {pkg.minGuests || 10} guests required
+                  </div>
+                )}
+                {aboveMax && (
                   <div className="flex items-center gap-2 text-xs text-destructive bg-destructive/10 p-2 rounded-lg">
                     <AlertTriangle className="h-4 w-4" />
-                    Minimum {pkg.minGuests} guests required
+                    Maximum {pkg.maxGuests} guests for this package
                   </div>
                 )}
               </div>
@@ -194,13 +388,19 @@ const PackageDetail = () => {
               {pricing && (
                 <div className="space-y-3 text-sm">
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Base ({guestCount} × ₹{pkg.pricePerPerson})</span>
+                    <span className="text-muted-foreground">Base ({guestCount} × ₹{pricing.effectivePrice})</span>
                     <span>₹{pricing.base.toLocaleString()}</span>
                   </div>
                   {pricing.addOnTotal > 0 && (
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">Add-ons</span>
                       <span>₹{pricing.addOnTotal.toLocaleString()}</span>
+                    </div>
+                  )}
+                  {pricing.customItemsTotal > 0 && (
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Custom Items ({customItems.length})</span>
+                      <span>₹{pricing.customItemsTotal.toLocaleString()}</span>
                     </div>
                   )}
                   {(pkg.serviceFee || 0) > 0 && (
@@ -215,9 +415,13 @@ const PackageDetail = () => {
                       <span>₹{pkg.deliveryFee.toLocaleString()}</span>
                     </div>
                   )}
+                  <div className="flex justify-between text-xs text-muted-foreground">
+                    <span>GST (5%)</span>
+                    <span>₹{pricing.gst.toLocaleString()}</span>
+                  </div>
                   <div className="border-t pt-3 flex justify-between font-bold text-base">
                     <span>Total</span>
-                    <span className="text-primary">₹{pricing.total.toLocaleString()}</span>
+                    <span className="text-primary" data-testid="text-total-price">₹{pricing.total.toLocaleString()}</span>
                   </div>
                   <div className="flex justify-between text-xs text-muted-foreground">
                     <span>Effective per person</span>
@@ -225,7 +429,7 @@ const PackageDetail = () => {
                   </div>
                   <div className="bg-accent/20 rounded-lg p-3 text-center">
                     <span className="text-xs text-muted-foreground">Advance (30%)</span>
-                    <div className="text-xl font-bold text-accent-foreground">₹{pricing.advance.toLocaleString()}</div>
+                    <div className="text-xl font-bold text-accent-foreground" data-testid="text-advance-amount">₹{pricing.advance.toLocaleString()}</div>
                   </div>
                 </div>
               )}
@@ -233,8 +437,17 @@ const PackageDetail = () => {
               <Button
                 data-testid="button-book-now"
                 className="w-full bg-primary text-primary-foreground hover:bg-primary/90 rounded-full py-6 text-base"
-                disabled={belowMin}
-                onClick={() => navigate(`/checkout?package=${pkg.id}`)}
+                disabled={belowMin || aboveMax}
+                onClick={() => {
+                  const params = new URLSearchParams({ package: String(pkg.id) });
+                  if (customItems.length > 0) {
+                    params.set("customItems", JSON.stringify(customItems));
+                  }
+                  if (selectedAddOns.length > 0) {
+                    params.set("addOns", JSON.stringify(selectedAddOns));
+                  }
+                  navigate(`/checkout?${params.toString()}`);
+                }}
               >
                 <ShoppingBag className="mr-2 h-5 w-5" /> Book Now
               </Button>

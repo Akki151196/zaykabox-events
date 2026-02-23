@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
-import { Users, Leaf, Drumstick, Crown, Award, Medal } from "lucide-react";
+import { Users, Leaf, Drumstick, Crown, Award, Medal, ArrowRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 
 const tierConfig: Record<string, { label: string; icon: any; bg: string; text: string }> = {
   silver: { label: "Silver", icon: Medal, bg: "bg-gray-100", text: "text-gray-700" },
@@ -13,11 +14,14 @@ const PackageCard = ({ pkg }: { pkg: any }) => {
   const tier = tierConfig[pkg.tier] || tierConfig.silver;
   const TierIcon = tier.icon;
 
+  const hasSlabs = pkg.priceSlab1 && pkg.priceSlab2;
+  const displayPrice = hasSlabs ? Math.min(pkg.priceSlab1, pkg.priceSlab2) : pkg.pricePerPerson;
+
   return (
     <Link
       to={`/packages/${pkg.id}`}
       data-testid={`card-package-${pkg.id}`}
-      className="group bg-card rounded-2xl overflow-hidden border shadow-sm hover:shadow-xl transition-all duration-300 hover:-translate-y-1"
+      className="group bg-card rounded-2xl overflow-hidden border shadow-sm hover:shadow-xl transition-all duration-300 hover:-translate-y-1 flex flex-col"
     >
       <div className="relative h-52 overflow-hidden">
         {pkg.image ? (
@@ -28,8 +32,8 @@ const PackageCard = ({ pkg }: { pkg: any }) => {
             loading="lazy"
           />
         ) : (
-          <div className="w-full h-full bg-muted flex items-center justify-center">
-            <span className="text-4xl">🍽️</span>
+          <div className="w-full h-full bg-gradient-to-br from-orange-50 to-red-50 flex items-center justify-center">
+            <span className="text-5xl">🍽️</span>
           </div>
         )}
         <div className="absolute top-3 left-3 flex gap-2">
@@ -43,12 +47,15 @@ const PackageCard = ({ pkg }: { pkg: any }) => {
           </Badge>
         </div>
         <div className="absolute bottom-3 right-3 bg-card/90 backdrop-blur-sm rounded-lg px-3 py-1.5">
-          <span className="text-lg font-bold text-primary">₹{pkg.pricePerPerson}</span>
+          {hasSlabs ? (
+            <span className="text-xs text-muted-foreground">from </span>
+          ) : null}
+          <span className="text-lg font-bold text-primary">₹{displayPrice}</span>
           <span className="text-xs text-muted-foreground">/person</span>
         </div>
       </div>
 
-      <div className="p-5 space-y-3">
+      <div className="p-5 space-y-3 flex-1 flex flex-col">
         <h3 className="text-lg font-display font-bold group-hover:text-primary transition-colors">{pkg.name}</h3>
         <p className="text-sm text-muted-foreground line-clamp-2">{pkg.description}</p>
         <div className="flex items-center gap-4 text-sm text-muted-foreground">
@@ -64,6 +71,15 @@ const PackageCard = ({ pkg }: { pkg: any }) => {
           {pkg.includesDecoration && (
             <Badge variant="outline" className="text-xs">Decor included</Badge>
           )}
+        </div>
+        <div className="mt-auto pt-3">
+          <Button
+            variant="outline"
+            className="w-full group-hover:bg-primary group-hover:text-primary-foreground transition-colors"
+            data-testid={`button-view-package-${pkg.id}`}
+          >
+            View Details <ArrowRight className="ml-2 h-4 w-4" />
+          </Button>
         </div>
       </div>
     </Link>

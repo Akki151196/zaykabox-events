@@ -1,0 +1,163 @@
+Perfect 👑
+You have 3 functional issues + 1 feature upgrade request.
+
+I’ll give you a clean implementation prompt you can directly paste into Replit.
+
+⸻
+
+🚀 FEATURE FIX + PACKAGE RANGE IMPLEMENTATION PROMPT
+
+The catering web app has the following issues and missing features:
+	1.	Clicking on “View Package” does not show package details.
+	2.	Customized Menu option is not visible for customers.
+	3.	Minimum guest count should start from 10.
+	4.	Create structured packages for guest range 10–50 with proper pricing logic.
+
+Fix and implement these features properly without breaking existing functionality.
+
+⸻
+
+🔧 1️⃣ Fix “View Package” Not Reflecting
+
+Requirements:
+	•	When user clicks View Package, it should:
+	•	Open detailed package modal OR
+	•	Navigate to /package/:id
+	•	Show:
+	•	Package name
+	•	Menu items
+	•	Staff included
+	•	Decoration details
+	•	Per plate price
+	•	Guest range (10–50)
+	•	Total estimated cost (based on selected guest count)
+
+Check:
+	•	Ensure correct package ID is passed.
+	•	Ensure API call is fetching package details.
+	•	Fix state binding issue if data exists but not rendering.
+	•	Add loading state.
+
+⸻
+
+🍽 2️⃣ Enable “Customized Menu” Option for Customers
+
+Add button:
+👉 “Customize Your Menu”
+
+When clicked:
+
+Show:
+	•	Starters (multi-select)
+	•	Main Course
+	•	Desserts
+	•	Live Counters
+	•	Add-on Services
+
+Features:
+	•	Real-time price calculation
+	•	Remove/add dish
+	•	Minimum 10 guests validation
+	•	Auto cost update
+
+Database:
+	•	menu_categories
+	•	menu_items
+	•	custom_booking_items
+
+⸻
+
+👥 3️⃣ Set Minimum Guest Count = 10
+
+Validation Rules:
+	•	Minimum guests = 10
+	•	Maximum (for now) = 50
+	•	Show validation error if <10
+	•	Price auto calculate based on selected count
+
+Example logic:
+
+if (guestCount < 10) {
+   showError("Minimum booking is for 10 guests.");
+}
+
+Also:
+	•	Update UI input field to restrict below 10.
+
+⸻
+
+📦 4️⃣ Create 10–50 Guest Package Structure
+
+Create structured pricing slabs:
+
+🎉 Silver Package
+	•	10–25 guests → ₹X per plate
+	•	26–50 guests → ₹Y per plate
+
+🎊 Gold Package
+	•	10–25 guests → ₹X per plate
+	•	26–50 guests → ₹Y per plate
+
+👑 Platinum Package
+	•	10–25 guests → ₹X per plate
+	•	26–50 guests → ₹Y per plate
+
+Logic:
+	•	Per plate pricing may slightly reduce after 25 guests.
+	•	Total = per_plate_price × guest_count
+
+Add field in package table:
+	•	min_guest
+	•	max_guest
+	•	price_slab_1
+	•	price_slab_2
+
+⸻
+
+💰 5️⃣ Live Cost Calculation
+
+On:
+	•	Package select
+	•	Guest count change
+	•	Menu customization
+
+Auto update:
+	•	Base food cost
+	•	Add-ons cost
+	•	Service cost
+	•	GST
+	•	Grand total
+
+⸻
+
+🎯 6️⃣ UI Requirements
+	•	Make “View Package” clearly clickable.
+	•	Highlight “Customize Menu” as premium feature.
+	•	Show guest slider (10–50).
+	•	Show real-time total on right side panel.
+
+⸻
+
+🛡 Validation Rules
+	•	Cannot proceed if guest < 10
+	•	Cannot checkout without selecting package OR custom menu
+	•	Prevent empty custom menu submission
+
+⸻
+
+🎯 Final Result Expected
+	•	View Package works properly
+	•	Custom Menu visible and functional
+	•	Minimum booking = 10 guests
+	•	Structured 10–50 guest pricing system
+	•	Real-time total cost updates
+
+⸻
+
+If you want next, I can give you:
+	•	📊 Exact database schema for 10–50 logic
+	•	💰 Suggested pricing strategy for Mumbai market
+	•	🧮 Profit margin calculation formula
+	•	🎨 UI layout wireframe structure
+
+Tell me your tech stack and I’ll make this even more technical 👑

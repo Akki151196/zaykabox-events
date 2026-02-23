@@ -117,6 +117,12 @@ export function registerRoutes(app: Express) {
 
   app.post("/api/orders", async (req: Request, res: Response) => {
     try {
+      if (!req.body.guestCount || req.body.guestCount < 10) {
+        return res.status(400).json({ error: "Minimum 10 guests required" });
+      }
+      if (!req.body.packageId) {
+        return res.status(400).json({ error: "Package selection is required" });
+      }
       const order = await storage.createOrder(req.body);
       res.status(201).json(order);
     } catch (e: any) {

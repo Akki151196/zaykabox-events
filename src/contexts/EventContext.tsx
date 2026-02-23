@@ -22,7 +22,7 @@ const defaultConfig: EventConfig = {
   city: "",
   occasion: "",
   isVeg: null,
-  guestCount: 50,
+  guestCount: 10,
   serviceType: "",
 };
 

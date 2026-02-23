@@ -51,6 +51,18 @@ Zayka Box is a full-stack event catering website built with React, TypeScript, V
   - Frontend shows "Access Denied" screen for non-admin users at /admin
   - Login callback redirects admins to /admin, regular users to /
   - Non-admin users cannot access any admin data via API (403 Forbidden)
+- 2026-02-23: Package pricing and customization overhaul
+  - Added price slab fields (priceSlab1, priceSlab2) for guest-range-based pricing
+  - Created 6 new packages: Silver/Gold/Platinum × Veg/NonVeg for 10-50 guest range
+  - Default guest count changed from 50 to 10
+  - PackageDetail shows slab pricing (10-25 vs 26-50 guest rates) with active highlighting
+  - "Customize Your Menu" feature: customers can add extra dishes with live price updates
+  - Live cost calculation with GST (5%), add-ons, custom items, service/delivery fees
+  - Guest count +/- buttons and slider with min/max validation (min 10 guests enforced)
+  - PackageCard now shows "from ₹X/person" for slab-priced packages + "View Details" button
+  - Checkout page includes guest count adjustment, full price breakdown, selected add-ons
+  - Backend validation: minimum 10 guests enforced on order creation API
+  - Admin login redirect fixed: session saved before role-based redirect
 - 2026-02-23: Added advanced features
   - Database tables: testimonials, gallery_items, order_status_history
   - Package tiers (Silver/Gold/Platinum) with tier-specific badges, staff count, decoration
