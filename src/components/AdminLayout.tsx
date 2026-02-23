@@ -1,5 +1,5 @@
 import { Link, useLocation, Outlet } from "react-router-dom";
-import { Package, MapPin, ShoppingCart, CreditCard, LayoutDashboard, ArrowLeft, LogOut, Loader2 } from "lucide-react";
+import { Package, MapPin, ShoppingCart, CreditCard, LayoutDashboard, ArrowLeft, LogOut, Loader2, ShieldAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
@@ -43,6 +43,35 @@ const AdminLayout = () => {
           <Link to="/" className="block mt-4 text-sm text-muted-foreground hover:text-foreground transition-colors" data-testid="link-back-home">
             Back to Site
           </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (user?.role !== "admin") {
+    return (
+      <div className="flex items-center justify-center min-h-screen bg-muted/30">
+        <div className="bg-background rounded-2xl shadow-lg p-8 max-w-md w-full mx-4 text-center">
+          <ShieldAlert className="h-16 w-16 text-destructive mx-auto mb-4" />
+          <h1 className="text-2xl font-display font-bold text-destructive mb-2">Access Denied</h1>
+          <p className="text-muted-foreground mb-6">
+            You don't have permission to access the admin panel. Only administrators can access this area.
+          </p>
+          <div className="space-y-3">
+            <Link to="/">
+              <Button className="w-full bg-primary hover:bg-primary/90 text-white" data-testid="button-back-home">
+                <ArrowLeft className="mr-2 h-4 w-4" />
+                Back to Site
+              </Button>
+            </Link>
+            <a
+              href="/api/logout"
+              className="block text-sm text-muted-foreground hover:text-foreground transition-colors"
+              data-testid="link-logout-denied"
+            >
+              Log out and try a different account
+            </a>
+          </div>
         </div>
       </div>
     );

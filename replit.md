@@ -44,6 +44,13 @@ Zayka Box is a full-stack event catering website built with React, TypeScript, V
   - Packages in disabled cities also hidden from customer app
   - Checkout now creates real orders in the database
   - PackageCard handles database shape (numeric IDs, optional images)
+- 2026-02-23: Implemented role-based access control (RBAC)
+  - Added role column to users table (default "user", admin users get "admin")
+  - Created isAdmin middleware that verifies role from database
+  - All admin API routes now require admin role (not just authentication)
+  - Frontend shows "Access Denied" screen for non-admin users at /admin
+  - Login callback redirects admins to /admin, regular users to /
+  - Non-admin users cannot access any admin data via API (403 Forbidden)
 
 ## Project Architecture
 - **Framework**: React 18 + TypeScript + Vite

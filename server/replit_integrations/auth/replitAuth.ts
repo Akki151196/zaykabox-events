@@ -113,9 +113,22 @@ export async function setupAuth(app: Express) {
   app.get("/api/callback", (req, res, next) => {
     ensureStrategy(req.hostname);
     passport.authenticate(`replitauth:${req.hostname}`, {
-      successReturnToOrRedirect: "/",
       failureRedirect: "/api/login",
-    })(req, res, next);
+    })(req, res, async () => {
+      try {
+        const user = req.user as any;
+        const userId = user?.claims?.sub;
+        if (userId) {
+          const dbUser = await authStorage.getUser(userId);
+          if (dbUser?.role === "admin") {
+            return res.redirect("/admin");
+          }
+        }
+        res.redirect("/");
+      } catch {
+        res.redirect("/");
+      }
+    });
   });
 
   app.get("/api/logout", (req, res) => {
@@ -157,4 +170,39 @@ export const isAuthenticated: RequestHandler = async (req, res, next) => {
     res.status(401).json({ message: "Unauthorized" });
     return;
   }
+};
+
+export const isAdmin: RequestHandler = async (req, res, next) => {
+  const user = req.user as any;
+
+  if (!req.isAuthenticated() || !user.expires_at) {
+    return res.status(401).json({ message: "Unauthorized" });
+  }
+
+  const now = Math.floor(Date.now() / 1000);
+  if (now > user.expires_at) {
+    const refreshToken = user.refresh_token;
+    if (!refreshToken) {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+    try {
+      const config = await getOidcConfig();
+      const tokenResponse = await client.refreshTokenGrant(config, refreshToken);
+      updateUserSession(user, tokenResponse);
+    } catch {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+  }
+
+  const userId = user.claims?.sub;
+  if (!userId) {
+    return res.status(401).json({ message: "Unauthorized" });
+  }
+
+  const dbUser = await authStorage.getUser(userId);
+  if (!dbUser || dbUser.role !== "admin") {
+    return res.status(403).json({ message: "Access denied. Admin role required." });
+  }
+
+  return next();
 };
