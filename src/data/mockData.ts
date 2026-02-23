@@ -32,15 +32,15 @@ export const serviceTypes = [
     features: ["Eco-friendly packaging", "Individual portions", "No service required"]
   },
   { 
-    id: "ninja-buffet", 
-    name: "NinjaBuffet", 
+    id: "zayka-buffet", 
+    name: "ZaykaBuffet", 
     description: "Full buffet setup with professional service for medium to large events", 
     icon: "🍽️",
     features: ["Professional setup", "Warm food service", "Complete cleanup"]
   },
   { 
-    id: "ninja-live", 
-    name: "NinjaLive", 
+    id: "zayka-live", 
+    name: "ZaykaLive", 
     description: "Interactive live cooking stations for a premium guest experience", 
     icon: "👨‍🍳",
     features: ["Live pasta/chaat counters", "Chef on-site", "Gourmet experience"]

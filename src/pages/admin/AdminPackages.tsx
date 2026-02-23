@@ -13,8 +13,8 @@ import { Plus, Trash2, Pencil, X, Copy, Eye, EyeOff, Users, Sparkles } from "luc
 
 const serviceTypeOptions = [
   { value: "zayka-box", label: "ZaykaBox" },
-  { value: "ninja-buffet", label: "NinjaBuffet" },
-  { value: "ninja-live", label: "NinjaLive" },
+  { value: "zayka-buffet", label: "ZaykaBuffet" },
+  { value: "zayka-live", label: "ZaykaLive" },
 ];
 
 const tierOptions = [
