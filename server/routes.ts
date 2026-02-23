@@ -3,6 +3,26 @@ import { storage } from "./storage";
 import { isAuthenticated } from "./replit_integrations/auth";
 
 export function registerRoutes(app: Express) {
+  app.get("/api/public/cities", async (_req: Request, res: Response) => {
+    const data = await storage.getActiveCities();
+    res.json(data);
+  });
+
+  app.get("/api/public/packages", async (_req: Request, res: Response) => {
+    const data = await storage.getActivePackages();
+    res.json(data);
+  });
+
+  app.get("/api/public/packages/:id", async (req: Request, res: Response) => {
+    const pkg = await storage.getPackage(Number(req.params.id));
+    if (!pkg || !pkg.active) return res.status(404).json({ error: "Not found" });
+    if (pkg.cityId) {
+      const city = await storage.getCity(pkg.cityId);
+      if (!city || !city.active) return res.status(404).json({ error: "Not found" });
+    }
+    res.json(pkg);
+  });
+
   app.get("/api/cities", async (_req: Request, res: Response) => {
     const data = await storage.getCities();
     res.json(data);

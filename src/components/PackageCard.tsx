@@ -1,21 +1,29 @@
 import { Link } from "react-router-dom";
 import { Users, Leaf, Drumstick } from "lucide-react";
-import { PackageData } from "@/data/mockData";
 import { Badge } from "@/components/ui/badge";
 
-const PackageCard = ({ pkg }: { pkg: PackageData }) => {
+const PackageCard = ({ pkg }: { pkg: any }) => {
+  const menuItems = Array.isArray(pkg.menuItems) ? pkg.menuItems : [];
+
   return (
     <Link
       to={`/packages/${pkg.id}`}
+      data-testid={`card-package-${pkg.id}`}
       className="group bg-card rounded-2xl overflow-hidden border shadow-sm hover:shadow-xl transition-all duration-300 hover:-translate-y-1"
     >
       <div className="relative h-52 overflow-hidden">
-        <img
-          src={pkg.image}
-          alt={pkg.name}
-          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-          loading="lazy"
-        />
+        {pkg.image ? (
+          <img
+            src={pkg.image}
+            alt={pkg.name}
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+            loading="lazy"
+          />
+        ) : (
+          <div className="w-full h-full bg-muted flex items-center justify-center">
+            <span className="text-4xl">🍽️</span>
+          </div>
+        )}
         <div className="absolute top-3 left-3 flex gap-2">
           <Badge className={pkg.isVeg ? "bg-green-600 text-primary-foreground" : "bg-primary text-primary-foreground"}>
             {pkg.isVeg ? <Leaf className="h-3 w-3 mr-1" /> : <Drumstick className="h-3 w-3 mr-1" />}
@@ -36,9 +44,11 @@ const PackageCard = ({ pkg }: { pkg: PackageData }) => {
             <Users className="h-4 w-4" />
             <span>{pkg.minGuests}–{pkg.maxGuests}</span>
           </div>
-          <div className="flex items-center gap-1">
-            <span>{pkg.menuItems.length} items</span>
-          </div>
+          {menuItems.length > 0 && (
+            <div className="flex items-center gap-1">
+              <span>{menuItems.length} items</span>
+            </div>
+          )}
         </div>
       </div>
     </Link>

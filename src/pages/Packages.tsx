@@ -1,26 +1,38 @@
 import { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useEvent } from "@/contexts/EventContext";
-import { packages } from "@/data/mockData";
 import PackageCard from "@/components/PackageCard";
 import { Badge } from "@/components/ui/badge";
 
 const Packages = () => {
   const { config } = useEvent();
+  const { data: packages = [], isLoading } = useQuery<any[]>({ queryKey: ["/api/public/packages"] });
 
   const filtered = useMemo(() => {
-    return packages.filter((p) => {
-      if (!p.active) return false;
-      if (config.city && p.city !== config.city) return false;
+    return packages.filter((p: any) => {
+      if (config.city && String(p.cityId) !== config.city) return false;
       if (config.serviceType && p.serviceType !== config.serviceType) return false;
       if (config.isVeg !== null && config.isVeg && !p.isVeg) return false;
-      if (config.occasion && !p.occasion.includes(config.occasion)) return false;
+      if (config.occasion) {
+        const occasions = Array.isArray(p.occasion) ? p.occasion : [];
+        if (!occasions.includes(config.occasion)) return false;
+      }
       if (config.guestCount && (config.guestCount < p.minGuests || config.guestCount > p.maxGuests)) return false;
       return true;
     });
-  }, [config]);
+  }, [config, packages]);
 
-  const allPackages = packages.filter((p) => p.active);
-  const showingAll = filtered.length === 0;
+  const showingAll = filtered.length === 0 && packages.length > 0;
+
+  if (isLoading) {
+    return (
+      <main className="py-12">
+        <div className="container text-center">
+          <p className="text-muted-foreground">Loading packages...</p>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className="py-12">
@@ -45,10 +57,14 @@ const Packages = () => {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {(showingAll ? allPackages : filtered).map((pkg) => (
+          {(showingAll ? packages : filtered).map((pkg: any) => (
             <PackageCard key={pkg.id} pkg={pkg} />
           ))}
         </div>
+
+        {packages.length === 0 && (
+          <p className="text-center text-muted-foreground py-10">No packages available at the moment.</p>
+        )}
       </div>
     </main>
   );

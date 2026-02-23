@@ -37,6 +37,13 @@ Zayka Box is a full-stack event catering website built with React, TypeScript, V
   - Image URL support for packages with preview
   - Payment search/filter with summary cards
   - CSV export for orders and payments data
+- 2026-02-23: Connected customer app to database (replaced mock data)
+  - Public pages now fetch cities, packages from database API
+  - Added /api/public/cities, /api/public/packages, /api/public/packages/:id endpoints
+  - Active-only filtering: disabled cities/packages hidden from customers
+  - Packages in disabled cities also hidden from customer app
+  - Checkout now creates real orders in the database
+  - PackageCard handles database shape (numeric IDs, optional images)
 
 ## Project Architecture
 - **Framework**: React 18 + TypeScript + Vite

@@ -1,9 +1,12 @@
 import { MapPin } from "lucide-react";
-import { cities } from "@/data/mockData";
+import { useQuery } from "@tanstack/react-query";
 import { useEvent } from "@/contexts/EventContext";
 
 const CitySelector = () => {
   const { config, setCity } = useEvent();
+  const { data: cities = [] } = useQuery<any[]>({ queryKey: ["/api/public/cities"] });
+
+  if (cities.length === 0) return null;
 
   return (
     <section className="py-20 bg-warm">
@@ -15,19 +18,20 @@ const CitySelector = () => {
           We're expanding fast! Choose your city to see available packages.
         </p>
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-4 max-w-4xl mx-auto">
-          {cities.map((city) => (
+          {cities.map((city: any) => (
             <button
               key={city.id}
-              onClick={() => setCity(city.id)}
+              data-testid={`button-city-${city.id}`}
+              onClick={() => setCity(String(city.id))}
               className={`group flex flex-col items-center gap-2 p-6 rounded-xl transition-all duration-300 ${
-                config.city === city.id
+                config.city === String(city.id)
                   ? "bg-primary text-primary-foreground shadow-lg shadow-primary/25 scale-105"
                   : "bg-card hover:bg-secondary hover:shadow-md"
               }`}
             >
               <MapPin
                 className={`h-6 w-6 transition-colors ${
-                  config.city === city.id ? "text-primary-foreground" : "text-primary group-hover:text-primary"
+                  config.city === String(city.id) ? "text-primary-foreground" : "text-primary group-hover:text-primary"
                 }`}
               />
               <span className="text-sm font-medium">{city.name}</span>

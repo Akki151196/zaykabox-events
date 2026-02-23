@@ -1,11 +1,14 @@
 import { db } from "./db";
 import { cities, packages, orders, payments } from "../shared/schema";
 import type { City, InsertCity, Package, InsertPackage, Order, InsertOrder, Payment, InsertPayment } from "../shared/schema";
-import { eq, desc, sql, count } from "drizzle-orm";
+import { eq, desc, sql, count, and } from "drizzle-orm";
 
 export const storage = {
   async getCities(): Promise<City[]> {
     return db.select().from(cities);
+  },
+  async getActiveCities(): Promise<City[]> {
+    return db.select().from(cities).where(eq(cities.active, true));
   },
   async getCity(id: number): Promise<City | undefined> {
     const [city] = await db.select().from(cities).where(eq(cities.id, id));
@@ -25,6 +28,12 @@ export const storage = {
 
   async getPackages(): Promise<Package[]> {
     return db.select().from(packages);
+  },
+  async getActivePackages(): Promise<Package[]> {
+    const activeCityIds = await db.select({ id: cities.id }).from(cities).where(eq(cities.active, true));
+    const activeCityIdSet = new Set(activeCityIds.map(c => c.id));
+    const allActive = await db.select().from(packages).where(eq(packages.active, true));
+    return allActive.filter(p => !p.cityId || activeCityIdSet.has(p.cityId));
   },
   async getPackage(id: number): Promise<Package | undefined> {
     const [pkg] = await db.select().from(packages).where(eq(packages.id, id));

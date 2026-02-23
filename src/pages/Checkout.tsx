@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { packages } from "@/data/mockData";
+import { useQuery } from "@tanstack/react-query";
 import { useEvent } from "@/contexts/EventContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,7 +16,16 @@ import { format } from "date-fns";
 const Checkout = () => {
   const [searchParams] = useSearchParams();
   const pkgId = searchParams.get("package");
-  const pkg = packages.find((p) => p.id === pkgId);
+  const { data: pkg } = useQuery<any>({
+    queryKey: ["/api/public/packages", pkgId],
+    queryFn: async () => {
+      if (!pkgId) return null;
+      const res = await fetch(`/api/public/packages/${pkgId}`);
+      if (!res.ok) return null;
+      return res.json();
+    },
+    enabled: !!pkgId,
+  });
   const { config } = useEvent();
   const { toast } = useToast();
   const [submitted, setSubmitted] = useState(false);
@@ -30,17 +39,40 @@ const Checkout = () => {
   });
 
   const guestCount = config.guestCount || 50;
-  const total = pkg ? pkg.pricePerPerson * guestCount + pkg.serviceFee + pkg.deliveryFee : 0;
+  const total = pkg ? pkg.pricePerPerson * guestCount + (pkg.serviceFee || 0) + (pkg.deliveryFee || 0) : 0;
   const advance = Math.ceil(total * 0.3);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.name || !form.phone || !form.address || !date) {
       toast({ title: "Please fill all required fields", variant: "destructive" });
       return;
     }
-    setSubmitted(true);
-    toast({ title: "Booking Confirmed!", description: "We'll contact you shortly to confirm details." });
+    try {
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          packageId: pkg?.id,
+          cityId: pkg?.cityId,
+          customerName: form.name,
+          customerEmail: "",
+          customerPhone: form.phone,
+          eventDate: format(date, "yyyy-MM-dd"),
+          guestCount,
+          occasion: config.occasion || null,
+          serviceType: config.serviceType || pkg?.serviceType || null,
+          specialRequests: form.instructions || null,
+          totalAmount: total,
+          status: "pending",
+        }),
+      });
+      if (!res.ok) throw new Error("Failed to create order");
+      setSubmitted(true);
+      toast({ title: "Booking Confirmed!", description: "We'll contact you shortly to confirm details." });
+    } catch {
+      toast({ title: "Something went wrong", description: "Please try again.", variant: "destructive" });
+    }
   };
 
   if (submitted) {
@@ -103,6 +135,7 @@ const Checkout = () => {
               <div className="space-y-2">
                 <Label>Event Time *</Label>
                 <Input
+                  data-testid="input-event-time"
                   type="time"
                   value={form.time}
                   onChange={(e) => setForm({ ...form, time: e.target.value })}
@@ -113,6 +146,7 @@ const Checkout = () => {
               <div className="space-y-2">
                 <Label>Delivery Address *</Label>
                 <Textarea
+                  data-testid="input-address"
                   value={form.address}
                   onChange={(e) => setForm({ ...form, address: e.target.value })}
                   placeholder="Full venue address"
@@ -127,6 +161,7 @@ const Checkout = () => {
               <div className="space-y-2">
                 <Label>Full Name *</Label>
                 <Input
+                  data-testid="input-name"
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
                   placeholder="Your full name"
@@ -137,6 +172,7 @@ const Checkout = () => {
               <div className="space-y-2">
                 <Label>Phone Number *</Label>
                 <Input
+                  data-testid="input-phone"
                   type="tel"
                   value={form.phone}
                   onChange={(e) => setForm({ ...form, phone: e.target.value })}
@@ -148,6 +184,7 @@ const Checkout = () => {
               <div className="space-y-2">
                 <Label>Special Instructions</Label>
                 <Textarea
+                  data-testid="input-instructions"
                   value={form.instructions}
                   onChange={(e) => setForm({ ...form, instructions: e.target.value })}
                   placeholder="Any special dietary needs, allergies, etc."
@@ -157,6 +194,7 @@ const Checkout = () => {
             </div>
 
             <Button
+              data-testid="button-submit-booking"
               type="submit"
               className="w-full bg-primary text-primary-foreground hover:bg-primary/90 rounded-full py-6 text-base"
             >
@@ -164,14 +202,19 @@ const Checkout = () => {
             </Button>
           </form>
 
-          {/* Order summary */}
           <div className="lg:col-span-2">
             <div className="sticky top-24 bg-card rounded-2xl border p-6 space-y-4">
               <h2 className="font-display font-bold text-lg">Order Summary</h2>
               {pkg ? (
                 <>
                   <div className="flex gap-3">
-                    <img src={pkg.image} alt={pkg.name} className="w-20 h-20 rounded-lg object-cover" />
+                    {pkg.image ? (
+                      <img src={pkg.image} alt={pkg.name} className="w-20 h-20 rounded-lg object-cover" />
+                    ) : (
+                      <div className="w-20 h-20 rounded-lg bg-muted flex items-center justify-center">
+                        <span className="text-2xl">🍽️</span>
+                      </div>
+                    )}
                     <div>
                       <h3 className="font-medium text-sm">{pkg.name}</h3>
                       <p className="text-xs text-muted-foreground">{guestCount} guests</p>
