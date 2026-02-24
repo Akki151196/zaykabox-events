@@ -1,7 +1,7 @@
 import type { Express, Request, Response } from "express";
 import { storage } from "./storage";
 import { isAdmin } from "./replit_integrations/auth";
-import { insertTestimonialSchema, insertGalleryItemSchema, insertOrderStatusHistorySchema, insertDailyDishSchema, insertExtraMenuItemSchema, insertBannerSchema } from "../shared/schema";
+import { insertTestimonialSchema, insertGalleryItemSchema, insertOrderStatusHistorySchema, insertDailyDishSchema, insertExtraMenuItemSchema, insertBannerSchema, insertSiteSettingSchema } from "../shared/schema";
 
 export function registerRoutes(app: Express) {
   app.get("/api/public/cities", async (_req: Request, res: Response) => {
@@ -356,5 +356,27 @@ export function registerRoutes(app: Express) {
   app.delete("/api/banners/:id", isAdmin, async (req: Request, res: Response) => {
     await storage.deleteBanner(Number(req.params.id));
     res.status(204).end();
+  });
+
+  app.get("/api/public/site-settings", async (_req: Request, res: Response) => {
+    const data = await storage.getSiteSettings();
+    res.json(data);
+  });
+
+  app.get("/api/site-settings", isAdmin, async (_req: Request, res: Response) => {
+    const data = await storage.getSiteSettings();
+    res.json(data);
+  });
+
+  app.patch("/api/site-settings", isAdmin, async (req: Request, res: Response) => {
+    try {
+      const { key, value } = req.body;
+      if (!key || value === undefined) return res.status(400).json({ error: "key and value required" });
+      const setting = await storage.updateSiteSetting(key, String(value));
+      if (!setting) return res.status(404).json({ error: "Setting not found" });
+      res.json(setting);
+    } catch (e: any) {
+      res.status(400).json({ error: e.message });
+    }
   });
 }

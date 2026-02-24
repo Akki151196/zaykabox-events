@@ -1,11 +1,11 @@
 import { db } from "./db";
-import { cities, packages, orders, payments, testimonials, galleryItems, orderStatusHistory, dailyDish, extraMenuItems, banners } from "../shared/schema";
+import { cities, packages, orders, payments, testimonials, galleryItems, orderStatusHistory, dailyDish, extraMenuItems, banners, siteSettings } from "../shared/schema";
 import type {
   City, InsertCity, Package, InsertPackage, Order, InsertOrder,
   Payment, InsertPayment, Testimonial, InsertTestimonial,
   GalleryItem, InsertGalleryItem, OrderStatusHistory, InsertOrderStatusHistory,
   DailyDish, InsertDailyDish, ExtraMenuItem, InsertExtraMenuItem,
-  Banner, InsertBanner
+  Banner, InsertBanner, SiteSetting
 } from "../shared/schema";
 import { eq, desc, sql, asc } from "drizzle-orm";
 
@@ -276,5 +276,24 @@ export const storage = {
   },
   async deleteBanner(id: number): Promise<void> {
     await db.delete(banners).where(eq(banners.id, id));
+  },
+
+  async getSiteSettings(): Promise<SiteSetting[]> {
+    return db.select().from(siteSettings);
+  },
+  async updateSiteSetting(key: string, value: string): Promise<SiteSetting | undefined> {
+    const [setting] = await db.update(siteSettings).set({ value }).where(eq(siteSettings.key, key)).returning();
+    return setting;
+  },
+  async seedSiteSettings(): Promise<void> {
+    const existing = await db.select().from(siteSettings);
+    if (existing.length === 0) {
+      await db.insert(siteSettings).values([
+        { key: "events_served", value: "500+", label: "Events Served" },
+        { key: "cities_count", value: "50+", label: "Cities" },
+        { key: "happy_guests", value: "10,000+", label: "Happy Guests" },
+        { key: "average_rating", value: "4.9", label: "Average Rating" },
+      ]);
+    }
   },
 };

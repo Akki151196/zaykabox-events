@@ -127,6 +127,17 @@ export const dailyDish = pgTable("daily_dish", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
+export const siteSettings = pgTable("site_settings", {
+  id: serial("id").primaryKey(),
+  key: varchar("key", { length: 100 }).notNull().unique(),
+  value: text("value").notNull(),
+  label: varchar("label", { length: 200 }).notNull(),
+});
+
+export type SiteSetting = typeof siteSettings.$inferSelect;
+export type InsertSiteSetting = typeof siteSettings.$inferInsert;
+export const insertSiteSettingSchema = createInsertSchema(siteSettings).omit({ id: true });
+
 export type City = typeof cities.$inferSelect;
 export type InsertCity = typeof cities.$inferInsert;
 export type Package = typeof packages.$inferSelect;

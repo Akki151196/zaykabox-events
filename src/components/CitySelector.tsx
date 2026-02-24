@@ -17,13 +17,13 @@ const CitySelector = () => {
         <p className="text-muted-foreground mb-10 max-w-md mx-auto">
           We're expanding fast! Choose your city to see available packages.
         </p>
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-4 max-w-4xl mx-auto">
+        <div className="flex flex-wrap justify-center gap-4 max-w-4xl mx-auto">
           {cities.map((city: any) => (
             <button
               key={city.id}
               data-testid={`button-city-${city.id}`}
               onClick={() => setCity(String(city.id))}
-              className={`group flex flex-col items-center gap-2 p-6 rounded-xl transition-all duration-300 ${
+              className={`group flex flex-col items-center gap-2 p-6 rounded-xl transition-all duration-300 w-[140px] ${
                 config.city === String(city.id)
                   ? "bg-primary text-primary-foreground shadow-lg shadow-primary/25 scale-105"
                   : "bg-card hover:bg-secondary hover:shadow-md"

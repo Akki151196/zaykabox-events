@@ -15,6 +15,9 @@ async function start() {
   registerRoutes(app);
 
   await seed().catch(console.error);
+  
+  const { storage: storageModule } = await import("./storage");
+  await storageModule.seedSiteSettings().catch(console.error);
 
   const isDev = process.env.NODE_ENV !== "production";
 
