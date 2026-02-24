@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Star, ImageIcon, MessageSquareQuote } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -8,55 +8,20 @@ import { Button } from "@/components/ui/button";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 
-const STATS = [
-  { label: "Events Served", target: 500, suffix: "+" },
-  { label: "Cities", target: 50, suffix: "+" },
-  { label: "Happy Guests", target: 10000, suffix: "+" },
-  { label: "Average Rating", target: 4.9, suffix: "", decimals: 1 },
+const DEFAULT_STATS = [
+  { key: "events_served", label: "Events Served", value: "500+" },
+  { key: "cities_count", label: "Cities", value: "50+" },
+  { key: "happy_guests", label: "Happy Guests", value: "10,000+" },
+  { key: "average_rating", label: "Average Rating", value: "4.9" },
 ];
 
 const FILTERS = ["All", "Wedding", "Corporate", "Birthday", "Anniversary"] as const;
 
-function useCountUp(target: number, decimals = 0, duration = 2000) {
-  const [value, setValue] = useState(0);
-  const ref = useRef<HTMLDivElement>(null);
-  const started = useRef(false);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting && !started.current) {
-          started.current = true;
-          const start = performance.now();
-          const step = (now: number) => {
-            const progress = Math.min((now - start) / duration, 1);
-            const eased = 1 - Math.pow(1 - progress, 3);
-            setValue(parseFloat((eased * target).toFixed(decimals)));
-            if (progress < 1) requestAnimationFrame(step);
-          };
-          requestAnimationFrame(step);
-        }
-      },
-      { threshold: 0.3 },
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [target, decimals, duration]);
-
-  return { value, ref };
-}
-
-function StatItem({ label, target, suffix, decimals = 0 }: (typeof STATS)[number]) {
-  const { value, ref } = useCountUp(target, decimals);
-  const display = decimals > 0 ? value.toFixed(decimals) : value.toLocaleString();
-
+function StatItem({ label, value }: { label: string; value: string }) {
   return (
-    <div ref={ref} className="text-center px-4 py-6" data-testid={`stat-${label.toLowerCase().replace(/\s+/g, "-")}`}>
+    <div className="text-center px-4 py-6" data-testid={`stat-${label.toLowerCase().replace(/\s+/g, "-")}`}>
       <p className="text-3xl md:text-4xl font-display font-bold text-primary">
-        {display}
-        {suffix}
+        {value}
       </p>
       <p className="text-sm text-muted-foreground mt-1">{label}</p>
     </div>
@@ -216,6 +181,15 @@ function TestimonialsSection() {
 }
 
 const EventShowcase = () => {
+  const { data: siteSettings = [] } = useQuery<{ key: string; value: string; label: string }[]>({
+    queryKey: ["/api/public/site-settings"],
+  });
+
+  const stats = DEFAULT_STATS.map((d) => {
+    const fromDb = siteSettings.find((s) => s.key === d.key);
+    return fromDb ? { label: fromDb.label, value: fromDb.value } : { label: d.label, value: d.value };
+  });
+
   return (
     <section className="py-20 bg-muted/30" data-testid="event-showcase-section">
       <div className="container">
@@ -229,7 +203,7 @@ const EventShowcase = () => {
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-16 bg-background rounded-md border border-border shadow-sm" data-testid="stats-bar">
-          {STATS.map((stat) => (
+          {stats.map((stat) => (
             <StatItem key={stat.label} {...stat} />
           ))}
         </div>

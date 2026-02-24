@@ -180,6 +180,93 @@ function DailyDishManager() {
   );
 }
 
+function SiteStatsManager() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const { data: settings = [], isLoading: settingsLoading } = useQuery<any[]>({
+    queryKey: ["/api/site-settings"],
+  });
+
+  const [values, setValues] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (settings.length > 0) {
+      const v: Record<string, string> = {};
+      settings.forEach((s: any) => { v[s.key] = s.value; });
+      setValues(v);
+    }
+  }, [settings]);
+
+  const mutation = useMutation({
+    mutationFn: (data: { key: string; value: string }) =>
+      apiRequest("PATCH", "/api/site-settings", data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/site-settings"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/public/site-settings"] });
+    },
+  });
+
+  const handleSave = (key: string) => {
+    mutation.mutate({ key, value: values[key] || "" }, {
+      onSuccess: () => {
+        toast({ title: "Updated", description: "Stat updated successfully." });
+      },
+      onError: () => {
+        toast({ title: "Error", description: "Failed to update.", variant: "destructive" });
+      },
+    });
+  };
+
+  if (settingsLoading) return null;
+
+  const statLabels: Record<string, string> = {
+    events_served: "Events Served",
+    cities_count: "Cities",
+    happy_guests: "Happy Guests",
+    average_rating: "Average Rating",
+  };
+
+  return (
+    <Card data-testid="card-site-stats-manager">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <BarChart3 className="h-5 w-5 text-primary" />
+          Site Statistics
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <p className="text-sm text-muted-foreground mb-4">
+          Edit the stats shown in the "Our Events &amp; Stories" section on the homepage.
+        </p>
+        <div className="space-y-4">
+          {Object.entries(statLabels).map(([key, label]) => (
+            <div key={key} className="flex items-end gap-3">
+              <div className="flex-1 space-y-1">
+                <Label htmlFor={`stat-${key}`}>{label}</Label>
+                <Input
+                  id={`stat-${key}`}
+                  data-testid={`input-stat-${key}`}
+                  value={values[key] || ""}
+                  onChange={(e) => setValues((prev) => ({ ...prev, [key]: e.target.value }))}
+                  placeholder={`e.g. 500+`}
+                />
+              </div>
+              <Button
+                size="sm"
+                data-testid={`button-save-stat-${key}`}
+                onClick={() => handleSave(key)}
+                disabled={mutation.isPending}
+              >
+                Save
+              </Button>
+            </div>
+          ))}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 const Dashboard = () => {
   const { data: stats, isLoading } = useQuery<any>({
     queryKey: ["/api/stats"],
@@ -296,7 +383,10 @@ const Dashboard = () => {
         ))}
       </div>
 
-      <DailyDishManager />
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <DailyDishManager />
+        <SiteStatsManager />
+      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-background rounded-2xl border border-border p-6">

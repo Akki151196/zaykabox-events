@@ -371,8 +371,13 @@ export function registerRoutes(app: Express) {
   app.patch("/api/site-settings", isAdmin, async (req: Request, res: Response) => {
     try {
       const { key, value } = req.body;
-      if (!key || value === undefined) return res.status(400).json({ error: "key and value required" });
-      const setting = await storage.updateSiteSetting(key, String(value));
+      if (!key || typeof key !== "string" || key.trim() === "") {
+        return res.status(400).json({ error: "key is required and must be a non-empty string" });
+      }
+      if (value === undefined || value === null || String(value).trim() === "") {
+        return res.status(400).json({ error: "value is required and must be non-empty" });
+      }
+      const setting = await storage.updateSiteSetting(key.trim(), String(value).trim());
       if (!setting) return res.status(404).json({ error: "Setting not found" });
       res.json(setting);
     } catch (e: any) {

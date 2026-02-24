@@ -101,6 +101,11 @@ Zayka Box is a full-stack event catering website built with React, TypeScript, V
   - Admin Daily Dish management UI on Dashboard (update name, description, image, veg toggle)
   - Database tables added: extra_menu_items, banners
   - Seeded 17 extra menu items from previously hardcoded data
+- 2026-02-24: City selector centering & admin-editable site stats
+  - CitySelector uses flex-wrap + justify-center to center cities when only 2-3 exist
+  - Added site_settings table for admin-editable homepage stats (Events Served, Cities, Happy Guests, Average Rating)
+  - EventShowcase fetches stats from /api/public/site-settings instead of hardcoded values
+  - Admin Dashboard includes Site Statistics editor card with per-field save buttons
 
 ## Project Architecture
 - **Framework**: React 18 + TypeScript + Vite
@@ -199,6 +204,7 @@ shared/
 - **extra_menu_items** - Admin-managed extra dishes with category, pricing, veg/non-veg, active toggle
 - **banners** - Homepage hero banners with title, subtitle, image, CTA button, sort order
 - **daily_dish** - Daily complimentary dish (single active record)
+- **site_settings** - Key-value store for editable homepage stats (events served, cities, guests, rating)
 
 ## Running the Project
 - Dev server: `npm run dev` (Express + Vite on port 5000)
