@@ -1,6 +1,7 @@
 import { serviceTypes } from "@/data/mockData";
 import { Check } from "lucide-react";
 import { Button } from "./ui/button";
+import { Link } from "react-router-dom";
 
 const OurServices = () => {
   return (
@@ -20,6 +21,7 @@ const OurServices = () => {
             <div 
               key={service.id} 
               className="bg-background rounded-3xl p-8 border border-border shadow-sm hover:shadow-md transition-all flex flex-col"
+              data-testid={`card-service-${service.id}`}
             >
               <div className="text-4xl mb-6">{service.icon}</div>
               <h3 className="text-2xl font-display font-bold mb-3">{service.name}</h3>
@@ -34,7 +36,9 @@ const OurServices = () => {
                 ))}
               </ul>
               
-              <Button className="w-full rounded-xl">Explore {service.name}</Button>
+              <Button asChild className="w-full rounded-xl" data-testid={`button-explore-${service.id}`}>
+                <Link to={`/packages?service=${service.id}`}>Explore {service.name}</Link>
+              </Button>
             </div>
           ))}
         </div>

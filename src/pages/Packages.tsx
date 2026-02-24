@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useEvent } from "@/contexts/EventContext";
+import { useSearchParams } from "react-router-dom";
 import PackageCard from "@/components/PackageCard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -32,15 +33,20 @@ const guestRangeOptions = [
 
 const Packages = () => {
   const { config } = useEvent();
+  const [searchParams] = useSearchParams();
   const { data: packages = [], isLoading } = useQuery<any[]>({ queryKey: ["/api/public/packages"] });
 
+  const urlServiceType = searchParams.get("service");
+  const validServiceTypes = serviceTypeOptions.map(o => o.value);
   const hasEventContext = !!(config.occasion || config.serviceType || config.city || config.isVeg !== null);
 
   const [dietFilter, setDietFilter] = useState<"all" | "veg" | "nonveg">(
     hasEventContext && config.isVeg !== null ? (config.isVeg ? "veg" : "nonveg") : "all"
   );
   const [serviceTypeFilter, setServiceTypeFilter] = useState<string>(
-    hasEventContext && config.serviceType ? config.serviceType : "all"
+    urlServiceType && validServiceTypes.includes(urlServiceType)
+      ? urlServiceType
+      : hasEventContext && config.serviceType ? config.serviceType : "all"
   );
   const [tierFilter, setTierFilter] = useState("all");
   const [guestRangeFilter, setGuestRangeFilter] = useState<string>("all");
