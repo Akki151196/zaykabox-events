@@ -1,12 +1,13 @@
 import { db } from "./db";
-import { cities, packages, orders, payments, testimonials, galleryItems, orderStatusHistory, dailyDish, extraMenuItems, banners, siteSettings, complimentaryDishes, packageComplimentaryDishes } from "../shared/schema";
+import { cities, packages, orders, payments, testimonials, galleryItems, orderStatusHistory, dailyDish, extraMenuItems, banners, siteSettings, complimentaryDishes, packageComplimentaryDishes, customers } from "../shared/schema";
 import type {
   City, InsertCity, Package, InsertPackage, Order, InsertOrder,
   Payment, InsertPayment, Testimonial, InsertTestimonial,
   GalleryItem, InsertGalleryItem, OrderStatusHistory, InsertOrderStatusHistory,
   DailyDish, InsertDailyDish, ExtraMenuItem, InsertExtraMenuItem,
   Banner, InsertBanner, SiteSetting,
-  ComplimentaryDish, InsertComplimentaryDish
+  ComplimentaryDish, InsertComplimentaryDish,
+  Customer
 } from "../shared/schema";
 import { eq, desc, sql, asc, inArray, and } from "drizzle-orm";
 
@@ -359,5 +360,63 @@ export const storage = {
     const mappings = await db.select().from(packageComplimentaryDishes)
       .where(eq(packageComplimentaryDishes.complimentaryDishId, complimentaryDishId));
     return mappings.map(m => m.packageId);
+  },
+  async getOrCreateCustomer(phone: string, name: string, email?: string): Promise<Customer> {
+    const normalized = phone.replace(/\s/g, "");
+    const [existing] = await db.select().from(customers).where(eq(customers.phone, normalized));
+    if (existing) {
+      const [updated] = await db.update(customers)
+        .set({ name, ...(email ? { email } : {}) })
+        .where(eq(customers.id, existing.id))
+        .returning();
+      return updated;
+    }
+    const [customer] = await db.insert(customers)
+      .values({ name, phone: normalized, email: email || null })
+      .returning();
+    return customer;
+  },
+  async getCustomerByPhone(phone: string): Promise<Customer | undefined> {
+    const normalized = phone.replace(/\s/g, "");
+    const [customer] = await db.select().from(customers).where(eq(customers.phone, normalized));
+    return customer;
+  },
+  async getCustomerOrders(phone: string): Promise<any[]> {
+    const normalized = phone.replace(/\s/g, "");
+    const result = await db.select({
+      id: orders.id,
+      customerName: orders.customerName,
+      customerPhone: orders.customerPhone,
+      eventDate: orders.eventDate,
+      guestCount: orders.guestCount,
+      totalAmount: orders.totalAmount,
+      status: orders.status,
+      trackingStatus: orders.trackingStatus,
+      serviceType: orders.serviceType,
+      createdAt: orders.createdAt,
+      packageName: packages.name,
+      packageImage: packages.image,
+    })
+      .from(orders)
+      .leftJoin(packages, eq(orders.packageId, packages.id))
+      .where(eq(orders.customerPhone, normalized))
+      .orderBy(desc(orders.createdAt));
+    return result;
+  },
+  async getAllCustomersWithOrderCounts(): Promise<any[]> {
+    const allCustomers = await db.select().from(customers).orderBy(desc(customers.createdAt));
+    const result = [];
+    for (const c of allCustomers) {
+      const orderList = await db.select({ id: orders.id, createdAt: orders.createdAt })
+        .from(orders)
+        .where(eq(orders.customerPhone, c.phone))
+        .orderBy(desc(orders.createdAt));
+      result.push({
+        ...c,
+        orderCount: orderList.length,
+        lastOrderDate: orderList.length > 0 ? orderList[0].createdAt : null,
+      });
+    }
+    return result;
   },
 };

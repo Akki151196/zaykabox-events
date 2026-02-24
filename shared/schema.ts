@@ -151,6 +151,15 @@ export const siteSettings = pgTable("site_settings", {
   label: varchar("label", { length: 200 }).notNull(),
 });
 
+export const customers = pgTable("customers", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 200 }).notNull(),
+  phone: varchar("phone", { length: 20 }).notNull().unique(),
+  email: varchar("email", { length: 200 }),
+  address: text("address"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
 export type SiteSetting = typeof siteSettings.$inferSelect;
 export type InsertSiteSetting = typeof siteSettings.$inferInsert;
 export const insertSiteSettingSchema = createInsertSchema(siteSettings).omit({ id: true });
@@ -190,5 +199,9 @@ export type PackageComplimentaryDish = typeof packageComplimentaryDishes.$inferS
 export type InsertPackageComplimentaryDish = typeof packageComplimentaryDishes.$inferInsert;
 export const insertComplimentaryDishSchema = createInsertSchema(complimentaryDishes).omit({ id: true, createdAt: true });
 export const insertPackageComplimentaryDishSchema = createInsertSchema(packageComplimentaryDishes).omit({ id: true });
+
+export type Customer = typeof customers.$inferSelect;
+export type InsertCustomer = typeof customers.$inferInsert;
+export const insertCustomerSchema = createInsertSchema(customers).omit({ id: true, createdAt: true });
 
 export * from "./models/auth";

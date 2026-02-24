@@ -26,6 +26,8 @@ import AdminBanners from "./pages/admin/AdminBanners";
 import AdminExtraMenuItems from "./pages/admin/AdminExtraMenuItems";
 import AdminUsers from "./pages/admin/AdminUsers";
 import AdminComplimentaryDishes from "./pages/admin/AdminComplimentaryDishes";
+import AdminCustomers from "./pages/admin/AdminCustomers";
+import MyOrders from "./pages/MyOrders";
 import WhatsAppButton from "@/components/WhatsAppButton";
 import { getAuthToken } from "@/hooks/use-auth";
 
@@ -80,6 +82,7 @@ const AppContent = () => {
           <Route path="banners" element={<AdminBanners />} />
           <Route path="users" element={<AdminUsers />} />
           <Route path="complimentary-dishes" element={<AdminComplimentaryDishes />} />
+          <Route path="customers" element={<AdminCustomers />} />
         </Route>
       </Routes>
     );
@@ -93,6 +96,7 @@ const AppContent = () => {
         <Route path="/packages" element={<Packages />} />
         <Route path="/packages/:id" element={<PackageDetail />} />
         <Route path="/checkout" element={<Checkout />} />
+        <Route path="/my-orders" element={<MyOrders />} />
         <Route path="/track-order" element={<OrderTracking />} />
         <Route path="*" element={<NotFound />} />
       </Routes>

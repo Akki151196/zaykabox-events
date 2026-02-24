@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -27,8 +28,17 @@ const statusColors: Record<string, string> = {
 };
 
 const OrderTracking = () => {
-  const [orderId, setOrderId] = useState("");
-  const [searchId, setSearchId] = useState("");
+  const [searchParams] = useSearchParams();
+  const idFromUrl = searchParams.get("id") || "";
+  const [orderId, setOrderId] = useState(idFromUrl);
+  const [searchId, setSearchId] = useState(idFromUrl);
+
+  useEffect(() => {
+    if (idFromUrl) {
+      setOrderId(idFromUrl);
+      setSearchId(idFromUrl);
+    }
+  }, [idFromUrl]);
 
   const { data: tracking, isLoading, error } = useQuery<any>({
     queryKey: ["/api/public/order-tracking", searchId],

@@ -262,12 +262,20 @@ const Checkout = () => {
             <Button
               variant="outline"
               className="flex-1"
-              onClick={() => window.location.href = "/track-order"}
+              onClick={() => window.location.href = `/track-order?id=${createdOrderId}`}
               data-testid="link-track-order"
             >
               Track Order
             </Button>
           </div>
+          <Button
+            variant="ghost"
+            className="w-full"
+            onClick={() => window.location.href = "/my-orders"}
+            data-testid="link-my-orders"
+          >
+            View All My Orders
+          </Button>
         </div>
       </main>
     );

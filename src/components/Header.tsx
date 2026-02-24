@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 const navLinks = [
   { to: "/", label: "Home", match: (p: string) => p === "/" },
   { to: "/packages", label: "Packages", match: (p: string) => p.startsWith("/packages") },
+  { to: "/my-orders", label: "My Orders", match: (p: string) => p === "/my-orders" },
   { to: "/track-order", label: "Track Order", match: (p: string) => p === "/track-order" },
 ];
 

@@ -37,7 +37,9 @@ Zayka Box is built as a full-stack application using React 18 with TypeScript an
     - Browse packages by diet, service type, tier, and guest count.
     - Detailed package view with pricing slabs, add-on selection, and live cost calculation.
     - Streamlined checkout flow with booking confirmation and order tracking link.
-    - Dedicated `/track-order` page with visual progress and status history.
+    - Dedicated `/track-order` page with visual progress and status history. Supports `?id=` query param for direct deep-linking.
+    - `/my-orders` page: phone-based order lookup with sessionStorage persistence, order cards with Track button.
+    - Checkout confirmation links to track specific order and view all orders.
     - Homepage showcases premium events, testimonials, and trust badges.
 - **Admin Features**:
     - **Dashboard**: Overview of revenue (total, collected, pending), order status breakdown, popular packages, monthly revenue charts, recent orders, and overdue alerts.
@@ -48,6 +50,7 @@ Zayka Box is built as a full-stack application using React 18 with TypeScript an
     - **WhatsApp Number**: Stored in `site_settings` table and dynamically fetched by the WhatsApp button. Editable from Dashboard settings.
     - **Pieces in Box**: `packages.piecesInBox` field shown only for ZaykaBox service type. Admin can set it per package, and customers see "Pieces in the Box: X" on package detail.
     - **Site Statistics**: Admin-editable site statistics for the homepage (Events Served, Cities, Happy Guests, Average Rating, WhatsApp Number).
+    - **Customer Management**: Auto-created customer records from orders (`customers` table). Admin customers list at `/admin/customers` with search and order counts.
     - **User Management**: Create, edit, delete users, and assign roles.
 
 ## External Dependencies

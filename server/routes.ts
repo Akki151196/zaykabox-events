@@ -48,6 +48,25 @@ export function registerRoutes(app: Express) {
     });
   });
 
+  app.post("/api/public/customer-lookup", async (req: Request, res: Response) => {
+    try {
+      const { phone } = req.body;
+      if (!phone || typeof phone !== "string" || phone.trim().length < 10) {
+        return res.status(400).json({ error: "Valid phone number is required" });
+      }
+      const orders = await storage.getCustomerOrders(phone.trim());
+      const customer = await storage.getCustomerByPhone(phone.trim());
+      res.json({ customer: customer || null, orders });
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  app.get("/api/customers", isAdmin, async (_req: Request, res: Response) => {
+    const data = await storage.getAllCustomersWithOrderCounts();
+    res.json(data);
+  });
+
   app.get("/api/cities", async (_req: Request, res: Response) => {
     const data = await storage.getCities();
     res.json(data);
@@ -124,6 +143,17 @@ export function registerRoutes(app: Express) {
         return res.status(400).json({ error: "Package selection is required" });
       }
       const order = await storage.createOrder(req.body);
+      if (req.body.customerPhone && req.body.customerName) {
+        try {
+          await storage.getOrCreateCustomer(
+            req.body.customerPhone,
+            req.body.customerName,
+            req.body.customerEmail || undefined
+          );
+        } catch (e) {
+          console.error("Failed to upsert customer record:", e);
+        }
+      }
       res.status(201).json(order);
     } catch (e: any) {
       res.status(400).json({ error: e.message });
