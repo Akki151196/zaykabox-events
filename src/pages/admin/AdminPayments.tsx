@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api";
+import { getAuthToken } from "@/hooks/use-auth";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -40,16 +41,29 @@ const AdminPayments = () => {
   const totalAmount = filteredPayments.reduce((s: number, p: any) => s + (p.amount || 0), 0);
   const completedAmount = filteredPayments.filter((p: any) => p.status === "completed").reduce((s: number, p: any) => s + (p.amount || 0), 0);
 
+  const handleExportCSV = useCallback(async () => {
+    const headers: Record<string, string> = {};
+    const token = getAuthToken();
+    if (token) headers["Authorization"] = `Bearer ${token}`;
+    const res = await fetch("/api/export/payments", { credentials: "include", headers });
+    if (!res.ok) return;
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "payments.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  }, []);
+
   if (isLoading) return <div className="text-muted-foreground">Loading payments...</div>;
 
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-3xl font-display font-bold" data-testid="text-payments-title">Manage Payments</h1>
-        <Button variant="outline" size="sm" asChild data-testid="button-export-payments">
-          <a href="/api/export/payments" download>
-            <Download className="h-4 w-4 mr-2" /> Export CSV
-          </a>
+        <Button variant="outline" size="sm" onClick={handleExportCSV} data-testid="button-export-payments">
+          <Download className="h-4 w-4 mr-2" /> Export CSV
         </Button>
       </div>
 

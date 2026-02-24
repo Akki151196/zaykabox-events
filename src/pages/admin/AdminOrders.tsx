@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api";
+import { getAuthToken } from "@/hooks/use-auth";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -57,16 +58,29 @@ const AdminOrders = () => {
   const getPackageName = (pkgId: number) => packages.find((p: any) => p.id === pkgId)?.name || "—";
   const getCityName = (cityId: number) => cities.find((c: any) => c.id === cityId)?.name || "—";
 
+  const handleExportCSV = useCallback(async () => {
+    const headers: Record<string, string> = {};
+    const token = getAuthToken();
+    if (token) headers["Authorization"] = `Bearer ${token}`;
+    const res = await fetch("/api/export/orders", { credentials: "include", headers });
+    if (!res.ok) return;
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "orders.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  }, []);
+
   if (isLoading) return <div className="text-muted-foreground">Loading orders...</div>;
 
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-3xl font-display font-bold" data-testid="text-orders-title">Manage Orders</h1>
-        <Button variant="outline" size="sm" asChild data-testid="button-export-orders">
-          <a href="/api/export/orders" download>
-            <Download className="h-4 w-4 mr-2" /> Export CSV
-          </a>
+        <Button variant="outline" size="sm" onClick={handleExportCSV} data-testid="button-export-orders">
+          <Download className="h-4 w-4 mr-2" /> Export CSV
         </Button>
       </div>
 
