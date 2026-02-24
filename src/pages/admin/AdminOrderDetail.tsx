@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useParams, Link } from "react-router-dom";
 import { apiRequest } from "@/lib/api";
+import { getAuthToken } from "@/hooks/use-auth";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -35,7 +36,10 @@ const AdminOrderDetail = () => {
   const { data: order, isLoading } = useQuery<any>({
     queryKey: ["/api/orders", id],
     queryFn: async () => {
-      const res = await fetch(`/api/orders/${id}`, { credentials: "include" });
+      const headers: Record<string, string> = {};
+      const token = getAuthToken();
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+      const res = await fetch(`/api/orders/${id}`, { credentials: "include", headers });
       if (!res.ok) throw new Error("Failed to fetch order");
       return res.json();
     },
@@ -45,7 +49,10 @@ const AdminOrderDetail = () => {
   const { data: trackingHistory = [] } = useQuery<any[]>({
     queryKey: ["/api/orders", id, "tracking"],
     queryFn: async () => {
-      const res = await fetch(`/api/orders/${id}/tracking`, { credentials: "include" });
+      const headers: Record<string, string> = {};
+      const token = getAuthToken();
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+      const res = await fetch(`/api/orders/${id}/tracking`, { credentials: "include", headers });
       if (!res.ok) throw new Error("Failed to fetch tracking");
       return res.json();
     },
