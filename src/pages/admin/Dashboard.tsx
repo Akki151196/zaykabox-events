@@ -10,6 +10,22 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/api";
+import { getAuthToken } from "@/hooks/use-auth";
+
+async function downloadExport(endpoint: string, filename: string) {
+  const headers: Record<string, string> = {};
+  const token = getAuthToken();
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+  const res = await fetch(endpoint, { credentials: "include", headers });
+  if (!res.ok) return;
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
 
 const statusColors: Record<string, string> = {
   pending: "bg-yellow-100 text-yellow-800",
@@ -319,15 +335,11 @@ const Dashboard = () => {
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-display font-bold" data-testid="text-dashboard-title">Admin Dashboard</h1>
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" asChild data-testid="button-export-orders">
-            <a href="/api/export/orders" download>
-              <Download className="h-4 w-4 mr-2" /> Export Orders
-            </a>
+          <Button variant="outline" size="sm" onClick={() => downloadExport("/api/export/orders", "orders.csv")} data-testid="button-export-orders">
+            <Download className="h-4 w-4 mr-2" /> Export Orders
           </Button>
-          <Button variant="outline" size="sm" asChild data-testid="button-export-payments">
-            <a href="/api/export/payments" download>
-              <Download className="h-4 w-4 mr-2" /> Export Payments
-            </a>
+          <Button variant="outline" size="sm" onClick={() => downloadExport("/api/export/payments", "payments.csv")} data-testid="button-export-payments">
+            <Download className="h-4 w-4 mr-2" /> Export Payments
           </Button>
         </div>
       </div>
