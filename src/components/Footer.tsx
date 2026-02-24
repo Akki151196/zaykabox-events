@@ -3,16 +3,18 @@ import { useQuery } from "@tanstack/react-query";
 
 const Footer = () => {
   const { data: settings } = useQuery<Record<string, string>>({
-    queryKey: ["/api/public/site-settings"],
+    queryKey: ["/api/public/site-settings", "contact-map"],
     queryFn: async () => {
       const res = await fetch("/api/public/site-settings");
       if (!res.ok) return {};
       const arr = await res.json();
       const map: Record<string, string> = {};
-      arr.forEach((s: any) => { map[s.key] = s.value; });
+      if (Array.isArray(arr)) {
+        arr.forEach((s: any) => { map[s.key] = s.value; });
+      }
       return map;
     },
-    staleTime: 60000,
+    staleTime: 30000,
   });
 
   const email = settings?.contact_email || "hello@zaykabox.com";
