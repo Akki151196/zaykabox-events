@@ -26,7 +26,7 @@ const tierOptions = [
 
 const occasionOptions = ["wedding", "birthday", "corporate", "housewarming", "engagement", "kitty-party", "pooja", "other"];
 
-interface MenuItemForm { name: string; category: string; isVeg: boolean }
+interface MenuItemForm { name: string; category: string; isVeg: boolean; piecesInBox?: number | null }
 interface AddOnForm { name: string; price: number }
 
 const emptyForm = {
@@ -55,7 +55,7 @@ const AdminPackages = () => {
   const [open, setOpen] = useState(false);
   const [editingPkg, setEditingPkg] = useState<any>(null);
   const [form, setForm] = useState({ ...emptyForm });
-  const [newItem, setNewItem] = useState({ name: "", category: "Starters", isVeg: true });
+  const [newItem, setNewItem] = useState({ name: "", category: "Starters", isVeg: true, piecesInBox: null as number | null });
   const [newAddOn, setNewAddOn] = useState({ name: "", price: 0 });
   const [filterType, setFilterType] = useState("all");
 
@@ -144,8 +144,9 @@ const AdminPackages = () => {
 
   const addMenuItem = () => {
     if (!newItem.name.trim()) return;
-    setForm(f => ({ ...f, menuItems: [...f.menuItems, { ...newItem }] }));
-    setNewItem({ name: "", category: "Starters", isVeg: true });
+    const itemToAdd = form.serviceType === "zayka-box" ? { ...newItem } : { ...newItem, piecesInBox: null };
+    setForm(f => ({ ...f, menuItems: [...f.menuItems, itemToAdd] }));
+    setNewItem({ name: "", category: "Starters", isVeg: true, piecesInBox: null });
   };
 
   const removeMenuItem = (idx: number) => {
@@ -300,6 +301,9 @@ const AdminPackages = () => {
                         {item.isVeg ? "V" : "NV"}
                       </Badge>
                       <span className="flex-1">{item.name}</span>
+                      {form.serviceType === "zayka-box" && item.piecesInBox && (
+                        <span className="text-xs text-primary font-medium">{item.piecesInBox} pcs</span>
+                      )}
                       <span className="text-muted-foreground">{item.category}</span>
                       <Button type="button" variant="ghost" size="icon" onClick={() => removeMenuItem(idx)} data-testid={`button-remove-menu-item-${idx}`}>
                         <X className="h-3 w-3" />
@@ -328,6 +332,17 @@ const AdminPackages = () => {
                     </SelectContent>
                   </Select>
                   <Switch checked={newItem.isVeg} onCheckedChange={v => setNewItem(n => ({ ...n, isVeg: v }))} />
+                  {form.serviceType === "zayka-box" && (
+                    <Input
+                      type="number"
+                      min="1"
+                      placeholder="Pcs"
+                      className="w-[70px]"
+                      value={newItem.piecesInBox ?? ""}
+                      onChange={e => setNewItem(n => ({ ...n, piecesInBox: e.target.value ? parseInt(e.target.value) : null }))}
+                      data-testid="input-menu-item-pieces"
+                    />
+                  )}
                   <Button type="button" variant="outline" onClick={addMenuItem} data-testid="button-add-menu-item">Add</Button>
                 </div>
               </div>

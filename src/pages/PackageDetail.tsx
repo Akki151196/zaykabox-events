@@ -221,7 +221,10 @@ const PackageDetail = () => {
                         .map((item) => (
                           <div key={item.id} className="flex items-center gap-2 p-3 bg-secondary rounded-lg" data-testid={`menu-item-${item.id}`}>
                             <span className={`h-3 w-3 rounded-full ${item.isVeg ? "bg-green-600" : "bg-primary"}`} />
-                            <span className="text-sm">{item.name}</span>
+                            <span className="text-sm flex-1">{item.name}</span>
+                            {pkg.serviceType === "zayka-box" && (item as any).piecesInBox && (
+                              <span className="text-xs font-medium text-primary">{(item as any).piecesInBox} pcs</span>
+                            )}
                           </div>
                         ))}
                     </div>
