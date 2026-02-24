@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useLocation, Outlet } from "react-router-dom";
-import { Package, MapPin, ShoppingCart, CreditCard, LayoutDashboard, ArrowLeft, LogOut, Loader2, ShieldAlert, MessageSquare, ImageIcon, PanelLeftClose, PanelLeft, UtensilsCrossed, Megaphone, Users, Eye, EyeOff } from "lucide-react";
+import { Package, MapPin, ShoppingCart, CreditCard, LayoutDashboard, LogOut, Loader2, ShieldAlert, MessageSquare, ImageIcon, PanelLeftClose, PanelLeft, UtensilsCrossed, Megaphone, Users, Eye, EyeOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
@@ -137,12 +137,6 @@ const AdminLayout = () => {
             You don't have permission to access the admin panel. Only administrators can access this area.
           </p>
           <div className="space-y-3">
-            <Link to="/">
-              <Button className="w-full bg-primary hover:bg-primary/90 text-white" data-testid="button-back-home">
-                <ArrowLeft className="mr-2 h-4 w-4" />
-                Back to Site
-              </Button>
-            </Link>
             <button
               onClick={() => logout()}
               className="block w-full text-sm text-muted-foreground hover:text-foreground transition-colors"
@@ -267,19 +261,6 @@ const AdminLayout = () => {
             <LogOut className="h-4 w-4 flex-shrink-0" />
             {showExpanded && <span className="whitespace-nowrap">Log Out</span>}
           </button>
-          <Link
-            to="/"
-            title={!showExpanded ? "Back to Site" : undefined}
-            aria-label="Back to Site"
-            className={cn(
-              "flex items-center text-sm text-muted-foreground hover:text-foreground transition-colors",
-              showExpanded ? "gap-2 px-2" : "justify-center px-2 py-1"
-            )}
-            data-testid="link-back-site"
-          >
-            <ArrowLeft className="h-4 w-4 flex-shrink-0" />
-            {showExpanded && <span className="whitespace-nowrap">Back to Site</span>}
-          </Link>
         </div>
       </aside>
       <main className="flex-1 p-8 overflow-auto">
