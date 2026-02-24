@@ -1,5 +1,6 @@
+import crypto from "crypto";
 import { db } from "./db";
-import { cities, packages, orders, payments, testimonials, galleryItems, orderStatusHistory, dailyDish, extraMenuItems, banners, siteSettings, complimentaryDishes, packageComplimentaryDishes, customers } from "../shared/schema";
+import { cities, packages, orders, payments, testimonials, galleryItems, orderStatusHistory, dailyDish, extraMenuItems, banners, siteSettings, complimentaryDishes, packageComplimentaryDishes, customers, otpVerifications, customerTokens } from "../shared/schema";
 import type {
   City, InsertCity, Package, InsertPackage, Order, InsertOrder,
   Payment, InsertPayment, Testimonial, InsertTestimonial,
@@ -418,5 +419,84 @@ export const storage = {
       });
     }
     return result;
+  },
+
+  async createOtp(phone: string): Promise<{ otpCode: string; id: number }> {
+    const normalized = phone.replace(/\s/g, "");
+    await db.delete(otpVerifications)
+      .where(and(eq(otpVerifications.phone, normalized), eq(otpVerifications.isVerified, false)));
+    const otpCode = String(Math.floor(1000 + Math.random() * 9000));
+    const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
+    const [otp] = await db.insert(otpVerifications)
+      .values({ phone: normalized, otpCode, expiresAt })
+      .returning();
+    return { otpCode, id: otp.id };
+  },
+
+  async verifyOtp(phone: string, code: string): Promise<boolean> {
+    const normalized = phone.replace(/\s/g, "");
+    const [otp] = await db.select().from(otpVerifications)
+      .where(and(
+        eq(otpVerifications.phone, normalized),
+        eq(otpVerifications.otpCode, code),
+        eq(otpVerifications.isVerified, false)
+      ))
+      .orderBy(desc(otpVerifications.createdAt))
+      .limit(1);
+    if (!otp) return false;
+    if (otp.attempts >= 5) return false;
+    if (new Date() > otp.expiresAt) return false;
+    await db.update(otpVerifications)
+      .set({ isVerified: true })
+      .where(eq(otpVerifications.id, otp.id));
+    return true;
+  },
+
+  async incrementOtpAttempts(phone: string): Promise<void> {
+    const normalized = phone.replace(/\s/g, "");
+    const [otp] = await db.select().from(otpVerifications)
+      .where(and(
+        eq(otpVerifications.phone, normalized),
+        eq(otpVerifications.isVerified, false)
+      ))
+      .orderBy(desc(otpVerifications.createdAt))
+      .limit(1);
+    if (otp) {
+      await db.update(otpVerifications)
+        .set({ attempts: otp.attempts + 1 })
+        .where(eq(otpVerifications.id, otp.id));
+    }
+  },
+
+  async getRecentOtpCount(phone: string): Promise<number> {
+    const normalized = phone.replace(/\s/g, "");
+    const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000);
+    const otps = await db.select().from(otpVerifications)
+      .where(and(
+        eq(otpVerifications.phone, normalized),
+        sql`${otpVerifications.createdAt} > ${tenMinutesAgo}`
+      ));
+    return otps.length;
+  },
+
+  async createCustomerToken(phone: string): Promise<string> {
+    const normalized = phone.replace(/\s/g, "");
+    const token = crypto.randomBytes(32).toString("hex");
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    await db.insert(customerTokens).values({ token, phone: normalized, expiresAt });
+    return token;
+  },
+
+  async getCustomerByToken(token: string): Promise<Customer | null> {
+    const [ct] = await db.select().from(customerTokens)
+      .where(eq(customerTokens.token, token));
+    if (!ct || new Date() > ct.expiresAt) return null;
+    const [customer] = await db.select().from(customers)
+      .where(eq(customers.phone, ct.phone));
+    return customer || null;
+  },
+
+  async deleteCustomerToken(token: string): Promise<void> {
+    await db.delete(customerTokens).where(eq(customerTokens.token, token));
   },
 };

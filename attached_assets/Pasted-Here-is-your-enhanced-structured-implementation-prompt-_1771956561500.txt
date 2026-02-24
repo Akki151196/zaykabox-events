@@ -1,0 +1,211 @@
+Here is your **enhanced, structured implementation prompt** for Replit:
+
+---
+
+# 🔐 Feature Enhancement – OTP Login Required for My Orders & Track Order
+
+Please implement secure authentication so that:
+
+* **My Orders**
+* **Track Order**
+
+are visible and accessible **only after user login via OTP verification**.
+
+---
+
+## 🎯 Objective
+
+1. Hide **My Orders** and **Track Order** from non-logged-in users.
+2. Implement OTP-based login (via mobile number).
+3. After successful login:
+
+   * Show My Orders
+   * Allow order tracking
+4. Ensure secure session handling.
+
+---
+
+# 1️⃣ Authentication System – OTP Login
+
+## Login Method:
+
+* Mobile number based login
+* OTP verification required
+
+---
+
+## 🗂️ Database Tables
+
+### Table: users
+
+* id
+* mobile_number (unique)
+* name (optional)
+* created_at
+* updated_at
+
+### Table: otp_verifications
+
+* id
+* mobile_number
+* otp_code
+* expires_at
+* is_verified (boolean)
+* created_at
+
+---
+
+# 2️⃣ Login Flow
+
+### Step 1: Enter Mobile Number
+
+User enters mobile number.
+
+Validation:
+
+* 10 digits (or based on country format)
+* Must not contain letters
+
+---
+
+### Step 2: Generate OTP
+
+* Generate 4 or 6 digit OTP
+* Save in otp_verifications table
+* Expiry: 5 minutes
+* Send OTP via SMS gateway
+
+---
+
+### Step 3: Verify OTP
+
+User enters OTP.
+
+Backend checks:
+
+* OTP matches
+* Not expired
+* Not already used
+
+If valid:
+
+* Mark OTP as verified
+* Create user if not exists
+* Create session or JWT token
+* Login successful
+
+---
+
+# 3️⃣ UI Changes
+
+## Before Login
+
+Hide:
+
+* My Orders
+* Track Order
+
+If user clicks:
+
+* Redirect to Login page
+
+---
+
+## After Login
+
+Show in menu:
+
+* My Orders
+* Track Order
+* Logout
+
+---
+
+# 4️⃣ My Orders Page
+
+After login:
+
+* Fetch orders where:
+  user_id = logged_in_user_id
+
+Display:
+
+* Order ID
+* Date
+* Status
+* Total
+* View Details button
+
+---
+
+# 5️⃣ Track Order Page
+
+User must be logged in.
+
+Allow:
+
+* Track by Order ID (only their own orders)
+
+Security:
+
+* Prevent viewing other users’ orders
+* Validate order belongs to logged-in user
+
+---
+
+# 6️⃣ Session Handling
+
+Choose one:
+
+Option A: JWT token
+Option B: Server session
+
+Ensure:
+
+* Token stored securely
+* Logout destroys session
+* Expired session redirects to login
+
+---
+
+# 7️⃣ Middleware Protection
+
+Protect these routes:
+
+* /my-orders
+* /track-order
+* /api/orders/*
+* /api/track-order/*
+
+If not authenticated:
+Return:
+401 Unauthorized
+
+---
+
+# 8️⃣ Additional Security Rules
+
+* OTP expires after 5 minutes
+* Limit OTP resend attempts
+* Limit max attempts per mobile number
+* Prevent brute force
+
+---
+
+# 9️⃣ Expected Final Behavior
+
+Before Login:
+❌ My Orders hidden
+❌ Track Order hidden
+
+After OTP Login:
+✔ My Orders visible
+✔ Track Order accessible
+✔ User sees only their orders
+✔ Secure authentication flow
+
+---
+
+Please implement this without breaking existing order functionality and follow proper MVC structure and API validation.
+
+If needed, structure according to the current project architecture.

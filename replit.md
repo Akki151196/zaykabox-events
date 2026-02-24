@@ -21,13 +21,15 @@ Zayka Box is built as a full-stack application using React 18 with TypeScript an
     - **Framework**: React 18, TypeScript, Vite.
     - **Routing**: `react-router-dom` v6 for navigation.
     - **State Management**: `@tanstack/react-query` for data fetching and caching, and React Context (EventContext) for global state.
-    - **Authentication**: Token-based authentication for secure API communication, supporting both session cookies and Authorization headers to address iframe cookie issues.
+    - **Admin Authentication**: Token-based authentication for secure API communication, supporting both session cookies and Authorization headers to address iframe cookie issues.
+    - **Customer Authentication**: OTP-based phone login via `CustomerAuthContext`. Protected routes (`/my-orders`, `/track-order`) require customer login. OTP login modal with 4-digit code, rate limiting, and token-based sessions stored in `customer_tokens` table.
 - **Backend**:
     - **Framework**: Express.js.
     - **Database**: PostgreSQL with Drizzle ORM for schema definition and database interactions.
-    - **Authentication**: Username/password authentication with `bcrypt` for password hashing and `express-session` with `connect-pg-simple` for session management.
-    - **Authorization**: Role-based access control (RBAC) implemented with `isAdmin` middleware, ensuring only authorized administrators can access specific API routes and frontend sections.
-    - **API Design**: Clear separation of public and admin API endpoints, with public APIs requiring no authentication and admin APIs requiring authentication and an 'admin' role.
+    - **Admin Authentication**: Username/password authentication with `bcrypt` for password hashing and `express-session` with `connect-pg-simple` for session management.
+    - **Customer Authentication**: OTP-based phone login. Tables: `otp_verifications` (codes with 5min expiry, attempt limits), `customer_tokens` (7-day bearer tokens). APIs: `/api/public/send-otp`, `/api/public/verify-otp`, `/api/public/customer-me`, `/api/public/customer-logout`. OTP currently returned in API response (`debug_otp`) for development; integrate Twilio for production SMS delivery.
+    - **Authorization**: Role-based access control (RBAC) implemented with `isAdmin` middleware for admin routes. Customer routes protected by customer bearer token validation.
+    - **API Design**: Clear separation of public, customer-authenticated, and admin API endpoints.
     - **Pricing & Customization**: Supports guest-range-based pricing (price slabs), customizable menus with extra dishes, and real-time cost calculation including GST, add-ons, and service fees.
     - **Order Tracking**: Implements a 6-step order tracking system with status history visualization for customers.
     - **Admin Management**: Comprehensive CRUD operations for packages, orders, payments, testimonials, gallery items, extra menu items, banners, and daily dishes. Includes features like package duplication, availability toggles, and data export.
@@ -37,8 +39,9 @@ Zayka Box is built as a full-stack application using React 18 with TypeScript an
     - Browse packages by diet, service type, tier, and guest count.
     - Detailed package view with pricing slabs, add-on selection, and live cost calculation.
     - Streamlined checkout flow with booking confirmation and order tracking link.
-    - Dedicated `/track-order` page with visual progress and status history. Supports `?id=` query param for direct deep-linking.
-    - `/my-orders` page: phone-based order lookup with sessionStorage persistence, order cards with Track button.
+    - OTP-based phone login required to access My Orders and Track Order. Login modal triggered automatically when accessing protected pages.
+    - Dedicated `/track-order` page with visual progress and status history. Supports `?id=` query param for direct deep-linking. Only shows orders belonging to the logged-in customer.
+    - `/my-orders` page: automatically loads orders for the logged-in customer, order cards with Track button.
     - Checkout confirmation links to track specific order and view all orders.
     - Homepage showcases premium events, testimonials, and trust badges.
 - **Admin Features**:

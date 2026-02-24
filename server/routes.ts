@@ -35,8 +35,20 @@ export function registerRoutes(app: Express) {
   });
 
   app.get("/api/public/order-tracking/:id", async (req: Request, res: Response) => {
+    const authHeader = req.headers.authorization;
+    if (!authHeader || !authHeader.startsWith("Bearer ")) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
+    const tokenCustomer = await storage.getCustomerByToken(authHeader.slice(7));
+    if (!tokenCustomer) {
+      return res.status(401).json({ error: "Invalid or expired session" });
+    }
     const order = await storage.getOrder(Number(req.params.id));
     if (!order) return res.status(404).json({ error: "Not found" });
+    const normalizedOrderPhone = order.customerPhone?.replace(/\s/g, "") || "";
+    if (normalizedOrderPhone !== tokenCustomer.phone) {
+      return res.status(403).json({ error: "You can only track your own orders" });
+    }
     const history = await storage.getOrderStatusHistory(order.id);
     res.json({
       orderId: order.id,
@@ -48,15 +60,92 @@ export function registerRoutes(app: Express) {
     });
   });
 
-  app.post("/api/public/customer-lookup", async (req: Request, res: Response) => {
+  app.post("/api/public/send-otp", async (req: Request, res: Response) => {
     try {
       const { phone } = req.body;
-      if (!phone || typeof phone !== "string" || phone.trim().length < 10) {
-        return res.status(400).json({ error: "Valid phone number is required" });
+      if (!phone || typeof phone !== "string") {
+        return res.status(400).json({ error: "Phone number is required" });
       }
-      const orders = await storage.getCustomerOrders(phone.trim());
-      const customer = await storage.getCustomerByPhone(phone.trim());
-      res.json({ customer: customer || null, orders });
+      const normalized = phone.replace(/\s/g, "");
+      if (!/^\d{10,15}$/.test(normalized)) {
+        return res.status(400).json({ error: "Invalid phone number format" });
+      }
+      const recentCount = await storage.getRecentOtpCount(normalized);
+      if (recentCount >= 5) {
+        return res.status(429).json({ error: "Too many OTP requests. Please try again later." });
+      }
+      const { otpCode } = await storage.createOtp(normalized);
+      console.log(`[OTP] Code for ${normalized}: ${otpCode}`);
+      res.json({ success: true, message: "OTP sent successfully", debug_otp: otpCode });
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  app.post("/api/public/verify-otp", async (req: Request, res: Response) => {
+    try {
+      const { phone, otp } = req.body;
+      if (!phone || !otp) {
+        return res.status(400).json({ error: "Phone and OTP are required" });
+      }
+      const normalized = phone.replace(/\s/g, "");
+      const valid = await storage.verifyOtp(normalized, otp);
+      if (!valid) {
+        await storage.incrementOtpAttempts(normalized);
+        return res.status(401).json({ error: "Invalid or expired OTP" });
+      }
+      let customer = await storage.getCustomerByPhone(normalized);
+      if (!customer) {
+        customer = await storage.getOrCreateCustomer(normalized, "Customer");
+      }
+      const token = await storage.createCustomerToken(normalized);
+      res.json({ success: true, token, customer });
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  app.get("/api/public/customer-me", async (req: Request, res: Response) => {
+    try {
+      const authHeader = req.headers.authorization;
+      if (!authHeader || !authHeader.startsWith("Bearer ")) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      const token = authHeader.slice(7);
+      const customer = await storage.getCustomerByToken(token);
+      if (!customer) {
+        return res.status(401).json({ error: "Invalid or expired session" });
+      }
+      res.json(customer);
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  app.post("/api/public/customer-logout", async (req: Request, res: Response) => {
+    try {
+      const authHeader = req.headers.authorization;
+      if (authHeader && authHeader.startsWith("Bearer ")) {
+        await storage.deleteCustomerToken(authHeader.slice(7));
+      }
+      res.json({ success: true });
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  app.post("/api/public/customer-lookup", async (req: Request, res: Response) => {
+    try {
+      const authHeader = req.headers.authorization;
+      if (!authHeader || !authHeader.startsWith("Bearer ")) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+      const tokenCustomer = await storage.getCustomerByToken(authHeader.slice(7));
+      if (!tokenCustomer) {
+        return res.status(401).json({ error: "Invalid or expired session" });
+      }
+      const customerOrders = await storage.getCustomerOrders(tokenCustomer.phone);
+      res.json({ customer: tokenCustomer, orders: customerOrders });
     } catch (e: any) {
       res.status(500).json({ error: e.message });
     }

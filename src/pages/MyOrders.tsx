@@ -1,10 +1,9 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Phone, Search, Package, Calendar, Users, IndianRupee, ArrowRight, ShoppingBag } from "lucide-react";
+import { useCustomerAuth, getCustomerToken } from "@/contexts/CustomerAuthContext";
+import { Phone, Package, Calendar, Users, IndianRupee, ArrowRight, ShoppingBag, Loader2 } from "lucide-react";
 
 const statusColors: Record<string, string> = {
   pending: "bg-yellow-100 text-yellow-800",
@@ -24,52 +23,31 @@ const trackingColors: Record<string, string> = {
 };
 
 const MyOrders = () => {
-  const [phone, setPhone] = useState("");
-  const [searchPhone, setSearchPhone] = useState("");
+  const { customer } = useCustomerAuth();
   const [orders, setOrders] = useState<any[]>([]);
-  const [customer, setCustomer] = useState<any>(null);
-  const [loading, setLoading] = useState(false);
-  const [searched, setSearched] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const saved = sessionStorage.getItem("zaykabox_customer_phone");
-    if (saved) {
-      setPhone(saved);
-      lookupOrders(saved);
-    }
-  }, []);
-
-  const lookupOrders = async (phoneNumber: string) => {
-    const normalized = phoneNumber.replace(/\s/g, "");
-    if (normalized.length < 10) return;
-    setLoading(true);
-    setSearched(true);
-    try {
-      const res = await fetch("/api/public/customer-lookup", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone: normalized }),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setOrders(data.orders || []);
-        setCustomer(data.customer || null);
-        sessionStorage.setItem("zaykabox_customer_phone", normalized);
-      }
-    } catch {
-      setOrders([]);
-    } finally {
+    const token = getCustomerToken();
+    if (!token) {
       setLoading(false);
+      return;
     }
-  };
-
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (phone.trim().length >= 10) {
-      setSearchPhone(phone.trim());
-      lookupOrders(phone.trim());
-    }
-  };
+    fetch("/api/public/customer-lookup", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+    })
+      .then((res) => {
+        if (res.ok) return res.json();
+        return { orders: [] };
+      })
+      .then((data) => setOrders(data.orders || []))
+      .catch(() => setOrders([]))
+      .finally(() => setLoading(false));
+  }, []);
 
   return (
     <main className="py-12 animate-fade-in">
@@ -78,39 +56,34 @@ const MyOrders = () => {
           <h1 className="text-3xl font-display font-bold mb-2">
             My <span className="text-primary">Orders</span>
           </h1>
-          <p className="text-muted-foreground">Enter your phone number to view all your orders</p>
+          <p className="text-muted-foreground">View and track all your orders</p>
         </div>
 
-        <form onSubmit={handleSearch} className="flex gap-3 mb-10">
-          <div className="flex-1 relative">
-            <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Label className="sr-only">Phone Number</Label>
-            <Input
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="Enter your phone number"
-              className="h-12 pl-10"
-              type="tel"
-              maxLength={15}
-            />
-          </div>
-          <Button type="submit" className="h-12 px-6 bg-primary text-primary-foreground" disabled={loading}>
-            <Search className="mr-2 h-4 w-4" /> {loading ? "Searching..." : "View Orders"}
-          </Button>
-        </form>
-
-        {loading && (
-          <div className="text-center py-10">
-            <p className="text-muted-foreground">Looking up your orders...</p>
+        {customer && (
+          <div className="mb-6 bg-primary/5 rounded-xl p-4 flex items-center gap-3">
+            <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+              <Phone className="h-5 w-5 text-primary" />
+            </div>
+            <div>
+              <p className="font-medium">{customer.name}</p>
+              <p className="text-sm text-muted-foreground">{customer.phone}</p>
+            </div>
           </div>
         )}
 
-        {searched && !loading && orders.length === 0 && (
+        {loading && (
+          <div className="text-center py-10">
+            <Loader2 className="h-8 w-8 animate-spin text-primary mx-auto mb-3" />
+            <p className="text-muted-foreground">Loading your orders...</p>
+          </div>
+        )}
+
+        {!loading && orders.length === 0 && (
           <div className="bg-card rounded-2xl border p-10 text-center">
             <ShoppingBag className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-            <p className="text-lg font-medium mb-2">No orders found</p>
+            <p className="text-lg font-medium mb-2">No orders yet</p>
             <p className="text-muted-foreground mb-6">
-              We couldn't find any orders for this phone number. Make sure you're using the same number you used during checkout.
+              You haven't placed any orders yet. Browse our packages to get started!
             </p>
             <Button asChild>
               <Link to="/packages">Browse Packages</Link>
@@ -118,20 +91,9 @@ const MyOrders = () => {
           </div>
         )}
 
-        {customer && orders.length > 0 && (
-          <div className="mb-6 bg-primary/5 rounded-xl p-4 flex items-center gap-3">
-            <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
-              <Phone className="h-5 w-5 text-primary" />
-            </div>
-            <div>
-              <p className="font-medium">{customer.name}</p>
-              <p className="text-sm text-muted-foreground">{customer.phone} · {orders.length} order{orders.length !== 1 ? "s" : ""}</p>
-            </div>
-          </div>
-        )}
-
         {orders.length > 0 && (
           <div className="space-y-4">
+            <p className="text-sm text-muted-foreground">{orders.length} order{orders.length !== 1 ? "s" : ""}</p>
             {orders.map((order: any) => (
               <div key={order.id} className="bg-card rounded-2xl border p-5 hover:shadow-md transition-shadow">
                 <div className="flex items-start justify-between gap-3 mb-3">

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { getCustomerToken } from "@/contexts/CustomerAuthContext";
 import { Search, CheckCircle2, Clock, Truck, ChefHat, PackageCheck, PartyPopper, Circle } from "lucide-react";
 
 const statusSteps = [
@@ -44,9 +45,13 @@ const OrderTracking = () => {
     queryKey: ["/api/public/order-tracking", searchId],
     queryFn: async () => {
       if (!searchId) return null;
-      const res = await fetch(`/api/public/order-tracking/${searchId}`);
+      const token = getCustomerToken();
+      const headers: Record<string, string> = {};
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+      const res = await fetch(`/api/public/order-tracking/${searchId}`, { headers });
       if (!res.ok) {
         if (res.status === 404) return { notFound: true };
+        if (res.status === 403) return { forbidden: true };
         throw new Error("Failed to fetch");
       }
       return res.json();
@@ -104,7 +109,14 @@ const OrderTracking = () => {
           </div>
         )}
 
-        {tracking && !tracking.notFound && (
+        {tracking?.forbidden && (
+          <div className="bg-card rounded-2xl border p-8 text-center">
+            <p className="text-lg font-medium mb-2">Access denied</p>
+            <p className="text-muted-foreground">You can only track orders placed with your phone number.</p>
+          </div>
+        )}
+
+        {tracking && !tracking.notFound && !tracking.forbidden && (
           <div className="space-y-6">
             <div className="bg-card rounded-2xl border p-6 space-y-4">
               <div className="flex items-center justify-between">

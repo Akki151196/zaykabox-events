@@ -3,10 +3,12 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
+import { BrowserRouter, Routes, Route, useLocation, Navigate } from "react-router-dom";
 import { EventProvider } from "@/contexts/EventContext";
+import { CustomerAuthProvider, useCustomerAuth } from "@/contexts/CustomerAuthContext";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import OtpLoginModal from "@/components/OtpLoginModal";
 import AdminLayout from "@/components/AdminLayout";
 import Index from "./pages/Index";
 import Packages from "./pages/Packages";
@@ -62,6 +64,36 @@ const ScrollToTop = () => {
   return null;
 };
 
+const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
+  const { isAuthenticated, isLoading, setShowLoginModal, setRedirectAfterLogin } = useCustomerAuth();
+  const location = useLocation();
+
+  useEffect(() => {
+    if (!isLoading && !isAuthenticated) {
+      setRedirectAfterLogin(location.pathname + location.search);
+      setShowLoginModal(true);
+    }
+  }, [isLoading, isAuthenticated, location.pathname, location.search, setShowLoginModal, setRedirectAfterLogin]);
+
+  if (isLoading) {
+    return (
+      <main className="py-20 text-center">
+        <p className="text-muted-foreground">Loading...</p>
+      </main>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <main className="py-20 text-center">
+        <p className="text-muted-foreground">Please login to access this page.</p>
+      </main>
+    );
+  }
+
+  return <>{children}</>;
+};
+
 const AppContent = () => {
   const location = useLocation();
   const isAdmin = location.pathname.startsWith("/admin");
@@ -91,13 +123,14 @@ const AppContent = () => {
   return (
     <>
       <Header />
+      <OtpLoginModal />
       <Routes>
         <Route path="/" element={<Index />} />
         <Route path="/packages" element={<Packages />} />
         <Route path="/packages/:id" element={<PackageDetail />} />
         <Route path="/checkout" element={<Checkout />} />
-        <Route path="/my-orders" element={<MyOrders />} />
-        <Route path="/track-order" element={<OrderTracking />} />
+        <Route path="/my-orders" element={<ProtectedRoute><MyOrders /></ProtectedRoute>} />
+        <Route path="/track-order" element={<ProtectedRoute><OrderTracking /></ProtectedRoute>} />
         <Route path="*" element={<NotFound />} />
       </Routes>
       <Footer />
@@ -110,12 +143,14 @@ const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
       <EventProvider>
-        <Toaster />
-        <Sonner />
-        <BrowserRouter>
-          <ScrollToTop />
-          <AppContent />
-        </BrowserRouter>
+        <CustomerAuthProvider>
+          <Toaster />
+          <Sonner />
+          <BrowserRouter>
+            <ScrollToTop />
+            <AppContent />
+          </BrowserRouter>
+        </CustomerAuthProvider>
       </EventProvider>
     </TooltipProvider>
   </QueryClientProvider>
