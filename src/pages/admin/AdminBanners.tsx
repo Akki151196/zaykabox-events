@@ -23,7 +23,8 @@ const emptyForm = {
 
 const AdminBanners = () => {
   const queryClient = useQueryClient();
-  const { data: bannersList = [], isLoading } = useQuery<Banner[]>({ queryKey: ["/api/banners"] });
+  const { data: rawBanners, isLoading } = useQuery<Banner[]>({ queryKey: ["/api/banners"] });
+  const bannersList = rawBanners ?? [];
 
   const [open, setOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<Banner | null>(null);

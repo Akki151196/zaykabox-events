@@ -23,7 +23,8 @@ const emptyForm = {
 
 const AdminTestimonials = () => {
   const queryClient = useQueryClient();
-  const { data: testimonials = [], isLoading } = useQuery<any[]>({ queryKey: ["/api/testimonials"] });
+  const { data: rawTestimonials, isLoading } = useQuery<any[]>({ queryKey: ["/api/testimonials"] });
+  const testimonials = rawTestimonials ?? [];
 
   const [open, setOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<any>(null);

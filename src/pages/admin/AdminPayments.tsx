@@ -16,7 +16,8 @@ const statusColors: Record<string, string> = {
 
 const AdminPayments = () => {
   const queryClient = useQueryClient();
-  const { data: payments = [], isLoading } = useQuery<any[]>({ queryKey: ["/api/payments"] });
+  const { data: rawPayments, isLoading } = useQuery<any[]>({ queryKey: ["/api/payments"] });
+  const payments = rawPayments ?? [];
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");

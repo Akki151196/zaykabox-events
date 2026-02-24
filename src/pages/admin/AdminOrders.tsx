@@ -21,9 +21,12 @@ const statusFlow = ["pending", "confirmed", "preparing", "delivered"];
 
 const AdminOrders = () => {
   const queryClient = useQueryClient();
-  const { data: orders = [], isLoading } = useQuery<any[]>({ queryKey: ["/api/orders"] });
-  const { data: packages = [] } = useQuery<any[]>({ queryKey: ["/api/packages"] });
-  const { data: cities = [] } = useQuery<any[]>({ queryKey: ["/api/cities"] });
+  const { data: rawOrders, isLoading } = useQuery<any[]>({ queryKey: ["/api/orders"] });
+  const { data: rawPackages } = useQuery<any[]>({ queryKey: ["/api/packages"] });
+  const { data: rawCities } = useQuery<any[]>({ queryKey: ["/api/cities"] });
+  const orders = rawOrders ?? [];
+  const packages = rawPackages ?? [];
+  const cities = rawCities ?? [];
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");

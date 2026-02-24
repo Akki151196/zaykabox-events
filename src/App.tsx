@@ -33,7 +33,7 @@ const queryClient = new QueryClient({
       queryFn: async ({ queryKey }) => {
         const res = await fetch(queryKey[0] as string, { credentials: "include" });
         if (!res.ok) {
-          if (res.status === 401) return undefined;
+          if (res.status === 401) return null;
           throw new Error(`${res.status}: ${res.statusText}`);
         }
         return res.json();

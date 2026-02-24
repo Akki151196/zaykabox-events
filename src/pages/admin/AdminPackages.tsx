@@ -45,8 +45,10 @@ const getTierBadgeClass = (tier: string) => {
 
 const AdminPackages = () => {
   const queryClient = useQueryClient();
-  const { data: pkgs = [], isLoading } = useQuery<any[]>({ queryKey: ["/api/packages"] });
-  const { data: cities = [] } = useQuery<any[]>({ queryKey: ["/api/cities"] });
+  const { data: rawPkgs, isLoading } = useQuery<any[]>({ queryKey: ["/api/packages"] });
+  const { data: rawCities } = useQuery<any[]>({ queryKey: ["/api/cities"] });
+  const pkgs = rawPkgs ?? [];
+  const cities = rawCities ?? [];
 
   const [open, setOpen] = useState(false);
   const [editingPkg, setEditingPkg] = useState<any>(null);

@@ -35,7 +35,8 @@ const emptyForm = {
 
 const AdminExtraMenuItems = () => {
   const queryClient = useQueryClient();
-  const { data: items = [], isLoading } = useQuery<ExtraMenuItem[]>({ queryKey: ["/api/extra-menu-items"] });
+  const { data: rawItems, isLoading } = useQuery<ExtraMenuItem[]>({ queryKey: ["/api/extra-menu-items"] });
+  const items = rawItems ?? [];
 
   const [open, setOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<ExtraMenuItem | null>(null);

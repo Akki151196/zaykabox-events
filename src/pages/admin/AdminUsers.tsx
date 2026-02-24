@@ -26,9 +26,10 @@ const AdminUsers = () => {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const { user: currentUser } = useAuth();
-  const { data: users = [], isLoading } = useQuery<AdminUser[]>({
+  const { data: rawUsers, isLoading } = useQuery<AdminUser[]>({
     queryKey: ["/api/admin/users"],
   });
+  const users = rawUsers ?? [];
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<AdminUser | null>(null);

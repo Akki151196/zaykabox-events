@@ -183,9 +183,10 @@ function DailyDishManager() {
 function SiteStatsManager() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const { data: settings = [], isLoading: settingsLoading } = useQuery<any[]>({
+  const { data: rawSettings, isLoading: settingsLoading } = useQuery<any[]>({
     queryKey: ["/api/site-settings"],
   });
+  const settings = rawSettings ?? [];
 
   const [values, setValues] = useState<Record<string, string>>({});
 

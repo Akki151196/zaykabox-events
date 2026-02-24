@@ -19,7 +19,8 @@ const emptyForm = {
 
 const AdminGallery = () => {
   const queryClient = useQueryClient();
-  const { data: galleryItems = [], isLoading } = useQuery<any[]>({ queryKey: ["/api/gallery"] });
+  const { data: rawGallery, isLoading } = useQuery<any[]>({ queryKey: ["/api/gallery"] });
+  const galleryItems = rawGallery ?? [];
 
   const [open, setOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<any>(null);
