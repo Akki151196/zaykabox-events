@@ -5,6 +5,23 @@ import connectPg from "connect-pg-simple";
 import bcrypt from "bcryptjs";
 import { authStorage } from "./storage";
 
+const authTokens = new Map<string, { userId: string; expiresAt: number }>();
+
+function generateToken(): string {
+  return crypto.randomBytes(32).toString("hex");
+}
+
+function cleanExpiredTokens() {
+  const now = Date.now();
+  for (const [token, data] of authTokens) {
+    if (data.expiresAt < now) {
+      authTokens.delete(token);
+    }
+  }
+}
+
+setInterval(cleanExpiredTokens, 60 * 60 * 1000);
+
 function getSessionSecret(): string {
   if (process.env.SESSION_SECRET) {
     return process.env.SESSION_SECRET;
@@ -37,6 +54,26 @@ export function getSession() {
   });
 }
 
+async function getUserFromRequest(req: any): Promise<any | null> {
+  const authHeader = req.headers?.authorization;
+  if (authHeader && authHeader.startsWith("Bearer ")) {
+    const token = authHeader.slice(7);
+    const tokenData = authTokens.get(token);
+    if (tokenData && tokenData.expiresAt > Date.now()) {
+      const user = await authStorage.getUser(tokenData.userId);
+      if (user) return user;
+    }
+  }
+
+  const userId = (req.session as any)?.userId;
+  if (userId) {
+    const user = await authStorage.getUser(userId);
+    if (user) return user;
+  }
+
+  return null;
+}
+
 export async function setupAuth(app: Express) {
   app.set("trust proxy", 1);
   app.use(getSession());
@@ -61,13 +98,16 @@ export async function setupAuth(app: Express) {
       (req.session as any).userId = user.id;
       (req.session as any).role = user.role;
 
+      const token = generateToken();
+      const tokenTtl = 7 * 24 * 60 * 60 * 1000;
+      authTokens.set(token, { userId: user.id, expiresAt: Date.now() + tokenTtl });
+
       req.session.save((err) => {
         if (err) {
           console.error("Session save error:", err);
-          return res.status(500).json({ message: "Login failed" });
         }
         const { password: _, ...safeUser } = user;
-        res.json(safeUser);
+        res.json({ ...safeUser, token });
       });
     } catch (error) {
       console.error("Login error:", error);
@@ -76,6 +116,11 @@ export async function setupAuth(app: Express) {
   });
 
   app.post("/api/logout", (req, res) => {
+    const authHeader = req.headers?.authorization;
+    if (authHeader && authHeader.startsWith("Bearer ")) {
+      authTokens.delete(authHeader.slice(7));
+    }
+
     req.session.destroy((err) => {
       if (err) {
         console.error("Logout error:", err);
@@ -87,6 +132,11 @@ export async function setupAuth(app: Express) {
   });
 
   app.get("/api/logout", (req, res) => {
+    const authHeader = req.headers?.authorization;
+    if (authHeader && authHeader.startsWith("Bearer ")) {
+      authTokens.delete(authHeader.slice(7));
+    }
+
     req.session.destroy((err) => {
       if (err) {
         console.error("Logout error:", err);
@@ -98,11 +148,7 @@ export async function setupAuth(app: Express) {
 }
 
 export const isAuthenticated: RequestHandler = async (req, res, next) => {
-  const userId = (req.session as any)?.userId;
-  if (!userId) {
-    return res.status(401).json({ message: "Unauthorized" });
-  }
-  const user = await authStorage.getUser(userId);
+  const user = await getUserFromRequest(req);
   if (!user) {
     return res.status(401).json({ message: "Unauthorized" });
   }
@@ -111,11 +157,7 @@ export const isAuthenticated: RequestHandler = async (req, res, next) => {
 };
 
 export const isAdmin: RequestHandler = async (req, res, next) => {
-  const userId = (req.session as any)?.userId;
-  if (!userId) {
-    return res.status(401).json({ message: "Unauthorized" });
-  }
-  const user = await authStorage.getUser(userId);
+  const user = await getUserFromRequest(req);
   if (!user) {
     return res.status(401).json({ message: "Unauthorized" });
   }

@@ -1,14 +1,49 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import type { User } from "@shared/models/auth";
 
-type SafeUser = Omit<User, "password">;
+interface SafeUser {
+  id: string;
+  username: string | null;
+  email: string | null;
+  firstName: string | null;
+  lastName: string | null;
+  profileImageUrl: string | null;
+  role: string;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+function getAuthToken(): string | null {
+  try {
+    return sessionStorage.getItem("auth_token");
+  } catch {
+    return null;
+  }
+}
+
+function setAuthToken(token: string | null) {
+  try {
+    if (token) {
+      sessionStorage.setItem("auth_token", token);
+    } else {
+      sessionStorage.removeItem("auth_token");
+    }
+  } catch {}
+}
 
 async function fetchUser(): Promise<SafeUser | null> {
+  const headers: Record<string, string> = {};
+  const token = getAuthToken();
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+
   const response = await fetch("/api/auth/user", {
     credentials: "include",
+    headers,
   });
 
   if (response.status === 401) {
+    setAuthToken(null);
     return null;
   }
 
@@ -32,15 +67,31 @@ async function loginFn(credentials: { username: string; password: string }): Pro
     throw new Error(data.message || "Login failed");
   }
 
-  return response.json();
+  const data = await response.json();
+  if (data.token) {
+    setAuthToken(data.token);
+  }
+
+  const { token: _, ...user } = data;
+  return user;
 }
 
 async function logoutFn(): Promise<void> {
+  const headers: Record<string, string> = {};
+  const token = getAuthToken();
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+
   await fetch("/api/logout", {
     method: "POST",
     credentials: "include",
+    headers,
   });
+  setAuthToken(null);
 }
+
+export { getAuthToken };
 
 export function useAuth() {
   const queryClient = useQueryClient();

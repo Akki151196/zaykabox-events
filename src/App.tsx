@@ -26,12 +26,21 @@ import AdminBanners from "./pages/admin/AdminBanners";
 import AdminExtraMenuItems from "./pages/admin/AdminExtraMenuItems";
 import AdminUsers from "./pages/admin/AdminUsers";
 import WhatsAppButton from "@/components/WhatsAppButton";
+import { getAuthToken } from "@/hooks/use-auth";
 
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       queryFn: async ({ queryKey }) => {
-        const res = await fetch(queryKey[0] as string, { credentials: "include" });
+        const headers: Record<string, string> = {};
+        const token = getAuthToken();
+        if (token) {
+          headers["Authorization"] = `Bearer ${token}`;
+        }
+        const res = await fetch(queryKey[0] as string, {
+          credentials: "include",
+          headers,
+        });
         if (!res.ok) {
           if (res.status === 401) return null;
           throw new Error(`${res.status}: ${res.statusText}`);
