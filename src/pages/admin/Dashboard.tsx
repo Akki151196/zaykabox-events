@@ -226,6 +226,9 @@ function SiteStatsManager() {
     happy_guests: "Happy Guests",
     average_rating: "Average Rating",
     whatsapp_number: "WhatsApp Number",
+    contact_email: "Contact Email",
+    contact_phone: "Contact Phone",
+    contact_address: "Contact Address",
   };
 
   return (
