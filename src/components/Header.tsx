@@ -50,9 +50,14 @@ const Header = () => {
           >
             {mobileMenuOpen ? <X /> : <Menu />}
           </Button>
-          <Link to="/" className="flex items-center gap-1" data-testid="link-home-logo">
-            <span className="text-2xl font-display font-bold text-primary">Zayka</span>
-            <span className="text-2xl font-display font-bold text-accent">Box</span>
+          <Link to="/" className="flex items-center" data-testid="link-home-logo">
+            <img
+              src="/logo.png"
+              alt="ZaykaBox"
+              className="h-10 w-auto object-contain"
+              style={{ maxWidth: 160 }}
+              data-testid="img-header-logo"
+            />
           </Link>
         </div>
 

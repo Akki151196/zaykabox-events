@@ -58,8 +58,11 @@ const AdminLayout = () => {
       <div className="flex items-center justify-center min-h-screen bg-muted/30">
         <div className="bg-background rounded-2xl shadow-lg p-8 max-w-md w-full mx-4">
           <div className="text-center mb-6">
-            <h1 className="text-2xl font-display font-bold text-primary mb-2">Admin Panel</h1>
-            <p className="text-muted-foreground">Sign in to access the Zayka Box admin panel.</p>
+            <div className="flex justify-center mb-4">
+              <img src="/logo.png" alt="ZaykaBox" className="h-12 w-auto object-contain" />
+            </div>
+            <h1 className="text-lg font-semibold text-foreground mb-1">Admin Panel</h1>
+            <p className="text-muted-foreground text-sm">Sign in to access the management panel.</p>
           </div>
 
           {loginError && (
@@ -174,9 +177,9 @@ const AdminLayout = () => {
         )}>
           {showExpanded ? (
             <>
-              <div className="min-w-0">
-                <h2 className="text-xl font-display font-bold text-primary whitespace-nowrap">Admin Panel</h2>
-                <p className="text-xs text-muted-foreground mt-1 whitespace-nowrap">Zayka Box Management</p>
+              <div className="min-w-0 flex-1">
+                <img src="/logo.png" alt="ZaykaBox" className="h-8 w-auto object-contain" style={{ maxWidth: 140 }} />
+                <p className="text-xs text-muted-foreground mt-1 whitespace-nowrap">Management Panel</p>
               </div>
               <button
                 onClick={() => { setPinned(!pinned); setHovered(false); }}
