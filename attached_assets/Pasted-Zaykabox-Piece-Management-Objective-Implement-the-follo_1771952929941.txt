@@ -1,0 +1,224 @@
+Zaykabox Piece Management
+🎯 Objective
+
+Implement the following improvements:
+
+WhatsApp number should be editable later (from Admin Panel).
+
+Replace image URL field with proper image upload (stored on server/cloud).
+
+For Zaykabox only:
+
+Show “Pieces in the Box” in customer view.
+
+This value should be editable from the Admin Panel.
+
+This field should apply only to Zaykabox products.
+
+1️⃣ WhatsApp Number – Dynamic Admin Configurable
+✅ Requirement
+
+Remove hardcoded WhatsApp number.
+
+Store WhatsApp number in database.
+
+Make it editable from Admin Panel.
+
+Use it dynamically wherever WhatsApp button exists.
+
+🗂️ Database Table
+Table: settings
+
+id
+
+key (string) → example: whatsapp_number
+
+value (string)
+
+updated_at
+
+OR
+
+Table: business_settings
+
+id
+
+whatsapp_number
+
+created_at
+
+updated_at
+
+🖥️ Admin Panel
+
+Create:
+
+Settings Page → Contact Settings
+
+Input field: WhatsApp Number
+
+Validation:
+
+Only numbers
+
+Country code required (e.g., 91XXXXXXXXXX)
+
+Save button → Update database
+
+🔗 Frontend Usage
+
+Wherever WhatsApp link exists:
+
+Instead of:
+
+https://wa.me/919999999999
+
+Use dynamic:
+
+https://wa.me/{whatsapp_number_from_database}
+2️⃣ Replace Image URL with Image Upload
+✅ Requirement
+
+Remove manual image URL input.
+
+Add image upload field in admin panel.
+
+Store image file on:
+
+/uploads folder OR
+
+Cloud storage (Cloudinary / S3 if configured).
+
+Save image path in database.
+
+🗂️ Database Update
+
+In products table:
+
+Remove:
+
+image_url (string input)
+
+Add:
+
+image_path (string)
+
+🖥️ Admin Panel – Product Form
+
+Replace:
+
+Text input: Image URL
+
+With:
+
+File Upload Input
+
+Preview after upload
+
+Validate:
+
+Only JPG, PNG, WEBP
+
+Max size 2MB
+
+🔐 Backend Handling
+
+Accept multipart/form-data
+
+Rename file with timestamp
+
+Store in:
+
+/uploads/products/
+
+Save relative path in DB.
+
+🎯 Customer Side
+
+Display image using:
+
+<img src="/uploads/products/{image_path}" />
+3️⃣ Zaykabox – Show “Pieces in the Box”
+🎯 Requirement
+
+This applies ONLY to products categorized as:
+
+👉 Zaykabox
+
+Customers should see:
+
+"Pieces in the Box: X Pieces"
+
+Admin should be able to edit this value.
+
+🗂️ Database Update
+
+In products table, add:
+
+pieces_in_box (integer, nullable)
+
+🧠 Business Logic
+
+If product.category == "Zaykabox"
+
+Show pieces_in_box
+
+Else
+
+Do NOT show this field
+
+🖥️ Admin Panel Changes
+
+When creating/editing product:
+
+If category selected = Zaykabox:
+
+Show input field:
+
+Pieces in the Box (number input)
+
+If other category:
+
+Hide this field
+
+🛍️ Customer View
+
+In product details page:
+
+If category is Zaykabox and pieces_in_box exists:
+
+Display:
+
+Pieces in the Box: {pieces_in_box}
+
+Place below:
+
+Description
+
+Before price OR after description
+
+🔒 Validation Rules
+
+pieces_in_box must be:
+
+Positive integer
+
+Required only if category = Zaykabox
+
+WhatsApp number must:
+
+Not contain +
+
+Only digits
+
+Include country code
+
+✅ Expected Final Result
+
+✔ WhatsApp number editable anytime from Admin
+✔ No hardcoded WhatsApp links
+✔ Image upload instead of URL
+✔ Secure file storage
+✔ Zaykabox shows pieces in customer view
+✔ Pieces editable only via Admin
+✔ Clean conditional logic

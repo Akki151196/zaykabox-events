@@ -1,10 +1,15 @@
-import { MessageCircle } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 
-const WHATSAPP_NUMBER = "919876543210";
+const DEFAULT_NUMBER = "919876543210";
 const WHATSAPP_MESSAGE = "Hi, I'm interested in catering for my event";
 
 const WhatsAppButton = () => {
-  const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(WHATSAPP_MESSAGE)}`;
+  const { data: settings = [] } = useQuery<{ key: string; value: string }[]>({
+    queryKey: ["/api/public/site-settings"],
+  });
+
+  const whatsappNumber = settings.find(s => s.key === "whatsapp_number")?.value || DEFAULT_NUMBER;
+  const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(WHATSAPP_MESSAGE)}`;
 
   return (
     <a

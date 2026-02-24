@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ImageUpload } from "@/components/ImageUpload";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
@@ -118,26 +119,8 @@ const AdminBanners = () => {
                 />
               </div>
               <div>
-                <Label htmlFor="b-image">Image URL</Label>
-                <Input
-                  id="b-image"
-                  value={form.imageUrl}
-                  onChange={e => setForm(f => ({ ...f, imageUrl: e.target.value }))}
-                  required
-                  placeholder="https://example.com/hero-image.jpg"
-                  data-testid="input-banner-image"
-                />
-                {form.imageUrl && (
-                  <div className="mt-2 rounded-lg overflow-hidden border border-border h-40 w-full">
-                    <img
-                      src={form.imageUrl}
-                      alt="Preview"
-                      className="h-full w-full object-cover"
-                      onError={(e) => (e.currentTarget.style.display = "none")}
-                      data-testid="img-banner-preview"
-                    />
-                  </div>
-                )}
+                <Label>Banner Image</Label>
+                <ImageUpload value={form.imageUrl} onChange={(url) => setForm(f => ({ ...f, imageUrl: url }))} />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>

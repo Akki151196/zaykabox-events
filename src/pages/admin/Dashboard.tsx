@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Package, MapPin, ShoppingCart, CreditCard, TrendingUp, AlertTriangle, IndianRupee, Download, BarChart3, Target, Percent, Gift, Leaf, Drumstick, Image } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ImageUpload } from "@/components/ImageUpload";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -134,26 +135,9 @@ function DailyDishManager() {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="dish-image">Image URL</Label>
-            <Input
-              id="dish-image"
-              data-testid="input-daily-dish-image"
-              value={image}
-              onChange={(e) => setImage(e.target.value)}
-              placeholder="https://example.com/dish.jpg"
-            />
+            <Label>Dish Image</Label>
+            <ImageUpload value={image} onChange={setImage} />
           </div>
-
-          {image && (
-            <div className="rounded-md border overflow-hidden" data-testid="preview-daily-dish-image">
-              <img
-                src={image}
-                alt="Dish preview"
-                className="w-full h-40 object-cover"
-                onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
-              />
-            </div>
-          )}
 
           <div className="flex items-center gap-3">
             <Switch
@@ -241,6 +225,7 @@ function SiteStatsManager() {
     cities_count: "Cities",
     happy_guests: "Happy Guests",
     average_rating: "Average Rating",
+    whatsapp_number: "WhatsApp Number",
   };
 
   return (

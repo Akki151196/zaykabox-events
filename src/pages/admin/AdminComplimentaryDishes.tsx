@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ImageUpload } from "@/components/ImageUpload";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
@@ -174,25 +175,8 @@ const AdminComplimentaryDishes = () => {
                 />
               </div>
               <div>
-                <Label htmlFor="d-image">Image URL</Label>
-                <Input
-                  id="d-image"
-                  value={form.imageUrl}
-                  onChange={e => setForm(f => ({ ...f, imageUrl: e.target.value }))}
-                  placeholder="https://example.com/dish.jpg"
-                  data-testid="input-dish-image"
-                />
-                {form.imageUrl && (
-                  <div className="mt-2 rounded-lg overflow-hidden border border-border h-36 w-full">
-                    <img
-                      src={form.imageUrl}
-                      alt="Preview"
-                      className="h-full w-full object-cover"
-                      onError={(e) => (e.currentTarget.style.display = "none")}
-                      data-testid="img-dish-preview"
-                    />
-                  </div>
-                )}
+                <Label>Dish Image</Label>
+                <ImageUpload value={form.imageUrl} onChange={(url) => setForm(f => ({ ...f, imageUrl: url }))} />
               </div>
               <div className="flex items-center gap-3">
                 <Switch

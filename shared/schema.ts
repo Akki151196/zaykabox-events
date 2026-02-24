@@ -30,6 +30,7 @@ export const packages = pgTable("packages", {
   priceSlab2: integer("price_slab_2"),
   serviceFee: integer("service_fee").notNull().default(0),
   deliveryFee: integer("delivery_fee").notNull().default(0),
+  piecesInBox: integer("pieces_in_box"),
   active: boolean("active").notNull().default(true),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });

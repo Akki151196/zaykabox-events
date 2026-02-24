@@ -3,6 +3,7 @@ import { createServer as createViteServer } from "vite";
 import { registerRoutes } from "./routes";
 import { seed, seedAdminUser } from "./seed";
 import { setupAuth, registerAuthRoutes } from "./replit_integrations/auth";
+import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import path from "path";
 
 async function start() {
@@ -13,6 +14,7 @@ async function start() {
   registerAuthRoutes(app);
 
   registerRoutes(app);
+  registerObjectStorageRoutes(app);
 
   await seed().catch(console.error);
   await seedAdminUser().catch(console.error);

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Users, Leaf, Drumstick, AlertTriangle, ShoppingBag, Crown, Award, Medal, Sparkles, UserCheck, ChefHat, X, Plus, Minus, Gift, CheckCircle2 } from "lucide-react";
+import { Users, Leaf, Drumstick, AlertTriangle, ShoppingBag, Crown, Award, Medal, Sparkles, UserCheck, ChefHat, X, Plus, Minus, Gift, CheckCircle2, Package2 } from "lucide-react";
 
 interface MenuItem {
   id: string;
@@ -184,6 +184,12 @@ const PackageDetail = () => {
                   <Users className="h-4 w-4" />
                   <span>{pkg.minGuests}–{pkg.maxGuests} guests</span>
                 </div>
+                {pkg.serviceType === "zayka-box" && pkg.piecesInBox && (
+                  <div className="flex items-center gap-1 text-sm font-medium text-primary" data-testid="text-pieces-in-box">
+                    <Package2 className="h-4 w-4" />
+                    <span>Pieces in the Box: {pkg.piecesInBox}</span>
+                  </div>
+                )}
               </div>
 
               {hasSlabs && (

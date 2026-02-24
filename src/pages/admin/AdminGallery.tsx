@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ImageUpload } from "@/components/ImageUpload";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -93,13 +94,8 @@ const AdminGallery = () => {
             </DialogHeader>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <Label htmlFor="g-url">Image URL</Label>
-                <Input id="g-url" value={form.imageUrl} onChange={e => setForm(f => ({ ...f, imageUrl: e.target.value }))} required placeholder="https://example.com/image.jpg" data-testid="input-image-url" />
-                {form.imageUrl && (
-                  <div className="mt-2 rounded-lg overflow-hidden border border-border h-48 w-full">
-                    <img src={form.imageUrl} alt="Preview" className="h-full w-full object-cover" onError={(e) => (e.currentTarget.style.display = "none")} data-testid="img-preview" />
-                  </div>
-                )}
+                <Label>Gallery Image</Label>
+                <ImageUpload value={form.imageUrl} onChange={(url) => setForm(f => ({ ...f, imageUrl: url }))} />
               </div>
               <div>
                 <Label htmlFor="g-caption">Caption</Label>

@@ -42,9 +42,12 @@ Zayka Box is built as a full-stack application using React 18 with TypeScript an
 - **Admin Features**:
     - **Dashboard**: Overview of revenue (total, collected, pending), order status breakdown, popular packages, monthly revenue charts, recent orders, and overdue alerts.
     - **Order Management**: Search, filter, update order status, view profit calculations and event tracking timelines. Order detail shows selected complimentary dish.
-    - **Content Management**: CRUD for packages (including tiers, add-ons, image URLs), cities, extra menu items, testimonials, event gallery items, homepage banners, and complimentary dishes.
+    - **Content Management**: CRUD for packages (including tiers, add-ons, image uploads via object storage), cities, extra menu items, testimonials, event gallery items, homepage banners, and complimentary dishes.
+    - **Image Upload**: All admin image fields use file upload via Replit Object Storage (presigned URL flow) instead of manual URL input. Reusable `ImageUpload` component handles upload, preview, and removal.
     - **Complimentary Dishes**: Admin can create/edit/delete complimentary dishes and map them to specific packages. Customers must select one dish per package at checkout if dishes are mapped.
-    - **Site Statistics**: Admin-editable site statistics for the homepage (Events Served, Cities, Happy Guests, Average Rating).
+    - **WhatsApp Number**: Stored in `site_settings` table and dynamically fetched by the WhatsApp button. Editable from Dashboard settings.
+    - **Pieces in Box**: `packages.piecesInBox` field shown only for ZaykaBox service type. Admin can set it per package, and customers see "Pieces in the Box: X" on package detail.
+    - **Site Statistics**: Admin-editable site statistics for the homepage (Events Served, Cities, Happy Guests, Average Rating, WhatsApp Number).
     - **User Management**: Create, edit, delete users, and assign roles.
 
 ## External Dependencies

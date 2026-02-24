@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Plus, Trash2, Pencil, X, Copy, Eye, EyeOff, Users, Sparkles } from "lucide-react";
+import { ImageUpload } from "@/components/ImageUpload";
 
 const serviceTypeOptions = [
   { value: "zayka-box", label: "ZaykaBox" },
@@ -33,6 +34,7 @@ const emptyForm = {
   minGuests: 10, maxGuests: 100, isVeg: true, occasion: [] as string[],
   menuItems: [] as MenuItemForm[], serviceFee: 0, deliveryFee: 0, cityId: null as number | null,
   tier: "silver", staffCount: 0, includesDecoration: false, addOns: [] as AddOnForm[],
+  piecesInBox: null as number | null,
 };
 
 const getTierBadgeClass = (tier: string) => {
@@ -100,6 +102,7 @@ const AdminPackages = () => {
       staffCount: pkg.staffCount || 0,
       includesDecoration: pkg.includesDecoration || false,
       addOns: (pkg.addOns as AddOnForm[]) || [],
+      piecesInBox: pkg.piecesInBox || null,
     });
     setOpen(true);
   };
@@ -124,6 +127,7 @@ const AdminPackages = () => {
       staffCount: pkg.staffCount || 0,
       includesDecoration: pkg.includesDecoration || false,
       addOns: (pkg.addOns as AddOnForm[]) || [],
+      piecesInBox: pkg.piecesInBox || null,
     });
     setOpen(true);
   };
@@ -200,13 +204,8 @@ const AdminPackages = () => {
                   <Textarea id="pkg-desc" value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} required data-testid="input-package-description" />
                 </div>
                 <div className="col-span-2">
-                  <Label htmlFor="pkg-image">Image URL</Label>
-                  <Input id="pkg-image" value={form.image} onChange={e => setForm(f => ({ ...f, image: e.target.value }))} placeholder="https://example.com/image.jpg" data-testid="input-package-image" />
-                  {form.image && (
-                    <div className="mt-2 rounded-lg overflow-hidden border border-border h-32 w-full">
-                      <img src={form.image} alt="Preview" className="h-full w-full object-cover" onError={(e) => (e.currentTarget.style.display = "none")} />
-                    </div>
-                  )}
+                  <Label>Package Image</Label>
+                  <ImageUpload value={form.image} onChange={(url) => setForm(f => ({ ...f, image: url }))} />
                 </div>
                 <div>
                   <Label>Service Type</Label>
@@ -267,6 +266,12 @@ const AdminPackages = () => {
                   <Label htmlFor="pkg-dfee">Delivery Fee (&#8377;)</Label>
                   <Input id="pkg-dfee" type="number" value={form.deliveryFee} onChange={e => setForm(f => ({ ...f, deliveryFee: parseInt(e.target.value) || 0 }))} data-testid="input-delivery-fee" />
                 </div>
+                {form.serviceType === "zayka-box" && (
+                  <div>
+                    <Label htmlFor="pkg-pieces">Pieces in Box</Label>
+                    <Input id="pkg-pieces" type="number" min="1" value={form.piecesInBox ?? ""} onChange={e => setForm(f => ({ ...f, piecesInBox: e.target.value ? parseInt(e.target.value) : null }))} placeholder="e.g. 12" data-testid="input-pieces-in-box" />
+                  </div>
+                )}
               </div>
 
               <div>

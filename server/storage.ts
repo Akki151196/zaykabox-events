@@ -294,6 +294,7 @@ export const storage = {
         { key: "cities_count", value: "50+", label: "Cities" },
         { key: "happy_guests", value: "10,000+", label: "Happy Guests" },
         { key: "average_rating", value: "4.9", label: "Average Rating" },
+        { key: "whatsapp_number", value: "919876543210", label: "WhatsApp Number" },
       ]);
     }
   },
