@@ -283,7 +283,13 @@ export const storage = {
     return db.select().from(siteSettings);
   },
   async updateSiteSetting(key: string, value: string): Promise<SiteSetting | undefined> {
-    const [setting] = await db.update(siteSettings).set({ value }).where(eq(siteSettings.key, key)).returning();
+    const [existing] = await db.select().from(siteSettings).where(eq(siteSettings.key, key));
+    if (existing) {
+      const [setting] = await db.update(siteSettings).set({ value }).where(eq(siteSettings.key, key)).returning();
+      return setting;
+    }
+    const label = key.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+    const [setting] = await db.insert(siteSettings).values({ key, value, label }).returning();
     return setting;
   },
   async seedSiteSettings(): Promise<void> {
