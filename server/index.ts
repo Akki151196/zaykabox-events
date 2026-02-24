@@ -1,7 +1,7 @@
 import express from "express";
 import { createServer as createViteServer } from "vite";
 import { registerRoutes } from "./routes";
-import { seed } from "./seed";
+import { seed, seedAdminUser } from "./seed";
 import { setupAuth, registerAuthRoutes } from "./replit_integrations/auth";
 import path from "path";
 
@@ -15,6 +15,7 @@ async function start() {
   registerRoutes(app);
 
   await seed().catch(console.error);
+  await seedAdminUser().catch(console.error);
   
   const { storage: storageModule } = await import("./storage");
   await storageModule.seedSiteSettings().catch(console.error);

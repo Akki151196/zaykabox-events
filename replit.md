@@ -106,6 +106,15 @@ Zayka Box is a full-stack event catering website built with React, TypeScript, V
   - Added site_settings table for admin-editable homepage stats (Events Served, Cities, Happy Guests, Average Rating)
   - EventShowcase fetches stats from /api/public/site-settings instead of hardcoded values
   - Admin Dashboard includes Site Statistics editor card with per-field save buttons
+- 2026-02-24: Replaced Replit OIDC auth with username/password authentication
+  - Removed OpenID Connect dependency, replaced with bcrypt-based password auth
+  - Added username and password columns to users table
+  - Session-based auth with express-session + connect-pg-simple
+  - Admin login page with username/password form, show/hide password toggle
+  - Seeded initial admin user (username: admin)
+  - Admin user management page (/admin/users) with full CRUD
+  - Admins can create/edit/delete users and assign admin/user roles
+  - Self-deletion protection (admin cannot delete own account)
 
 ## Project Architecture
 - **Framework**: React 18 + TypeScript + Vite

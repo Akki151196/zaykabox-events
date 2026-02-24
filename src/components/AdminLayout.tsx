@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { Link, useLocation, Outlet } from "react-router-dom";
-import { Package, MapPin, ShoppingCart, CreditCard, LayoutDashboard, ArrowLeft, LogOut, Loader2, ShieldAlert, MessageSquare, ImageIcon, PanelLeftClose, PanelLeft, UtensilsCrossed, Megaphone } from "lucide-react";
+import { Package, MapPin, ShoppingCart, CreditCard, LayoutDashboard, ArrowLeft, LogOut, Loader2, ShieldAlert, MessageSquare, ImageIcon, PanelLeftClose, PanelLeft, UtensilsCrossed, Megaphone, Users, Eye, EyeOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 const navItems = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
@@ -15,6 +17,7 @@ const navItems = [
   { href: "/admin/testimonials", label: "Testimonials", icon: MessageSquare },
   { href: "/admin/gallery", label: "Gallery", icon: ImageIcon },
   { href: "/admin/banners", label: "Banners", icon: Megaphone },
+  { href: "/admin/users", label: "Users", icon: Users },
 ];
 
 const SIDEBAR_EXPANDED = 256;
@@ -22,11 +25,21 @@ const SIDEBAR_COLLAPSED = 68;
 
 const AdminLayout = () => {
   const location = useLocation();
-  const { user, isLoading, isAuthenticated } = useAuth();
+  const { user, isLoading, isAuthenticated, login, loginError, isLoggingIn, logout } = useAuth();
   const [pinned, setPinned] = useState(true);
   const [hovered, setHovered] = useState(false);
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
 
   const showExpanded = pinned || hovered;
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await login({ username, password });
+    } catch {}
+  };
 
   if (isLoading) {
     return (
@@ -42,17 +55,74 @@ const AdminLayout = () => {
   if (!isAuthenticated) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-muted/30">
-        <div className="bg-background rounded-2xl shadow-lg p-8 max-w-md w-full mx-4 text-center">
-          <h1 className="text-2xl font-display font-bold text-primary mb-2">Admin Panel</h1>
-          <p className="text-muted-foreground mb-6">Please log in to access the Zayka Box admin panel.</p>
-          <Button
-            asChild
-            className="w-full bg-primary hover:bg-primary/90 text-white"
-            data-testid="button-admin-login"
-          >
-            <a href="/api/login">Log In</a>
-          </Button>
-          <Link to="/" className="block mt-4 text-sm text-muted-foreground hover:text-foreground transition-colors" data-testid="link-back-home">
+        <div className="bg-background rounded-2xl shadow-lg p-8 max-w-md w-full mx-4">
+          <div className="text-center mb-6">
+            <h1 className="text-2xl font-display font-bold text-primary mb-2">Admin Panel</h1>
+            <p className="text-muted-foreground">Sign in to access the Zayka Box admin panel.</p>
+          </div>
+
+          {loginError && (
+            <div className="bg-destructive/10 text-destructive text-sm rounded-lg p-3 mb-4" data-testid="text-login-error">
+              {loginError.message}
+            </div>
+          )}
+
+          <form onSubmit={handleLogin} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="username">Username</Label>
+              <Input
+                id="username"
+                data-testid="input-admin-username"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="Enter your username"
+                required
+                autoFocus
+                autoComplete="username"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="password">Password</Label>
+              <div className="relative">
+                <Input
+                  id="password"
+                  data-testid="input-admin-password"
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter your password"
+                  required
+                  autoComplete="current-password"
+                  className="pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  data-testid="button-toggle-password"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+            </div>
+            <Button
+              type="submit"
+              className="w-full bg-primary hover:bg-primary/90 text-white"
+              data-testid="button-admin-login"
+              disabled={isLoggingIn}
+            >
+              {isLoggingIn ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Signing in...
+                </>
+              ) : (
+                "Log In"
+              )}
+            </Button>
+          </form>
+          <Link to="/" className="block mt-4 text-sm text-muted-foreground hover:text-foreground transition-colors text-center" data-testid="link-back-home">
             Back to Site
           </Link>
         </div>
@@ -76,13 +146,13 @@ const AdminLayout = () => {
                 Back to Site
               </Button>
             </Link>
-            <a
-              href="/api/logout"
-              className="block text-sm text-muted-foreground hover:text-foreground transition-colors"
+            <button
+              onClick={() => logout()}
+              className="block w-full text-sm text-muted-foreground hover:text-foreground transition-colors"
               data-testid="link-logout-denied"
             >
               Log out and try a different account
-            </a>
+            </button>
           </div>
         </div>
       </div>
@@ -177,32 +247,29 @@ const AdminLayout = () => {
         )}>
           {user && showExpanded && (
             <div className="flex items-center gap-2 px-2 py-1">
-              {user.profileImageUrl && (
-                <img src={user.profileImageUrl} alt="" className="h-6 w-6 rounded-full flex-shrink-0" />
-              )}
+              <div className="h-6 w-6 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+                <span className="text-xs font-bold text-primary">
+                  {(user.firstName || user.username || "A").charAt(0).toUpperCase()}
+                </span>
+              </div>
               <span className="text-xs text-muted-foreground truncate">
-                {user.firstName || user.email || "Admin"}
+                {user.firstName || user.username || "Admin"}
               </span>
             </div>
           )}
-          {user && !showExpanded && user.profileImageUrl && (
-            <div className="flex justify-center py-1">
-              <img src={user.profileImageUrl} alt="" className="h-6 w-6 rounded-full" title={user.firstName || user.email || "Admin"} />
-            </div>
-          )}
-          <a
-            href="/api/logout"
+          <button
+            onClick={() => logout()}
             title={!showExpanded ? "Log Out" : undefined}
             aria-label="Log Out"
             className={cn(
-              "flex items-center text-sm text-muted-foreground hover:text-foreground transition-colors",
+              "flex items-center text-sm text-muted-foreground hover:text-foreground transition-colors w-full",
               showExpanded ? "gap-2 px-2" : "justify-center px-2 py-1"
             )}
             data-testid="link-logout"
           >
             <LogOut className="h-4 w-4 flex-shrink-0" />
             {showExpanded && <span className="whitespace-nowrap">Log Out</span>}
-          </a>
+          </button>
           <Link
             to="/"
             title={!showExpanded ? "Back to Site" : undefined}

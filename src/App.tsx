@@ -24,6 +24,7 @@ import AdminTestimonials from "./pages/admin/AdminTestimonials";
 import AdminGallery from "./pages/admin/AdminGallery";
 import AdminBanners from "./pages/admin/AdminBanners";
 import AdminExtraMenuItems from "./pages/admin/AdminExtraMenuItems";
+import AdminUsers from "./pages/admin/AdminUsers";
 import WhatsAppButton from "@/components/WhatsAppButton";
 
 const queryClient = new QueryClient({
@@ -67,6 +68,7 @@ const AppContent = () => {
           <Route path="testimonials" element={<AdminTestimonials />} />
           <Route path="gallery" element={<AdminGallery />} />
           <Route path="banners" element={<AdminBanners />} />
+          <Route path="users" element={<AdminUsers />} />
         </Route>
       </Routes>
     );

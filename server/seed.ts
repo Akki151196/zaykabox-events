@@ -1,5 +1,8 @@
 import { db } from "./db";
 import { cities, packages } from "../shared/schema";
+import { users } from "../shared/models/auth";
+import bcrypt from "bcryptjs";
+import { eq } from "drizzle-orm";
 
 export async function seed() {
   const existingCities = await db.select().from(cities);
@@ -132,4 +135,20 @@ export async function seed() {
   ]);
 
   console.log("Database seeded successfully");
+}
+
+export async function seedAdminUser() {
+  const [existing] = await db.select().from(users).where(eq(users.username, "admin"));
+  if (existing) return;
+
+  const hashedPassword = await bcrypt.hash("ZaykaAdmin@2026", 10);
+  await db.insert(users).values({
+    username: "admin",
+    password: hashedPassword,
+    email: "admin@zaykabox.com",
+    firstName: "Admin",
+    lastName: "User",
+    role: "admin",
+  });
+  console.log("Admin user seeded successfully");
 }
