@@ -1,0 +1,152 @@
+1️⃣ WhatsApp Number – Dynamic & Admin Editable
+Objective:
+
+Remove hardcoded WhatsApp number and make it editable from the Admin Panel.
+
+Requirements:
+
+Create a database table for business settings:
+
+Table: business_settings
+
+id
+
+whatsapp_number (string)
+
+created_at
+
+updated_at
+
+Add an Admin Panel section:
+
+Settings → Contact Settings
+
+Input field: WhatsApp Number
+
+Validation:
+
+Numbers only
+
+Must include country code (e.g., 919876543210)
+
+Save to database
+
+Update all WhatsApp links in frontend to dynamically use:
+
+https://wa.me/{whatsapp_number_from_database}
+
+Do NOT hardcode the number anywhere.
+
+2️⃣ Replace Image URL with Image Upload (Admin Panel)
+Objective:
+
+Remove image URL field and implement proper image upload system.
+
+Database Changes:
+
+In products table:
+
+Remove: image_url
+
+Add: image_path (string)
+
+Admin Panel:
+
+Replace text input (Image URL) with file upload field.
+
+Accept:
+
+JPG
+
+PNG
+
+WEBP
+
+Max size: 2MB
+
+Show image preview before saving.
+
+Backend:
+
+Accept multipart/form-data.
+
+Store images in:
+
+/uploads/products/
+
+Rename file using timestamp or unique ID.
+
+Save only the image path in database.
+
+Frontend:
+
+Display image using stored image_path.
+Ensure responsive display.
+
+3️⃣ Zaykabox – Pieces in the Box (Admin Controlled)
+Objective:
+
+Only for products under category "Zaykabox", show number of pieces in the box.
+
+Database Update:
+
+In products table, add:
+
+pieces_in_box (integer, nullable)
+
+Admin Panel Logic:
+
+When category = "Zaykabox":
+
+Show input field:
+
+Label: Pieces in the Box
+
+Type: Number
+
+Required
+
+When other categories selected:
+
+Hide this field.
+
+Validation:
+
+Must be positive integer.
+
+Required only if category is Zaykabox.
+
+Customer Product Details Page:
+
+If product category = Zaykabox and pieces_in_box exists:
+
+Display:
+
+Pieces in the Box: {pieces_in_box}
+
+Do NOT show this field for other categories.
+
+Additional Requirements
+
+Ensure clean validation.
+
+Maintain backward compatibility.
+
+No hardcoded values.
+
+Follow proper MVC structure.
+
+Secure file uploads.
+
+Prevent invalid WhatsApp format.
+
+Test both Admin and Customer flows.
+
+Expected Outcome
+
+✔ WhatsApp number editable from Admin
+✔ Image upload working instead of URL
+✔ Images securely stored
+✔ Zaykabox shows Pieces in the Box
+✔ Pieces editable only by Admin
+✔ Clean UI/UX and validation
