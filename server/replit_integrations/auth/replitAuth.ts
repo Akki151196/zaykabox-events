@@ -4,23 +4,34 @@ import type { Express, RequestHandler } from "express";
 import connectPg from "connect-pg-simple";
 import bcrypt from "bcryptjs";
 import { authStorage } from "./storage";
-
-const authTokens = new Map<string, { userId: string; expiresAt: number }>();
+import { db } from "../../db";
+import { sql } from "drizzle-orm";
 
 function generateToken(): string {
   return crypto.randomBytes(32).toString("hex");
 }
 
-function cleanExpiredTokens() {
-  const now = Date.now();
-  for (const [token, data] of authTokens) {
-    if (data.expiresAt < now) {
-      authTokens.delete(token);
-    }
-  }
+async function saveToken(token: string, userId: string, expiresAt: number): Promise<void> {
+  await db.execute(sql`INSERT INTO auth_tokens (token, user_id, expires_at) VALUES (${token}, ${userId}, ${expiresAt})`);
 }
 
-setInterval(cleanExpiredTokens, 60 * 60 * 1000);
+async function getTokenUserId(token: string): Promise<string | null> {
+  const result = await db.execute(sql`SELECT user_id FROM auth_tokens WHERE token = ${token} AND expires_at > ${Date.now()}`);
+  const rows = result as any;
+  if (rows?.length > 0) return rows[0].user_id;
+  if (rows?.rows?.length > 0) return rows.rows[0].user_id;
+  return null;
+}
+
+async function deleteToken(token: string): Promise<void> {
+  await db.execute(sql`DELETE FROM auth_tokens WHERE token = ${token}`);
+}
+
+async function cleanExpiredTokens(): Promise<void> {
+  await db.execute(sql`DELETE FROM auth_tokens WHERE expires_at < ${Date.now()}`);
+}
+
+setInterval(() => { cleanExpiredTokens().catch(() => {}); }, 60 * 60 * 1000);
 
 function getSessionSecret(): string {
   if (process.env.SESSION_SECRET) {
@@ -58,9 +69,9 @@ async function getUserFromRequest(req: any): Promise<any | null> {
   const authHeader = req.headers?.authorization;
   if (authHeader && authHeader.startsWith("Bearer ")) {
     const token = authHeader.slice(7);
-    const tokenData = authTokens.get(token);
-    if (tokenData && tokenData.expiresAt > Date.now()) {
-      const user = await authStorage.getUser(tokenData.userId);
+    const userId = await getTokenUserId(token);
+    if (userId) {
+      const user = await authStorage.getUser(userId);
       if (user) return user;
     }
   }
@@ -100,7 +111,7 @@ export async function setupAuth(app: Express) {
 
       const token = generateToken();
       const tokenTtl = 7 * 24 * 60 * 60 * 1000;
-      authTokens.set(token, { userId: user.id, expiresAt: Date.now() + tokenTtl });
+      await saveToken(token, user.id, Date.now() + tokenTtl);
 
       req.session.save((err) => {
         if (err) {
@@ -115,10 +126,10 @@ export async function setupAuth(app: Express) {
     }
   });
 
-  app.post("/api/logout", (req, res) => {
+  app.post("/api/logout", async (req, res) => {
     const authHeader = req.headers?.authorization;
     if (authHeader && authHeader.startsWith("Bearer ")) {
-      authTokens.delete(authHeader.slice(7));
+      await deleteToken(authHeader.slice(7)).catch(() => {});
     }
 
     req.session.destroy((err) => {
@@ -131,10 +142,10 @@ export async function setupAuth(app: Express) {
     });
   });
 
-  app.get("/api/logout", (req, res) => {
+  app.get("/api/logout", async (req, res) => {
     const authHeader = req.headers?.authorization;
     if (authHeader && authHeader.startsWith("Bearer ")) {
-      authTokens.delete(authHeader.slice(7));
+      await deleteToken(authHeader.slice(7)).catch(() => {});
     }
 
     req.session.destroy((err) => {
