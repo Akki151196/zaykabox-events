@@ -100,7 +100,7 @@ const AdminLayout = () => {
         onMouseEnter={() => { if (!pinned) setHovered(true); }}
         onMouseLeave={() => setHovered(false)}
         className={cn(
-          "fixed top-0 left-0 h-full bg-background border-r border-border flex flex-col z-30 transition-all duration-300 ease-in-out",
+          "fixed top-0 left-0 h-full bg-background border-r border-border flex flex-col z-30 transition-[width,box-shadow] duration-300 ease-in-out",
           !pinned && hovered && "shadow-xl"
         )}
         style={{ width: showExpanded ? SIDEBAR_EXPANDED : SIDEBAR_COLLAPSED }}
@@ -139,33 +139,37 @@ const AdminLayout = () => {
           )}
         </div>
         <nav className={cn(
-          "flex-1 space-y-1 transition-all duration-300",
+          "flex-1 overflow-y-auto transition-all duration-300",
           showExpanded ? "p-4" : "p-2"
         )}>
-          {navItems.map((item) => {
-            const isActive = location.pathname === item.href;
-            return (
-              <Link
-                key={item.href}
-                to={item.href}
-                data-testid={`nav-${item.label.toLowerCase()}`}
-                title={!showExpanded ? item.label : undefined}
-                aria-label={item.label}
-                className={cn(
-                  "flex items-center rounded-lg text-sm font-medium transition-all duration-200",
-                  showExpanded ? "gap-3 px-4 py-3" : "justify-center px-2 py-3",
-                  isActive
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:bg-accent hover:text-foreground"
-                )}
-              >
-                <item.icon className="h-4 w-4 flex-shrink-0" />
-                {showExpanded && (
-                  <span className="whitespace-nowrap">{item.label}</span>
-                )}
-              </Link>
-            );
-          })}
+          <div className="space-y-2">
+            {navItems.map((item) => {
+              const isActive = item.href === "/admin"
+                ? location.pathname === "/admin"
+                : location.pathname.startsWith(item.href);
+              return (
+                <Link
+                  key={item.href}
+                  to={item.href}
+                  data-testid={`nav-${item.label.toLowerCase().replace(/\s+/g, "-")}`}
+                  title={!showExpanded ? item.label : undefined}
+                  aria-label={item.label}
+                  className={cn(
+                    "flex items-center rounded-lg text-sm font-medium transition-colors duration-200 w-full min-h-[44px] relative",
+                    showExpanded ? "gap-3 px-4 py-3" : "justify-center px-2 py-3",
+                    isActive
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:bg-accent hover:text-foreground"
+                  )}
+                >
+                  <item.icon className="h-4 w-4 flex-shrink-0" />
+                  {showExpanded && (
+                    <span className="whitespace-nowrap">{item.label}</span>
+                  )}
+                </Link>
+              );
+            })}
+          </div>
         </nav>
         <div className={cn(
           "border-t border-border space-y-2 transition-all duration-300",
