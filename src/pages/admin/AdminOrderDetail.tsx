@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useParams, Link } from "react-router-dom";
 import { apiRequest } from "@/lib/api";
 import { getAuthToken } from "@/hooks/use-auth";
+import { useToast } from "@/hooks/use-toast";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -32,6 +33,7 @@ const statusColors: Record<string, string> = {
 const AdminOrderDetail = () => {
   const { id } = useParams<{ id: string }>();
   const queryClient = useQueryClient();
+  const { toast } = useToast();
 
   const { data: order, isLoading } = useQuery<any>({
     queryKey: ["/api/orders", id],
@@ -80,6 +82,10 @@ const AdminOrderDetail = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/orders", id] });
       queryClient.invalidateQueries({ queryKey: ["/api/orders"] });
+      toast({ title: "Costs saved", description: "Profit calculator values have been saved successfully." });
+    },
+    onError: () => {
+      toast({ title: "Save failed", description: "Could not save costs. Please try again.", variant: "destructive" });
     },
   });
 
