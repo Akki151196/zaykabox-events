@@ -190,7 +190,7 @@ function SiteStatsManager() {
   const [values, setValues] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    if (settings.length > 0) {
+    if (settings && Array.isArray(settings) && settings.length > 0) {
       const v: Record<string, string> = {};
       settings.forEach((s: any) => { v[s.key] = s.value; });
       setValues(v);
