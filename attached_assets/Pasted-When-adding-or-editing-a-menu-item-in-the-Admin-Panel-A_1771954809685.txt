@@ -1,0 +1,175 @@
+When adding or editing a menu item in the Admin Panel:
+
+Admin must select whether the item is:
+
+Veg
+
+Non-Veg
+
+(Optional: Egg, if needed later)
+
+On the Customer side:
+
+A Veg or Non-Veg icon must be clearly displayed next to the item name.
+
+Indicator should follow standard food industry color coding:
+
+🟢 Green = Veg
+
+🔴 Red = Non-Veg
+
+1️⃣ Database Changes
+
+Update the products (or menu_items) table:
+
+Add new column:
+
+food_type (enum or string)
+
+Values:
+
+"veg"
+
+"non_veg"
+
+(optional future-proof: "egg")
+
+Example:
+
+food_type ENUM('veg', 'non_veg') NOT NULL
+
+OR
+
+food_type VARCHAR(20) NOT NULL
+
+Default value should NOT be null.
+
+2️⃣ Admin Panel Changes
+Add Field in Product Form
+
+When adding/editing a menu item:
+
+Add a required field:
+
+Label: Food Type
+Type: Radio buttons or Dropdown
+
+Options:
+
+Veg
+
+Non-Veg
+
+This field must be:
+
+Required
+
+Saved in database
+
+Editable later
+
+Validation:
+
+Cannot be empty
+
+Must match allowed values
+
+3️⃣ Customer Side Display
+Menu Listing Page
+
+Next to item name, display:
+
+If food_type = "veg"
+
+Show green veg icon
+
+If food_type = "non_veg"
+
+Show red non-veg icon
+
+Display placement:
+
+Before item name OR
+
+Immediately after item name
+
+Example display format:
+
+🟢 Paneer Butter Masala
+🔴 Chicken Biryani
+
+4️⃣ Icon Design Requirements
+
+Use standard Indian food labeling style:
+
+Veg Icon:
+
+Green square with green dot inside
+
+Non-Veg Icon:
+
+Red square with red dot inside
+
+Do NOT use emojis in production.
+Use proper SVG or small PNG icons.
+
+Store icons in:
+
+/assets/icons/veg.svg
+/assets/icons/non-veg.svg
+
+Ensure:
+
+Small size (16px–20px)
+
+Responsive
+
+Aligned properly with text
+
+5️⃣ Filtering Feature (Optional but Recommended)
+
+Add filter option on menu page:
+
+Filter By:
+
+All
+
+Veg
+
+Non-Veg
+
+This improves UX significantly.
+
+6️⃣ Validation & Edge Cases
+
+Old items without food_type should default to Veg OR require admin update.
+
+Ensure API includes food_type field.
+
+Ensure no item can be created without selecting type.
+
+Ensure proper validation on backend (not just frontend).
+
+7️⃣ API Updates
+
+Ensure all product APIs include:
+
+food_type
+
+Example Response:
+
+{
+id: 1,
+name: "Paneer Tikka",
+price: 299,
+food_type: "veg"
+}
+
+✅ Expected Outcome
+
+✔ Admin selects Veg / Non-Veg while adding item
+✔ Data stored in database
+✔ Icon visible to customers in menu
+✔ Clean UI alignment
+✔ No missing food type
+✔ Filter functionality working (if implemented)
