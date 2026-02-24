@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { MapPin, ShoppingBag, Menu, X } from "lucide-react";
 import { useEvent } from "@/contexts/EventContext";
-import { cities } from "@/data/mockData";
+import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 
 const navLinks = [
@@ -14,7 +14,8 @@ const navLinks = [
 const Header = () => {
   const { config } = useEvent();
   const location = useLocation();
-  const cityName = cities.find((c) => c.id === config.city)?.name;
+  const { data: cities = [] } = useQuery<any[]>({ queryKey: ["/api/public/cities"] });
+  const cityName = cities.find((c: any) => String(c.id) === config.city || c.slug === config.city)?.name;
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
