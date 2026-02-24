@@ -122,9 +122,6 @@ const AdminLayout = () => {
               )}
             </Button>
           </form>
-          <Link to="/" className="block mt-4 text-sm text-muted-foreground hover:text-foreground transition-colors text-center" data-testid="link-back-home">
-            Back to Site
-          </Link>
         </div>
       </div>
     );
