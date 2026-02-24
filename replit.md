@@ -41,8 +41,9 @@ Zayka Box is built as a full-stack application using React 18 with TypeScript an
     - Homepage showcases premium events, testimonials, and trust badges.
 - **Admin Features**:
     - **Dashboard**: Overview of revenue (total, collected, pending), order status breakdown, popular packages, monthly revenue charts, recent orders, and overdue alerts.
-    - **Order Management**: Search, filter, update order status, view profit calculations and event tracking timelines.
-    - **Content Management**: CRUD for packages (including tiers, add-ons, image URLs), cities, extra menu items, testimonials, event gallery items, and homepage banners.
+    - **Order Management**: Search, filter, update order status, view profit calculations and event tracking timelines. Order detail shows selected complimentary dish.
+    - **Content Management**: CRUD for packages (including tiers, add-ons, image URLs), cities, extra menu items, testimonials, event gallery items, homepage banners, and complimentary dishes.
+    - **Complimentary Dishes**: Admin can create/edit/delete complimentary dishes and map them to specific packages. Customers must select one dish per package at checkout if dishes are mapped.
     - **Site Statistics**: Admin-editable site statistics for the homepage (Events Served, Cities, Happy Guests, Average Rating).
     - **User Management**: Create, edit, delete users, and assign roles.
 

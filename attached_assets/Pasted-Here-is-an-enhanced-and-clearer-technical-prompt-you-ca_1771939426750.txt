@@ -1,0 +1,187 @@
+Here is an enhanced and clearer technical prompt you can give to Replit (or a developer/AI agent) so it can properly implement the feature:
+
+---
+
+### 🔧 Feature Enhancement: Multiple Daily Complimentary Dishes with Package Mapping & Database Integration
+
+#### 🎯 Objective
+
+Enhance the existing system to support **multiple Daily Complimentary Dishes**, allowing users to select one from the available complimentary dishes. The selected dish must:
+
+1. Be linked to a specific package.
+2. Reflect correctly in the selected package details.
+3. Be stored and retrieved from the database.
+4. Be dynamically manageable from the admin side.
+
+---
+
+## 🗂️ Functional Requirements
+
+### 1️⃣ Database Changes
+
+#### A. Create / Update Tables
+
+**Table: complimentary_dishes**
+
+* id (Primary Key)
+* name (String)
+* description (Text)
+* image_url (Optional)
+* is_active (Boolean)
+* created_at
+* updated_at
+
+**Table: packages**
+
+* id (Primary Key)
+* package_name
+* price
+* other package fields...
+
+**Table: package_complimentary_dishes** (Mapping Table – Many-to-Many)
+
+* id
+* package_id (Foreign Key → packages.id)
+* complimentary_dish_id (Foreign Key → complimentary_dishes.id)
+
+**Table: user_selections**
+
+* id
+* user_id
+* package_id
+* selected_complimentary_dish_id
+* order_id (if applicable)
+* created_at
+
+---
+
+### 2️⃣ Admin Panel Enhancements
+
+Admin should be able to:
+
+* Add multiple complimentary dishes.
+* Activate / deactivate dishes.
+* Assign multiple complimentary dishes to a package.
+* Edit or delete complimentary dishes.
+* Manage which dishes are available per package.
+
+---
+
+### 3️⃣ User Flow
+
+When a user:
+
+1. Selects a package
+   → Fetch all complimentary dishes mapped to that package.
+
+2. Display:
+
+   * Dish name
+   * Description
+   * Image (if available)
+   * Radio button or selection card (only one selectable)
+
+3. User selects one complimentary dish.
+
+4. On checkout:
+
+   * Save selected_complimentary_dish_id in database.
+   * Attach it to the order.
+   * Show it in:
+
+     * Order summary
+     * Invoice
+     * Admin order view
+
+---
+
+### 4️⃣ Backend API Requirements
+
+#### GET
+
+* `GET /packages/{id}/complimentary-dishes`
+  → Returns all active complimentary dishes linked to the package.
+
+#### POST
+
+* `POST /user/select-complimentary-dish`
+  Body:
+  {
+  user_id,
+  package_id,
+  complimentary_dish_id
+  }
+
+Validate:
+
+* Dish belongs to selected package.
+* Dish is active.
+
+---
+
+### 5️⃣ Frontend Requirements
+
+* Show complimentary dish selection only if:
+
+  * Package has complimentary dishes.
+* Make selection mandatory if at least one exists.
+* Display selected dish in:
+
+  * Cart summary
+  * Checkout page
+  * Order confirmation
+
+---
+
+### 6️⃣ Business Logic Rules
+
+* A package can have multiple complimentary dishes.
+* A user can select only ONE complimentary dish per package.
+* Complimentary dish must be mapped to the selected package.
+* If no dish is mapped → Do not show complimentary section.
+
+---
+
+### 7️⃣ Validation & Edge Cases
+
+* If admin deactivates a dish:
+
+  * It should not appear in new selections.
+* If a dish is deleted:
+
+  * Maintain historical record in existing orders.
+* Prevent selecting dish not linked to package.
+
+---
+
+### 8️⃣ Database Relationships
+
+* Package → Many Complimentary Dishes
+* Complimentary Dish → Many Packages
+* User Order → One Selected Complimentary Dish
+
+---
+
+### 9️⃣ Expected Outcome
+
+After implementation:
+
+✅ Admin can configure multiple complimentary dishes per package
+✅ User can choose one from available dishes
+✅ Selection is stored in database
+✅ Selection reflects in package summary & order
+✅ Proper relational integrity maintained
+
+---
+
+If needed, I can also provide:
+
+* SQL schema
+* Prisma schema
+* MongoDB schema
+* Laravel migration example
+* Node.js + Express sample implementation
+* Django implementation
+* Full-stack architecture suggestion
+
+Tell me your tech stack and I’ll tailor it exactly for that environment.

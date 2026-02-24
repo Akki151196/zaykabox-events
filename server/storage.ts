@@ -1,13 +1,14 @@
 import { db } from "./db";
-import { cities, packages, orders, payments, testimonials, galleryItems, orderStatusHistory, dailyDish, extraMenuItems, banners, siteSettings } from "../shared/schema";
+import { cities, packages, orders, payments, testimonials, galleryItems, orderStatusHistory, dailyDish, extraMenuItems, banners, siteSettings, complimentaryDishes, packageComplimentaryDishes } from "../shared/schema";
 import type {
   City, InsertCity, Package, InsertPackage, Order, InsertOrder,
   Payment, InsertPayment, Testimonial, InsertTestimonial,
   GalleryItem, InsertGalleryItem, OrderStatusHistory, InsertOrderStatusHistory,
   DailyDish, InsertDailyDish, ExtraMenuItem, InsertExtraMenuItem,
-  Banner, InsertBanner, SiteSetting
+  Banner, InsertBanner, SiteSetting,
+  ComplimentaryDish, InsertComplimentaryDish
 } from "../shared/schema";
-import { eq, desc, sql, asc } from "drizzle-orm";
+import { eq, desc, sql, asc, inArray, and } from "drizzle-orm";
 
 export const storage = {
   async getCities(): Promise<City[]> {
@@ -295,5 +296,61 @@ export const storage = {
         { key: "average_rating", value: "4.9", label: "Average Rating" },
       ]);
     }
+  },
+
+  async getComplimentaryDishes(): Promise<ComplimentaryDish[]> {
+    return db.select().from(complimentaryDishes).orderBy(desc(complimentaryDishes.createdAt));
+  },
+  async getActiveComplimentaryDishes(): Promise<ComplimentaryDish[]> {
+    return db.select().from(complimentaryDishes).where(eq(complimentaryDishes.isActive, true)).orderBy(desc(complimentaryDishes.createdAt));
+  },
+  async getComplimentaryDish(id: number): Promise<ComplimentaryDish | undefined> {
+    const [dish] = await db.select().from(complimentaryDishes).where(eq(complimentaryDishes.id, id));
+    return dish;
+  },
+  async createComplimentaryDish(data: InsertComplimentaryDish): Promise<ComplimentaryDish> {
+    const [dish] = await db.insert(complimentaryDishes).values(data).returning();
+    return dish;
+  },
+  async updateComplimentaryDish(id: number, data: Partial<InsertComplimentaryDish>): Promise<ComplimentaryDish | undefined> {
+    const [dish] = await db.update(complimentaryDishes).set(data).where(eq(complimentaryDishes.id, id)).returning();
+    return dish;
+  },
+  async deleteComplimentaryDish(id: number): Promise<void> {
+    await db.delete(packageComplimentaryDishes).where(eq(packageComplimentaryDishes.complimentaryDishId, id));
+    await db.delete(complimentaryDishes).where(eq(complimentaryDishes.id, id));
+  },
+
+  async getPackageComplimentaryDishes(packageId: number): Promise<ComplimentaryDish[]> {
+    const mappings = await db.select().from(packageComplimentaryDishes)
+      .where(eq(packageComplimentaryDishes.packageId, packageId));
+    if (mappings.length === 0) return [];
+    const dishIds = mappings.map(m => m.complimentaryDishId);
+    return db.select().from(complimentaryDishes).where(inArray(complimentaryDishes.id, dishIds));
+  },
+  async getActivePackageComplimentaryDishes(packageId: number): Promise<ComplimentaryDish[]> {
+    const mappings = await db.select().from(packageComplimentaryDishes)
+      .where(eq(packageComplimentaryDishes.packageId, packageId));
+    if (mappings.length === 0) return [];
+    const dishIds = mappings.map(m => m.complimentaryDishId);
+    return db.select().from(complimentaryDishes)
+      .where(and(inArray(complimentaryDishes.id, dishIds), eq(complimentaryDishes.isActive, true)));
+  },
+  async addDishToPackage(packageId: number, complimentaryDishId: number): Promise<void> {
+    const existing = await db.select().from(packageComplimentaryDishes)
+      .where(eq(packageComplimentaryDishes.packageId, packageId));
+    const alreadyLinked = existing.find(m => m.complimentaryDishId === complimentaryDishId);
+    if (!alreadyLinked) {
+      await db.insert(packageComplimentaryDishes).values({ packageId, complimentaryDishId });
+    }
+  },
+  async unlinkDishFromPackage(packageId: number, complimentaryDishId: number): Promise<void> {
+    await db.delete(packageComplimentaryDishes)
+      .where(sql`${packageComplimentaryDishes.packageId} = ${packageId} AND ${packageComplimentaryDishes.complimentaryDishId} = ${complimentaryDishId}`);
+  },
+  async getPackagesForDish(complimentaryDishId: number): Promise<number[]> {
+    const mappings = await db.select().from(packageComplimentaryDishes)
+      .where(eq(packageComplimentaryDishes.complimentaryDishId, complimentaryDishId));
+    return mappings.map(m => m.packageId);
   },
 };

@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
-import { CalendarIcon, CheckCircle, Users, AlertTriangle, Minus, Plus, Copy, Share2, Clock, Phone, FileText } from "lucide-react";
+import { CalendarIcon, CheckCircle, Users, AlertTriangle, Minus, Plus, Copy, Share2, Clock, Phone, FileText, Gift } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -19,6 +19,8 @@ const Checkout = () => {
   const pkgId = searchParams.get("package");
   const customItemsParam = searchParams.get("customItems");
   const addOnsParam = searchParams.get("addOns");
+  const dishIdParam = searchParams.get("dishId");
+  const selectedDishId = dishIdParam ? Number(dishIdParam) : null;
 
   const customItems = useMemo(() => {
     try { return customItemsParam ? JSON.parse(customItemsParam) : []; }
@@ -40,6 +42,18 @@ const Checkout = () => {
     },
     enabled: !!pkgId,
   });
+  const { data: selectedDish } = useQuery<any>({
+    queryKey: ["/api/public/complimentary-dish-info", selectedDishId],
+    queryFn: async () => {
+      if (!selectedDishId) return null;
+      const res = await fetch(`/api/public/packages/${pkgId}/complimentary-dishes`);
+      if (!res.ok) return null;
+      const dishes = await res.json();
+      return dishes.find((d: any) => d.id === selectedDishId) || null;
+    },
+    enabled: !!selectedDishId && !!pkgId,
+  });
+
   const { config, setGuestCount } = useEvent();
   const { toast } = useToast();
   const [submitted, setSubmitted] = useState(false);
@@ -116,6 +130,7 @@ const Checkout = () => {
           specialRequests: form.instructions || null,
           selectedAddOns: selectedAddOns,
           customMenuItems: customItems,
+          selectedComplimentaryDishId: selectedDishId || null,
           totalAmount: pricing?.total || 0,
           status: "pending",
         }),
@@ -190,6 +205,24 @@ const Checkout = () => {
                 <p className="font-medium text-primary">₹{pricing?.total.toLocaleString()}</p>
               </div>
             </div>
+            {selectedDish && (
+              <div className="border-t pt-3 flex items-center gap-3" data-testid="section-confirmation-dish">
+                <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+                  <Gift className="h-4 w-4 text-primary" />
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Complimentary Dish</p>
+                  <p className="text-sm font-medium" data-testid="text-confirmation-dish-name">{selectedDish.name}</p>
+                </div>
+                {selectedDish.imageUrl && (
+                  <img
+                    src={selectedDish.imageUrl}
+                    alt={selectedDish.name}
+                    className="ml-auto h-10 w-10 rounded-md object-cover"
+                  />
+                )}
+              </div>
+            )}
             <div className="border-t pt-3 flex justify-between text-sm">
               <span className="text-muted-foreground">Advance (30%)</span>
               <span className="font-bold text-primary">₹{pricing?.advance.toLocaleString()}</span>
@@ -426,6 +459,26 @@ const Checkout = () => {
                       )}
                     </div>
                   </div>
+
+                  {selectedDish && (
+                    <div className="flex items-center gap-2 bg-primary/5 border border-primary/20 rounded-lg p-2.5" data-testid="section-summary-dish">
+                      {selectedDish.imageUrl ? (
+                        <img
+                          src={selectedDish.imageUrl}
+                          alt={selectedDish.name}
+                          className="h-9 w-9 rounded-md object-cover flex-shrink-0"
+                        />
+                      ) : (
+                        <div className="h-9 w-9 rounded-md bg-primary/10 flex items-center justify-center flex-shrink-0">
+                          <Gift className="h-4 w-4 text-primary" />
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <p className="text-xs text-primary font-medium">Complimentary Dish</p>
+                        <p className="text-xs font-medium truncate" data-testid="text-summary-dish-name">{selectedDish.name}</p>
+                      </div>
+                    </div>
+                  )}
 
                   {pricing && (
                     <div className="space-y-2 text-sm">

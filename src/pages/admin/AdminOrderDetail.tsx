@@ -11,7 +11,51 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ArrowLeft, IndianRupee, Truck, CheckCircle, Clock, Circle, Play, MapPin, PartyPopper } from "lucide-react";
+import { ArrowLeft, IndianRupee, Truck, CheckCircle, Clock, Circle, Play, MapPin, PartyPopper, Gift } from "lucide-react";
+
+const ComplimentaryDishDisplay = ({ dishId }: { dishId: number }) => {
+  const { data: dish } = useQuery<any>({
+    queryKey: ["/api/public/complimentary-dish", dishId],
+    queryFn: async () => {
+      const headers: Record<string, string> = {};
+      const token = getAuthToken();
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+      const res = await fetch(`/api/complimentary-dish/${dishId}`, { credentials: "include", headers });
+      if (!res.ok) return null;
+      return res.json();
+    },
+    enabled: !!dishId,
+  });
+
+  return (
+    <div data-testid="section-complimentary-dish">
+      <p className="text-muted-foreground">Complimentary Dish</p>
+      {dish ? (
+        <div className="flex items-center gap-2 mt-1">
+          {dish.imageUrl && (
+            <img
+              src={dish.imageUrl}
+              alt={dish.name}
+              className="h-10 w-10 rounded-md object-cover border"
+              data-testid="img-complimentary-dish"
+            />
+          )}
+          <div>
+            <p className="font-medium" data-testid="text-complimentary-dish-name">{dish.name}</p>
+            {dish.description && (
+              <p className="text-xs text-muted-foreground">{dish.description}</p>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="flex items-center gap-1.5 mt-1">
+          <Gift className="h-4 w-4 text-muted-foreground" />
+          <p className="font-medium text-muted-foreground" data-testid="text-complimentary-dish-id">Dish #{dishId}</p>
+        </div>
+      )}
+    </div>
+  );
+};
 
 const trackingStatuses = [
   { key: "confirmed", label: "Confirmed", icon: CheckCircle },
@@ -192,6 +236,9 @@ const AdminOrderDetail = () => {
                 <p className="text-muted-foreground">Service Type</p>
                 <p className="font-medium capitalize" data-testid="text-service-type">{order.serviceType}</p>
               </div>
+            )}
+            {order.selectedComplimentaryDishId && (
+              <ComplimentaryDishDisplay dishId={order.selectedComplimentaryDishId} />
             )}
             <div>
               <p className="text-muted-foreground">Total Amount</p>

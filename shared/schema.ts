@@ -34,6 +34,21 @@ export const packages = pgTable("packages", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+export const complimentaryDishes = pgTable("complimentary_dishes", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 200 }).notNull(),
+  description: text("description").notNull().default(""),
+  imageUrl: text("image_url"),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const packageComplimentaryDishes = pgTable("package_complimentary_dishes", {
+  id: serial("id").primaryKey(),
+  packageId: integer("package_id").references(() => packages.id).notNull(),
+  complimentaryDishId: integer("complimentary_dish_id").references(() => complimentaryDishes.id).notNull(),
+});
+
 export const orders = pgTable("orders", {
   id: serial("id").primaryKey(),
   packageId: integer("package_id").references(() => packages.id),
@@ -48,6 +63,7 @@ export const orders = pgTable("orders", {
   specialRequests: text("special_requests"),
   selectedAddOns: jsonb("selected_add_ons").notNull().default([]),
   customMenuItems: jsonb("custom_menu_items").notNull().default([]),
+  selectedComplimentaryDishId: integer("selected_complimentary_dish_id").references(() => complimentaryDishes.id),
   totalAmount: integer("total_amount").notNull(),
   estimatedRawCost: integer("estimated_raw_cost").default(0),
   staffCost: integer("staff_cost").default(0),
@@ -166,5 +182,12 @@ export const insertOrderStatusHistorySchema = createInsertSchema(orderStatusHist
 export const insertDailyDishSchema = createInsertSchema(dailyDish).omit({ id: true, updatedAt: true });
 export const insertExtraMenuItemSchema = createInsertSchema(extraMenuItems).omit({ id: true });
 export const insertBannerSchema = createInsertSchema(banners).omit({ id: true, createdAt: true });
+
+export type ComplimentaryDish = typeof complimentaryDishes.$inferSelect;
+export type InsertComplimentaryDish = typeof complimentaryDishes.$inferInsert;
+export type PackageComplimentaryDish = typeof packageComplimentaryDishes.$inferSelect;
+export type InsertPackageComplimentaryDish = typeof packageComplimentaryDishes.$inferInsert;
+export const insertComplimentaryDishSchema = createInsertSchema(complimentaryDishes).omit({ id: true, createdAt: true });
+export const insertPackageComplimentaryDishSchema = createInsertSchema(packageComplimentaryDishes).omit({ id: true });
 
 export * from "./models/auth";

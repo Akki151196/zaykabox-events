@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Users, Leaf, Drumstick, AlertTriangle, ShoppingBag, Crown, Award, Medal, Sparkles, UserCheck, ChefHat, X, Plus, Minus } from "lucide-react";
+import { Users, Leaf, Drumstick, AlertTriangle, ShoppingBag, Crown, Award, Medal, Sparkles, UserCheck, ChefHat, X, Plus, Minus, Gift, CheckCircle2 } from "lucide-react";
 
 interface MenuItem {
   id: string;
@@ -49,6 +49,17 @@ const PackageDetail = () => {
   const [selectedAddOns, setSelectedAddOns] = useState<string[]>([]);
   const [showCustomize, setShowCustomize] = useState(false);
   const [customItems, setCustomItems] = useState<MenuItem[]>([]);
+  const [selectedDishId, setSelectedDishId] = useState<number | null>(null);
+
+  const { data: complimentaryDishes = [] } = useQuery<any[]>({
+    queryKey: ["/api/public/packages", id, "complimentary-dishes"],
+    queryFn: async () => {
+      const res = await fetch(`/api/public/packages/${id}/complimentary-dishes`);
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!id,
+  });
   const guestCount = config.guestCount || 10;
 
   const toggleAddOn = (addonId: string) => {
@@ -424,10 +435,62 @@ const PackageDetail = () => {
                 </div>
               )}
 
+              {complimentaryDishes.length > 0 && (
+                <div className="border-t pt-4" data-testid="section-complimentary-dish-selection">
+                  <div className="flex items-center gap-2 mb-3">
+                    <Gift className="h-4 w-4 text-primary" />
+                    <h3 className="font-semibold text-sm">Choose Your Complimentary Dish</h3>
+                    <Badge variant="outline" className="text-xs ml-auto">Required</Badge>
+                  </div>
+                  <div className="space-y-2">
+                    {complimentaryDishes.map((dish: any) => (
+                      <button
+                        key={dish.id}
+                        type="button"
+                        onClick={() => setSelectedDishId(dish.id)}
+                        className={`w-full text-left flex items-center gap-3 p-3 rounded-xl border-2 transition-all ${
+                          selectedDishId === dish.id
+                            ? "border-primary bg-primary/5"
+                            : "border-border hover:border-primary/40 hover:bg-muted/50"
+                        }`}
+                        data-testid={`button-select-dish-${dish.id}`}
+                      >
+                        {dish.imageUrl ? (
+                          <img
+                            src={dish.imageUrl}
+                            alt={dish.name}
+                            className="h-12 w-12 rounded-lg object-cover flex-shrink-0"
+                          />
+                        ) : (
+                          <div className="h-12 w-12 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
+                            <Gift className="h-5 w-5 text-primary" />
+                          </div>
+                        )}
+                        <div className="flex-1 min-w-0">
+                          <p className="font-medium text-sm">{dish.name}</p>
+                          {dish.description && (
+                            <p className="text-xs text-muted-foreground line-clamp-1">{dish.description}</p>
+                          )}
+                        </div>
+                        {selectedDishId === dish.id && (
+                          <CheckCircle2 className="h-5 w-5 text-primary flex-shrink-0" />
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                  {!selectedDishId && (
+                    <p className="text-xs text-amber-600 mt-2 flex items-center gap-1">
+                      <AlertTriangle className="h-3.5 w-3.5" />
+                      Please select a complimentary dish to continue
+                    </p>
+                  )}
+                </div>
+              )}
+
               <Button
                 data-testid="button-book-now"
                 className="w-full bg-primary text-primary-foreground hover:bg-primary/90 rounded-full py-6 text-base"
-                disabled={belowMin || aboveMax}
+                disabled={belowMin || aboveMax || (complimentaryDishes.length > 0 && !selectedDishId)}
                 onClick={() => {
                   const params = new URLSearchParams({ package: String(pkg.id) });
                   if (customItems.length > 0) {
@@ -435,6 +498,9 @@ const PackageDetail = () => {
                   }
                   if (selectedAddOns.length > 0) {
                     params.set("addOns", JSON.stringify(selectedAddOns));
+                  }
+                  if (selectedDishId) {
+                    params.set("dishId", String(selectedDishId));
                   }
                   navigate(`/checkout?${params.toString()}`);
                 }}
@@ -455,11 +521,12 @@ const PackageDetail = () => {
           <Button
             data-testid="button-mobile-book-now"
             className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-full px-8"
-            disabled={belowMin || aboveMax}
+            disabled={belowMin || aboveMax || (complimentaryDishes.length > 0 && !selectedDishId)}
             onClick={() => {
               const params = new URLSearchParams({ package: String(pkg.id) });
               if (customItems.length > 0) params.set("customItems", JSON.stringify(customItems));
               if (selectedAddOns.length > 0) params.set("addOns", JSON.stringify(selectedAddOns));
+              if (selectedDishId) params.set("dishId", String(selectedDishId));
               navigate(`/checkout?${params.toString()}`);
             }}
           >

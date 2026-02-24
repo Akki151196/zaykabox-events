@@ -1,7 +1,7 @@
 import type { Express, Request, Response } from "express";
 import { storage } from "./storage";
 import { isAdmin } from "./replit_integrations/auth";
-import { insertTestimonialSchema, insertGalleryItemSchema, insertOrderStatusHistorySchema, insertDailyDishSchema, insertExtraMenuItemSchema, insertBannerSchema, insertSiteSettingSchema } from "../shared/schema";
+import { insertTestimonialSchema, insertGalleryItemSchema, insertOrderStatusHistorySchema, insertDailyDishSchema, insertExtraMenuItemSchema, insertBannerSchema, insertSiteSettingSchema, insertComplimentaryDishSchema } from "../shared/schema";
 
 export function registerRoutes(app: Express) {
   app.get("/api/public/cities", async (_req: Request, res: Response) => {
@@ -383,5 +383,66 @@ export function registerRoutes(app: Express) {
     } catch (e: any) {
       res.status(400).json({ error: e.message });
     }
+  });
+
+  app.get("/api/public/packages/:id/complimentary-dishes", async (req: Request, res: Response) => {
+    const dishes = await storage.getActivePackageComplimentaryDishes(Number(req.params.id));
+    res.json(dishes);
+  });
+
+  app.get("/api/complimentary-dish/:id", isAdmin, async (req: Request, res: Response) => {
+    const dish = await storage.getComplimentaryDish(Number(req.params.id));
+    if (!dish) return res.status(404).json({ error: "Not found" });
+    res.json(dish);
+  });
+
+  app.get("/api/complimentary-dishes", isAdmin, async (_req: Request, res: Response) => {
+    const dishes = await storage.getComplimentaryDishes();
+    res.json(dishes);
+  });
+
+  app.post("/api/complimentary-dishes", isAdmin, async (req: Request, res: Response) => {
+    try {
+      const parsed = insertComplimentaryDishSchema.parse(req.body);
+      const dish = await storage.createComplimentaryDish(parsed);
+      res.status(201).json(dish);
+    } catch (e: any) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+
+  app.patch("/api/complimentary-dishes/:id", isAdmin, async (req: Request, res: Response) => {
+    try {
+      const parsed = insertComplimentaryDishSchema.partial().parse(req.body);
+      const dish = await storage.updateComplimentaryDish(Number(req.params.id), parsed);
+      if (!dish) return res.status(404).json({ error: "Not found" });
+      res.json(dish);
+    } catch (e: any) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+
+  app.delete("/api/complimentary-dishes/:id", isAdmin, async (req: Request, res: Response) => {
+    await storage.deleteComplimentaryDish(Number(req.params.id));
+    res.status(204).end();
+  });
+
+  app.get("/api/complimentary-dishes/:id/packages", isAdmin, async (req: Request, res: Response) => {
+    const packageIds = await storage.getPackagesForDish(Number(req.params.id));
+    res.json(packageIds);
+  });
+
+  app.post("/api/packages/:id/complimentary-dishes", isAdmin, async (req: Request, res: Response) => {
+    const { dishId } = req.body;
+    if (!dishId || typeof dishId !== "number") {
+      return res.status(400).json({ error: "dishId (number) is required" });
+    }
+    await storage.addDishToPackage(Number(req.params.id), dishId);
+    res.status(201).json({ ok: true });
+  });
+
+  app.delete("/api/packages/:id/complimentary-dishes/:dishId", isAdmin, async (req: Request, res: Response) => {
+    await storage.unlinkDishFromPackage(Number(req.params.id), Number(req.params.dishId));
+    res.status(204).end();
   });
 }
