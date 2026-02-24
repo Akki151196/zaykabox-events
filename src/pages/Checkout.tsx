@@ -50,6 +50,7 @@ const Checkout = () => {
     name: "",
     phone: "",
     address: "",
+    city: config.city || "",
     time: "",
     instructions: "",
   });
@@ -335,12 +336,22 @@ const Checkout = () => {
               </div>
 
               <div className="space-y-2">
+                <Label>City</Label>
+                <Input
+                  data-testid="input-city"
+                  value={form.city}
+                  onChange={(e) => setForm({ ...form, city: e.target.value })}
+                  placeholder="Enter your city"
+                />
+              </div>
+
+              <div className="space-y-2">
                 <Label>Delivery Address *</Label>
                 <Textarea
                   data-testid="input-address"
                   value={form.address}
                   onChange={(e) => setForm({ ...form, address: e.target.value })}
-                  placeholder="Full venue address"
+                  placeholder={config.city ? `Full venue address in ${config.city}` : "Full venue address"}
                   required
                   maxLength={500}
                 />
@@ -422,16 +433,37 @@ const Checkout = () => {
                         <span className="text-muted-foreground">Food ({guestCount} × ₹{pricing.effectivePrice})</span>
                         <span>₹{pricing.base.toLocaleString()}</span>
                       </div>
-                      {pricing.addOnTotal > 0 && (
-                        <div className="flex justify-between">
-                          <span className="text-muted-foreground">Add-ons</span>
-                          <span>₹{pricing.addOnTotal.toLocaleString()}</span>
+                      {selectedAddOns.length > 0 && (
+                        <div className="space-y-1">
+                          <div className="flex justify-between">
+                            <span className="text-muted-foreground">Add-ons ({selectedAddOns.length})</span>
+                            <span>₹{pricing.addOnTotal.toLocaleString()}</span>
+                          </div>
+                          {(() => {
+                            const pkgAddOns: any[] = Array.isArray(pkg.addOns) ? pkg.addOns : [];
+                            return pkgAddOns
+                              .filter((a: any) => selectedAddOns.includes(a.name || a.id))
+                              .map((a: any, i: number) => (
+                                <div key={i} className="flex justify-between pl-3 text-xs text-muted-foreground" data-testid={`text-addon-detail-${i}`}>
+                                  <span>• {a.name}</span>
+                                  <span>₹{((a.price || a.pricePerPerson || 0) * guestCount).toLocaleString()}</span>
+                                </div>
+                              ));
+                          })()}
                         </div>
                       )}
-                      {pricing.customItemsTotal > 0 && (
-                        <div className="flex justify-between">
-                          <span className="text-muted-foreground">Custom Items</span>
-                          <span>₹{pricing.customItemsTotal.toLocaleString()}</span>
+                      {customItems.length > 0 && (
+                        <div className="space-y-1">
+                          <div className="flex justify-between">
+                            <span className="text-muted-foreground">Custom Items ({customItems.length})</span>
+                            <span>₹{pricing.customItemsTotal.toLocaleString()}</span>
+                          </div>
+                          {customItems.map((item: any, i: number) => (
+                            <div key={i} className="flex justify-between pl-3 text-xs text-muted-foreground" data-testid={`text-custom-item-detail-${i}`}>
+                              <span>• {item.name}</span>
+                              <span>₹{((item.pricePerPerson || 0) * guestCount).toLocaleString()}</span>
+                            </div>
+                          ))}
                         </div>
                       )}
                       {(pkg.serviceFee || 0) > 0 && (
