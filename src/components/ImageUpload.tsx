@@ -1,7 +1,27 @@
+/**
+ * ImageUpload.tsx
+ *
+ * Admin image upload component.
+ *
+ * Upload flow (single step, no presigned URL):
+ *  1. User selects a file via the hidden <input type="file">.
+ *  2. Client validates MIME type and size before even hitting the network.
+ *  3. File is POSTed directly to POST /api/uploads/file as multipart/form-data.
+ *  4. Server saves the file, returns { url: "/uploads/<uuid>.<ext>" }.
+ *  5. The parent form receives the URL via onChange() and stores it.
+ *
+ * Security:
+ *  - Client-side MIME + size guard (UX fast-fail).
+ *  - Server enforces the same rules independently (real security gate).
+ *  - Bearer token from sessionStorage sent on every upload request.
+ *  - credentials: "include" also sends the session cookie as a fallback.
+ */
+
 import { useState, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Upload, X, Loader2 } from "lucide-react";
 import { SafeImage } from "@/components/SafeImage";
+import { getAuthToken } from "@/hooks/use-auth";
 
 interface ImageUploadProps {
   value: string;
@@ -10,7 +30,12 @@ interface ImageUploadProps {
   maxSizeMB?: number;
 }
 
-export function ImageUpload({ value, onChange, accept = "image/jpeg,image/png,image/webp", maxSizeMB = 2 }: ImageUploadProps) {
+export function ImageUpload({
+  value,
+  onChange,
+  accept = "image/jpeg,image/png,image/webp",
+  maxSizeMB = 2,
+}: ImageUploadProps) {
   const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -19,14 +44,15 @@ export function ImageUpload({ value, onChange, accept = "image/jpeg,image/png,im
     const file = e.target.files?.[0];
     if (!file) return;
 
+    /* ── Client-side validation ── */
     if (file.size > maxSizeMB * 1024 * 1024) {
       setError(`File size must be under ${maxSizeMB}MB`);
       return;
     }
 
-    const allowedTypes = accept.split(",").map(t => t.trim());
+    const allowedTypes = accept.split(",").map((t) => t.trim());
     if (!allowedTypes.includes(file.type)) {
-      setError("Only JPG, PNG, and WEBP files are allowed");
+      setError("Only JPG, PNG, and WebP images are allowed");
       return;
     }
 
@@ -34,24 +60,31 @@ export function ImageUpload({ value, onChange, accept = "image/jpeg,image/png,im
     setError(null);
 
     try {
-      const res = await fetch("/api/uploads/request-url", {
+      /* Build multipart payload */
+      const formData = new FormData();
+      formData.append("file", file);
+
+      /* Include admin auth token so the upload route can verify identity */
+      const headers: Record<string, string> = {};
+      const token = getAuthToken();
+      if (token) {
+        headers["Authorization"] = `Bearer ${token}`;
+      }
+
+      const res = await fetch("/api/uploads/file", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: file.name, size: file.size, contentType: file.type }),
+        headers,
+        body: formData,
+        credentials: "include",
       });
 
-      if (!res.ok) throw new Error("Failed to get upload URL");
-      const { uploadURL, objectPath } = await res.json();
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({ error: "Upload failed" }));
+        throw new Error(body.error || "Upload failed");
+      }
 
-      const uploadRes = await fetch(uploadURL, {
-        method: "PUT",
-        body: file,
-        headers: { "Content-Type": file.type },
-      });
-
-      if (!uploadRes.ok) throw new Error("Failed to upload file");
-
-      onChange(objectPath);
+      const { url } = await res.json();
+      onChange(url);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Upload failed");
     } finally {
@@ -98,9 +131,14 @@ export function ImageUpload({ value, onChange, accept = "image/jpeg,image/png,im
         data-testid="button-upload-image"
       >
         {isUploading ? (
-          <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Uploading...</>
+          <>
+            <Loader2 className="h-4 w-4 mr-2 animate-spin" /> Uploading...
+          </>
         ) : (
-          <><Upload className="h-4 w-4 mr-2" /> {value ? "Change Image" : "Upload Image"}</>
+          <>
+            <Upload className="h-4 w-4 mr-2" />{" "}
+            {value ? "Change Image" : "Upload Image"}
+          </>
         )}
       </Button>
 

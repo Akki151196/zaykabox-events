@@ -3,6 +3,7 @@ import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 import { createServer as createViteServer } from "vite";
 import { registerRoutes } from "./routes";
+import { registerUploadRoutes } from "./uploadRoute";
 import { seed, seedAdminUser, seedKitchenInventory } from "./seed";
 import { setupAuth, registerAuthRoutes } from "./replit_integrations/auth";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
@@ -42,6 +43,7 @@ async function start() {
   registerAuthRoutes(app);
 
   registerRoutes(app);
+  registerUploadRoutes(app);
   registerObjectStorageRoutes(app);
 
   await seed().catch(console.error);
