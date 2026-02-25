@@ -126,4 +126,20 @@
     from { opacity: 0; transform: translateY(20px); }
     to { opacity: 1; transform: translateY(0); }
   }
+
+  /*
+   * Hero carousel progress bar.
+   * Duration is driven by the --hero-interval CSS custom property set inline
+   * on the element, allowing each carousel instance to use its own interval.
+   * The React `key` prop on the element forces a DOM remount — and therefore
+   * restarts this animation — every time the active slide changes.
+   */
+  @keyframes heroProgress {
+    from { width: 0%; }
+    to   { width: 100%; }
+  }
+
+  .hero-progress-bar {
+    animation: heroProgress var(--hero-interval, 5000ms) linear forwards;
+  }
 }
