@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useLocation, Outlet } from "react-router-dom";
-import { Package, MapPin, ShoppingCart, CreditCard, LayoutDashboard, LogOut, Loader2, ShieldAlert, MessageSquare, ImageIcon, PanelLeftClose, PanelLeft, UtensilsCrossed, Megaphone, Ticket, Users, UserCircle, Eye, EyeOff, Gift } from "lucide-react";
+import { Package, MapPin, ShoppingCart, CreditCard, LayoutDashboard, LogOut, Loader2, ShieldAlert, MessageSquare, ImageIcon, PanelLeftClose, PanelLeft, UtensilsCrossed, Megaphone, Ticket, Users, UserCircle, Eye, EyeOff, Gift, Building2, ChefHat, Wallet, Trophy, Radio } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
@@ -20,6 +20,11 @@ const navItems = [
   { href: "/admin/banners", label: "Hero Banners", icon: Megaphone },
   { href: "/admin/promo-banners", label: "Promo Banners", icon: Ticket },
   { href: "/admin/customers", label: "Customers", icon: UserCircle },
+  { href: "/admin/companies", label: "Companies", icon: Building2 },
+  { href: "/admin/kitchen", label: "Kitchen", icon: ChefHat },
+  { href: "/admin/expenses", label: "Expenses", icon: Wallet },
+  { href: "/admin/loyalty", label: "Loyalty", icon: Trophy },
+  { href: "/admin/live-events", label: "Live Events", icon: Radio },
   { href: "/admin/users", label: "Users", icon: Users },
 ];
 

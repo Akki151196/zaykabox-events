@@ -1,7 +1,7 @@
 import type { Express, Request, Response } from "express";
 import { storage } from "./storage";
 import { isAdmin } from "./replit_integrations/auth";
-import { insertTestimonialSchema, insertGalleryItemSchema, insertOrderStatusHistorySchema, insertDailyDishSchema, insertExtraMenuItemSchema, insertBannerSchema, insertPromoBannerSchema, insertSiteSettingSchema, insertComplimentaryDishSchema } from "../shared/schema";
+import { insertTestimonialSchema, insertGalleryItemSchema, insertOrderStatusHistorySchema, insertDailyDishSchema, insertExtraMenuItemSchema, insertBannerSchema, insertPromoBannerSchema, insertSiteSettingSchema, insertComplimentaryDishSchema, insertCompanySchema, insertKitchenInventorySchema, insertKitchenOrderSchema, insertExpenseConfigSchema, insertLoyaltyAccountSchema, insertLiveEventSchema } from "../shared/schema";
 
 export function registerRoutes(app: Express) {
   app.get("/api/public/cities", async (_req: Request, res: Response) => {
@@ -599,5 +599,129 @@ export function registerRoutes(app: Express) {
   app.delete("/api/packages/:id/complimentary-dishes/:dishId", isAdmin, async (req: Request, res: Response) => {
     await storage.unlinkDishFromPackage(Number(req.params.id), Number(req.params.dishId));
     res.status(204).end();
+  });
+
+  // ── Feature 1: Companies ─────────────────────────────────────────────
+  app.get("/api/companies", isAdmin, async (_req, res) => {
+    res.json(await storage.getAllCompanies());
+  });
+  app.post("/api/companies", isAdmin, async (req, res) => {
+    try {
+      const data = insertCompanySchema.parse(req.body);
+      res.status(201).json(await storage.createCompany(data));
+    } catch (e: any) { res.status(400).json({ error: e.message }); }
+  });
+  app.patch("/api/companies/:id", isAdmin, async (req, res) => {
+    try {
+      const data = insertCompanySchema.partial().parse(req.body);
+      const c = await storage.updateCompany(Number(req.params.id), data);
+      if (!c) return res.status(404).json({ error: "Not found" });
+      res.json(c);
+    } catch (e: any) { res.status(400).json({ error: e.message }); }
+  });
+  app.delete("/api/companies/:id", isAdmin, async (req, res) => {
+    await storage.deleteCompany(Number(req.params.id));
+    res.status(204).end();
+  });
+
+  // ── Feature 3: Kitchen Inventory ─────────────────────────────────────
+  app.get("/api/kitchen/inventory", isAdmin, async (_req, res) => {
+    res.json(await storage.getKitchenInventory());
+  });
+  app.post("/api/kitchen/inventory", isAdmin, async (req, res) => {
+    try {
+      const data = insertKitchenInventorySchema.parse(req.body);
+      res.status(201).json(await storage.createKitchenItem(data));
+    } catch (e: any) { res.status(400).json({ error: e.message }); }
+  });
+  app.patch("/api/kitchen/inventory/:id", isAdmin, async (req, res) => {
+    try {
+      const data = insertKitchenInventorySchema.partial().parse(req.body);
+      const item = await storage.updateKitchenItem(Number(req.params.id), data);
+      if (!item) return res.status(404).json({ error: "Not found" });
+      res.json(item);
+    } catch (e: any) { res.status(400).json({ error: e.message }); }
+  });
+  app.delete("/api/kitchen/inventory/:id", isAdmin, async (req, res) => {
+    await storage.deleteKitchenItem(Number(req.params.id));
+    res.status(204).end();
+  });
+  app.get("/api/kitchen/orders", isAdmin, async (_req, res) => {
+    res.json(await storage.getKitchenOrders());
+  });
+  app.post("/api/kitchen/orders", isAdmin, async (req, res) => {
+    try {
+      const data = insertKitchenOrderSchema.parse(req.body);
+      res.status(201).json(await storage.createKitchenOrder(data));
+    } catch (e: any) { res.status(400).json({ error: e.message }); }
+  });
+  app.patch("/api/kitchen/orders/:id", isAdmin, async (req, res) => {
+    try {
+      const data = insertKitchenOrderSchema.partial().parse(req.body);
+      const ko = await storage.updateKitchenOrder(Number(req.params.id), data);
+      if (!ko) return res.status(404).json({ error: "Not found" });
+      res.json(ko);
+    } catch (e: any) { res.status(400).json({ error: e.message }); }
+  });
+
+  // ── Feature 4: Expense Management ────────────────────────────────────
+  app.get("/api/expenses", isAdmin, async (_req, res) => {
+    res.json(await storage.getExpenseConfigs());
+  });
+  app.post("/api/expenses", isAdmin, async (req, res) => {
+    try {
+      const data = insertExpenseConfigSchema.parse(req.body);
+      res.status(201).json(await storage.createExpenseConfig(data));
+    } catch (e: any) { res.status(400).json({ error: e.message }); }
+  });
+  app.patch("/api/expenses/:id", isAdmin, async (req, res) => {
+    try {
+      const data = insertExpenseConfigSchema.partial().parse(req.body);
+      const ec = await storage.updateExpenseConfig(Number(req.params.id), data);
+      if (!ec) return res.status(404).json({ error: "Not found" });
+      res.json(ec);
+    } catch (e: any) { res.status(400).json({ error: e.message }); }
+  });
+  app.delete("/api/expenses/:id", isAdmin, async (req, res) => {
+    await storage.deleteExpenseConfig(Number(req.params.id));
+    res.status(204).end();
+  });
+
+  // ── Feature 5: Loyalty Program ───────────────────────────────────────
+  app.get("/api/loyalty", isAdmin, async (_req, res) => {
+    res.json(await storage.getLoyaltyAccounts());
+  });
+  app.patch("/api/loyalty/:id", isAdmin, async (req, res) => {
+    try {
+      const data = insertLoyaltyAccountSchema.partial().parse(req.body);
+      const la = await storage.updateLoyaltyAccount(Number(req.params.id), data);
+      if (!la) return res.status(404).json({ error: "Not found" });
+      res.json(la);
+    } catch (e: any) { res.status(400).json({ error: e.message }); }
+  });
+
+  // ── Feature 6: Live Events ───────────────────────────────────────────
+  app.get("/api/live-events", isAdmin, async (_req, res) => {
+    res.json(await storage.getLiveEvents());
+  });
+  app.get("/api/live-events/order/:orderId", isAdmin, async (req, res) => {
+    const le = await storage.getLiveEventByOrder(Number(req.params.orderId));
+    if (!le) return res.status(404).json({ error: "Not found" });
+    res.json(le);
+  });
+  app.post("/api/live-events", isAdmin, async (req, res) => {
+    try {
+      const { orderId, ...rest } = req.body;
+      const le = await storage.upsertLiveEvent(Number(orderId), rest);
+      res.status(201).json(le);
+    } catch (e: any) { res.status(400).json({ error: e.message }); }
+  });
+  app.patch("/api/live-events/:id", isAdmin, async (req, res) => {
+    try {
+      const data = insertLiveEventSchema.partial().parse(req.body);
+      const le = await storage.updateLiveEvent(Number(req.params.id), data);
+      if (!le) return res.status(404).json({ error: "Not found" });
+      res.json(le);
+    } catch (e: any) { res.status(400).json({ error: e.message }); }
   });
 }

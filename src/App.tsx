@@ -30,6 +30,11 @@ import AdminUsers from "./pages/admin/AdminUsers";
 import AdminComplimentaryDishes from "./pages/admin/AdminComplimentaryDishes";
 import AdminCustomers from "./pages/admin/AdminCustomers";
 import AdminPromoBanners from "./pages/admin/AdminPromoBanners";
+import AdminCompanies from "./pages/admin/AdminCompanies";
+import AdminKitchen from "./pages/admin/AdminKitchen";
+import AdminExpenses from "./pages/admin/AdminExpenses";
+import AdminLoyalty from "./pages/admin/AdminLoyalty";
+import AdminLiveEvents from "./pages/admin/AdminLiveEvents";
 import MyOrders from "./pages/MyOrders";
 import WhatsAppButton from "@/components/WhatsAppButton";
 import { getAuthToken } from "@/hooks/use-auth";
@@ -117,6 +122,11 @@ const AppContent = () => {
           <Route path="complimentary-dishes" element={<AdminComplimentaryDishes />} />
           <Route path="customers" element={<AdminCustomers />} />
           <Route path="promo-banners" element={<AdminPromoBanners />} />
+          <Route path="companies" element={<AdminCompanies />} />
+          <Route path="kitchen" element={<AdminKitchen />} />
+          <Route path="expenses" element={<AdminExpenses />} />
+          <Route path="loyalty" element={<AdminLoyalty />} />
+          <Route path="live-events" element={<AdminLiveEvents />} />
         </Route>
       </Routes>
     );

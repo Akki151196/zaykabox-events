@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { db } from "./db";
-import { cities, packages, orders, payments, testimonials, galleryItems, orderStatusHistory, dailyDish, extraMenuItems, banners, promoBanners, siteSettings, complimentaryDishes, packageComplimentaryDishes, customers, otpVerifications, customerTokens } from "../shared/schema";
+import { cities, packages, orders, payments, testimonials, galleryItems, orderStatusHistory, dailyDish, extraMenuItems, banners, promoBanners, siteSettings, complimentaryDishes, packageComplimentaryDishes, customers, otpVerifications, customerTokens, companies, kitchenInventory, kitchenOrders, expenseConfig, loyaltyAccounts, liveEvents } from "../shared/schema";
 import type {
   City, InsertCity, Package, InsertPackage, Order, InsertOrder,
   Payment, InsertPayment, Testimonial, InsertTestimonial,
@@ -9,7 +9,13 @@ import type {
   Banner, InsertBanner, SiteSetting,
   ComplimentaryDish, InsertComplimentaryDish,
   Customer,
-  PromoBanner, InsertPromoBanner
+  PromoBanner, InsertPromoBanner,
+  Company, InsertCompany,
+  KitchenInventoryItem, InsertKitchenInventoryItem,
+  KitchenOrder, InsertKitchenOrder,
+  ExpenseConfig, InsertExpenseConfig,
+  LoyaltyAccount, InsertLoyaltyAccount,
+  LiveEvent, InsertLiveEvent
 } from "../shared/schema";
 import { eq, desc, sql, asc, inArray, and } from "drizzle-orm";
 
@@ -517,5 +523,127 @@ export const storage = {
 
   async deleteCustomerToken(token: string): Promise<void> {
     await db.delete(customerTokens).where(eq(customerTokens.token, token));
+  },
+
+  // ── Feature 1: Companies ──────────────────────────────────────────────
+  async getAllCompanies(): Promise<Company[]> {
+    return db.select().from(companies).orderBy(desc(companies.createdAt));
+  },
+  async getCompanyById(id: number): Promise<Company | undefined> {
+    const [c] = await db.select().from(companies).where(eq(companies.id, id));
+    return c;
+  },
+  async createCompany(data: InsertCompany): Promise<Company> {
+    const [c] = await db.insert(companies).values(data).returning();
+    return c;
+  },
+  async updateCompany(id: number, data: Partial<InsertCompany>): Promise<Company | undefined> {
+    const [c] = await db.update(companies).set(data).where(eq(companies.id, id)).returning();
+    return c;
+  },
+  async deleteCompany(id: number): Promise<void> {
+    await db.delete(companies).where(eq(companies.id, id));
+  },
+
+  // ── Feature 3: Kitchen Inventory ─────────────────────────────────────
+  async getKitchenInventory(): Promise<KitchenInventoryItem[]> {
+    return db.select().from(kitchenInventory).orderBy(asc(kitchenInventory.itemName));
+  },
+  async createKitchenItem(data: InsertKitchenInventoryItem): Promise<KitchenInventoryItem> {
+    const [item] = await db.insert(kitchenInventory).values(data).returning();
+    return item;
+  },
+  async updateKitchenItem(id: number, data: Partial<InsertKitchenInventoryItem>): Promise<KitchenInventoryItem | undefined> {
+    const [item] = await db.update(kitchenInventory).set({ ...data, updatedAt: new Date() }).where(eq(kitchenInventory.id, id)).returning();
+    return item;
+  },
+  async deleteKitchenItem(id: number): Promise<void> {
+    await db.delete(kitchenInventory).where(eq(kitchenInventory.id, id));
+  },
+  async getKitchenOrders(): Promise<KitchenOrder[]> {
+    return db.select().from(kitchenOrders).orderBy(desc(kitchenOrders.createdAt));
+  },
+  async createKitchenOrder(data: InsertKitchenOrder): Promise<KitchenOrder> {
+    const [ko] = await db.insert(kitchenOrders).values(data).returning();
+    return ko;
+  },
+  async updateKitchenOrder(id: number, data: Partial<InsertKitchenOrder>): Promise<KitchenOrder | undefined> {
+    const [ko] = await db.update(kitchenOrders).set({ ...data, updatedAt: new Date() }).where(eq(kitchenOrders.id, id)).returning();
+    return ko;
+  },
+
+  // ── Feature 4: Expense Management ────────────────────────────────────
+  async getExpenseConfigs(): Promise<ExpenseConfig[]> {
+    return db.select().from(expenseConfig).orderBy(asc(expenseConfig.department));
+  },
+  async getExpenseConfigsByCompany(companyId: number): Promise<ExpenseConfig[]> {
+    return db.select().from(expenseConfig).where(eq(expenseConfig.companyId, companyId));
+  },
+  async createExpenseConfig(data: InsertExpenseConfig): Promise<ExpenseConfig> {
+    const [ec] = await db.insert(expenseConfig).values(data).returning();
+    return ec;
+  },
+  async updateExpenseConfig(id: number, data: Partial<InsertExpenseConfig>): Promise<ExpenseConfig | undefined> {
+    const [ec] = await db.update(expenseConfig).set({ ...data, updatedAt: new Date() }).where(eq(expenseConfig.id, id)).returning();
+    return ec;
+  },
+  async deleteExpenseConfig(id: number): Promise<void> {
+    await db.delete(expenseConfig).where(eq(expenseConfig.id, id));
+  },
+
+  // ── Feature 5: Loyalty Program ────────────────────────────────────────
+  async getLoyaltyAccounts(): Promise<LoyaltyAccount[]> {
+    return db.select().from(loyaltyAccounts).orderBy(desc(loyaltyAccounts.pointsBalance));
+  },
+  async getLoyaltyByCustomer(customerId: number): Promise<LoyaltyAccount | undefined> {
+    const [la] = await db.select().from(loyaltyAccounts).where(eq(loyaltyAccounts.customerId, customerId));
+    return la;
+  },
+  async getOrCreateLoyaltyAccount(customerId: number): Promise<LoyaltyAccount> {
+    const existing = await this.getLoyaltyByCustomer(customerId);
+    if (existing) return existing;
+    const referralCode = crypto.randomBytes(4).toString("hex").toUpperCase();
+    const [la] = await db.insert(loyaltyAccounts).values({ customerId, referralCode }).returning();
+    return la;
+  },
+  async updateLoyaltyAccount(id: number, data: Partial<InsertLoyaltyAccount>): Promise<LoyaltyAccount | undefined> {
+    const [la] = await db.update(loyaltyAccounts).set({ ...data, updatedAt: new Date() }).where(eq(loyaltyAccounts.id, id)).returning();
+    return la;
+  },
+  async addLoyaltyPoints(customerId: number, points: number, spendAmount: number): Promise<LoyaltyAccount> {
+    const account = await this.getOrCreateLoyaltyAccount(customerId);
+    const newBalance = account.pointsBalance + points;
+    const newSpend = account.totalSpend + spendAmount;
+    const newOrders = account.totalOrders + 1;
+    const tier = newSpend >= 50000 ? "Platinum" : newSpend >= 20000 ? "Gold" : "Silver";
+    const [la] = await db.update(loyaltyAccounts)
+      .set({ pointsBalance: newBalance, totalSpend: newSpend, totalOrders: newOrders, tier, updatedAt: new Date() })
+      .where(eq(loyaltyAccounts.id, account.id)).returning();
+    return la;
+  },
+
+  // ── Feature 6: Live Events ────────────────────────────────────────────
+  async getLiveEvents(): Promise<LiveEvent[]> {
+    return db.select().from(liveEvents).orderBy(desc(liveEvents.updatedAt));
+  },
+  async getLiveEventByOrder(orderId: number): Promise<LiveEvent | undefined> {
+    const [le] = await db.select().from(liveEvents).where(eq(liveEvents.orderId, orderId));
+    return le;
+  },
+  async createLiveEvent(data: InsertLiveEvent): Promise<LiveEvent> {
+    const [le] = await db.insert(liveEvents).values(data).returning();
+    return le;
+  },
+  async updateLiveEvent(id: number, data: Partial<InsertLiveEvent>): Promise<LiveEvent | undefined> {
+    const [le] = await db.update(liveEvents).set({ ...data, updatedAt: new Date() }).where(eq(liveEvents.id, id)).returning();
+    return le;
+  },
+  async upsertLiveEvent(orderId: number, data: Partial<InsertLiveEvent>): Promise<LiveEvent> {
+    const existing = await this.getLiveEventByOrder(orderId);
+    if (existing) {
+      const updated = await this.updateLiveEvent(existing.id, data);
+      return updated!;
+    }
+    return this.createLiveEvent({ orderId, ...data } as InsertLiveEvent);
   },
 };

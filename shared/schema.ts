@@ -189,6 +189,82 @@ export const customers = pgTable("customers", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+// Feature 1: Corporate Companies
+export const companies = pgTable("companies", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 255 }).notNull(),
+  contactName: varchar("contact_name", { length: 200 }),
+  contactPhone: varchar("contact_phone", { length: 20 }),
+  contactEmail: varchar("contact_email", { length: 200 }),
+  monthlyBudget: integer("monthly_budget").default(0),
+  employeeCount: integer("employee_count"),
+  satisfactionAvg: integer("satisfaction_avg").default(0),
+  notes: text("notes"),
+  active: boolean("active").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// Feature 3: Kitchen Inventory
+export const kitchenInventory = pgTable("kitchen_inventory", {
+  id: serial("id").primaryKey(),
+  itemName: varchar("item_name", { length: 255 }).notNull(),
+  quantityAvailable: integer("quantity_available").notNull().default(0),
+  pricePerPerson: integer("price_per_person").notNull().default(0),
+  cuisineType: varchar("cuisine_type", { length: 50 }),
+  prepTimeMinutes: integer("prep_time_minutes").default(30),
+  isVeg: boolean("is_veg").notNull().default(true),
+  active: boolean("active").notNull().default(true),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const kitchenOrders = pgTable("kitchen_orders", {
+  id: serial("id").primaryKey(),
+  orderId: integer("order_id").references(() => orders.id),
+  status: varchar("status", { length: 50 }).notNull().default("pending"),
+  prepStart: timestamp("prep_start"),
+  deliveryTime: timestamp("delivery_time"),
+  qualityScore: integer("quality_score"),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// Feature 4: Expense Management
+export const expenseConfig = pgTable("expense_config", {
+  id: serial("id").primaryKey(),
+  companyId: integer("company_id").references(() => companies.id),
+  department: varchar("department", { length: 100 }).notNull(),
+  monthlyBudget: integer("monthly_budget").notNull().default(0),
+  currentSpend: integer("current_spend").notNull().default(0),
+  alertThreshold: integer("alert_threshold").notNull().default(80),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// Feature 5: Loyalty Program
+export const loyaltyAccounts = pgTable("loyalty_accounts", {
+  id: serial("id").primaryKey(),
+  customerId: integer("customer_id").references(() => customers.id).unique(),
+  pointsBalance: integer("points_balance").notNull().default(0),
+  tier: varchar("tier", { length: 20 }).notNull().default("Silver"),
+  referralCode: varchar("referral_code", { length: 20 }).unique(),
+  totalOrders: integer("total_orders").notNull().default(0),
+  totalSpend: integer("total_spend").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// Feature 6: Live Events
+export const liveEvents = pgTable("live_events", {
+  id: serial("id").primaryKey(),
+  orderId: integer("order_id").references(() => orders.id).unique(),
+  currentStatus: varchar("current_status", { length: 50 }).notNull().default("scheduled"),
+  catererLocation: jsonb("caterer_location"),
+  photos: jsonb("photos").default([]),
+  guestFeedback: text("guest_feedback"),
+  guestRating: integer("guest_rating"),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
 export type SiteSetting = typeof siteSettings.$inferSelect;
 export type InsertSiteSetting = typeof siteSettings.$inferInsert;
 export const insertSiteSettingSchema = createInsertSchema(siteSettings).omit({ id: true });
@@ -235,5 +311,29 @@ export const insertPackageComplimentaryDishSchema = createInsertSchema(packageCo
 export type Customer = typeof customers.$inferSelect;
 export type InsertCustomer = typeof customers.$inferInsert;
 export const insertCustomerSchema = createInsertSchema(customers).omit({ id: true, createdAt: true });
+
+export type Company = typeof companies.$inferSelect;
+export type InsertCompany = typeof companies.$inferInsert;
+export const insertCompanySchema = createInsertSchema(companies).omit({ id: true, createdAt: true });
+
+export type KitchenInventoryItem = typeof kitchenInventory.$inferSelect;
+export type InsertKitchenInventoryItem = typeof kitchenInventory.$inferInsert;
+export const insertKitchenInventorySchema = createInsertSchema(kitchenInventory).omit({ id: true, updatedAt: true });
+
+export type KitchenOrder = typeof kitchenOrders.$inferSelect;
+export type InsertKitchenOrder = typeof kitchenOrders.$inferInsert;
+export const insertKitchenOrderSchema = createInsertSchema(kitchenOrders).omit({ id: true, createdAt: true, updatedAt: true });
+
+export type ExpenseConfig = typeof expenseConfig.$inferSelect;
+export type InsertExpenseConfig = typeof expenseConfig.$inferInsert;
+export const insertExpenseConfigSchema = createInsertSchema(expenseConfig).omit({ id: true, updatedAt: true });
+
+export type LoyaltyAccount = typeof loyaltyAccounts.$inferSelect;
+export type InsertLoyaltyAccount = typeof loyaltyAccounts.$inferInsert;
+export const insertLoyaltyAccountSchema = createInsertSchema(loyaltyAccounts).omit({ id: true, createdAt: true, updatedAt: true });
+
+export type LiveEvent = typeof liveEvents.$inferSelect;
+export type InsertLiveEvent = typeof liveEvents.$inferInsert;
+export const insertLiveEventSchema = createInsertSchema(liveEvents).omit({ id: true, updatedAt: true });
 
 export * from "./models/auth";

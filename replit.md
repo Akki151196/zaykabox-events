@@ -56,6 +56,16 @@ Zayka Box is built as a full-stack application using React 18 with TypeScript an
     - **Customer Management**: Auto-created customer records from orders (`customers` table). Admin customers list at `/admin/customers` with search and order counts.
     - **User Management**: Create, edit, delete users, and assign roles.
 
+### Innovation Features (Own Kitchen Model)
+The platform includes 6 innovation features for the own-kitchen model:
+
+- **Feature 1 – Corporate Companies**: `companies` table with contact info, monthly budget, employee count, satisfaction tracking. Admin manages corporate clients at `/admin/companies`.
+- **Feature 2 – Event Selector**: Already handled by the existing orders/packages system.
+- **Feature 3 – Kitchen Inventory**: `kitchen_inventory` table tracks items (name, qty, price/person, cuisine type, prep time, veg/non-veg). `kitchen_orders` table links kitchen prep jobs to existing orders with status flow (pending→preparing→ready→delivered). Admin page at `/admin/kitchen` with inventory and kitchen orders tabs. Sample data seeded on first run.
+- **Feature 4 – Expense Management**: `expense_config` table tracks department budgets per company (budget, current spend, alert threshold %). Admin page at `/admin/expenses` with visual progress bars and alerts.
+- **Feature 5 – Loyalty Program**: `loyalty_accounts` table per customer with points balance, tier (Silver/Gold/Platinum), referral code, total orders and spend. Tier auto-calculates from spend. Admin page at `/admin/loyalty`.
+- **Feature 6 – Live Events**: `live_events` table with real-time status tracking per order (scheduled→preparing→in_transit→arrived→setup→serving→completed), caterer GPS location, photo gallery, guest feedback and ratings. Admin page at `/admin/live-events`.
+
 ## External Dependencies
 - **Database**: PostgreSQL
 - **ORM**: Drizzle ORM
