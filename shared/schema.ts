@@ -135,6 +135,17 @@ export const banners = pgTable("banners", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+export const promoBanners = pgTable("promo_banners", {
+  id: serial("id").primaryKey(),
+  title: varchar("title", { length: 300 }).notNull(),
+  imageUrl: text("image_url").notNull(),
+  linkUrl: text("link_url"),
+  position: varchar("position", { length: 50 }).notNull().default("after-trust-badges"),
+  active: boolean("active").notNull().default(true),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
 export const dailyDish = pgTable("daily_dish", {
   id: serial("id").primaryKey(),
   name: varchar("name", { length: 200 }).notNull(),
@@ -203,6 +214,8 @@ export type ExtraMenuItem = typeof extraMenuItems.$inferSelect;
 export type InsertExtraMenuItem = typeof extraMenuItems.$inferInsert;
 export type Banner = typeof banners.$inferSelect;
 export type InsertBanner = typeof banners.$inferInsert;
+export type PromoBanner = typeof promoBanners.$inferSelect;
+export type InsertPromoBanner = typeof promoBanners.$inferInsert;
 
 export const insertTestimonialSchema = createInsertSchema(testimonials).omit({ id: true, createdAt: true });
 export const insertGalleryItemSchema = createInsertSchema(galleryItems).omit({ id: true, createdAt: true });
@@ -210,6 +223,7 @@ export const insertOrderStatusHistorySchema = createInsertSchema(orderStatusHist
 export const insertDailyDishSchema = createInsertSchema(dailyDish).omit({ id: true, updatedAt: true });
 export const insertExtraMenuItemSchema = createInsertSchema(extraMenuItems).omit({ id: true });
 export const insertBannerSchema = createInsertSchema(banners).omit({ id: true, createdAt: true });
+export const insertPromoBannerSchema = createInsertSchema(promoBanners).omit({ id: true, createdAt: true });
 
 export type ComplimentaryDish = typeof complimentaryDishes.$inferSelect;
 export type InsertComplimentaryDish = typeof complimentaryDishes.$inferInsert;

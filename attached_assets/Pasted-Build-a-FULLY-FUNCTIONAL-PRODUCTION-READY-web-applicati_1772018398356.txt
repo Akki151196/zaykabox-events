@@ -1,0 +1,103 @@
+Build a FULLY FUNCTIONAL, PRODUCTION-READY web application for Zayka Box catering platform with **OWN KITCHEN MODEL** (no external vendors). Include all 6 innovation features with **COMPLETE DATABASE INTEGRATION**, **EDITABLE ADMIN PANEL**, and **ERROR-FREE TESTING**.
+
+## 🎯 PROJECT SPECIFICATIONS
+
+### **Business Model**: Own kitchen operations (single kitchen initially)
+### **Target Users**: Corporate clients + Internal admin team  
+### **Scale**: Start small, expandable later
+### **Tech Stack**: HTML/CSS/JS Frontend + Flask Backend + PostgreSQL Database
+
+---
+
+## 🏗️ COMPLETE DATABASE SCHEMA (MUST CREATE ALL TABLES)
+
+```sql
+-- 1. COMPANIES & ORDERS (Feature 1 - Analytics)
+CREATE TABLE companies (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    monthly_budget DECIMAL(10,2),
+    employee_count INT,
+    satisfaction_avg DECIMAL(3,2) DEFAULT 0,
+    created_at TIMESTAMP DEFAULT NOW()
+);
+
+CREATE TABLE orders (
+    id SERIAL PRIMARY KEY,
+    company_id INT REFERENCES companies(id),
+    order_date DATE,
+    total_cost DECIMAL(10,2),
+    items JSONB,
+    rating DECIMAL(3,2),
+    feedback TEXT,
+    cuisine_type VARCHAR(50)
+);
+
+-- 2. EVENTS (Feature 2 - Event Selector)
+CREATE TABLE events (
+    id SERIAL PRIMARY KEY,
+    company_id INT REFERENCES companies(id),
+    event_type VARCHAR(100), -- 'birthday', 'corporate', 'wedding', etc.
+    guest_count INT,
+    event_date DATE,
+    service_level VARCHAR(50), -- 'ninja_box', 'buffet', 'live'
+    addons JSONB,
+    total_price DECIMAL(10,2),
+    status VARCHAR(20) DEFAULT 'pending'
+);
+
+-- 3. KITCHEN INVENTORY (Feature 3 - Own Kitchen)
+CREATE TABLE kitchen_inventory (
+    id SERIAL PRIMARY KEY,
+    item_name VARCHAR(255),
+    quantity_available INT,
+    price_per_person DECIMAL(8,2),
+    cuisine_type VARCHAR(50),
+    prep_time_minutes INT
+);
+
+CREATE TABLE kitchen_orders (
+    id SERIAL PRIMARY KEY,
+    event_id INT REFERENCES events(id),
+    status VARCHAR(50) DEFAULT 'pending',
+    prep_start TIMESTAMP,
+    delivery_time TIMESTAMP,
+    quality_score DECIMAL(3,2)
+);
+
+-- 4. EXPENSE MANAGEMENT (Feature 4)
+CREATE TABLE expense_config (
+    id SERIAL PRIMARY KEY,
+    company_id INT REFERENCES companies(id),
+    department VARCHAR(100),
+    monthly_budget DECIMAL(10,2),
+    current_spend DECIMAL(10,2) DEFAULT 0,
+    alert_threshold DECIMAL(10,2) DEFAULT 80
+);
+
+-- 5. LOYALTY PROGRAM (Feature 5)
+CREATE TABLE loyalty_accounts (
+    id SERIAL PRIMARY KEY,
+    company_id INT REFERENCES companies(id),
+    points_balance INT DEFAULT 0,
+    tier VARCHAR(20) DEFAULT 'Silver', -- Silver, Gold, Platinum
+    referral_code VARCHAR(20) UNIQUE,
+    total_orders INT DEFAULT 0
+);
+
+-- 6. LIVE EVENTS (Feature 6)
+CREATE TABLE live_events (
+    id SERIAL PRIMARY KEY,
+    event_id INT REFERENCES events(id),
+    current_status VARCHAR(50),
+    caterer_location JSONB, -- {lat: 19.07, lng: 72.87}
+    photos JSONB,
+    guest_feedback TEXT,
+    updated_at TIMESTAMP DEFAULT NOW()
+);
+
+-- SAMPLE DATA (INSERT AFTER TABLES)
+INSERT INTO kitchen_inventory (item_name, quantity_available, price_per_person, cuisine_type) VALUES
+('Chicken Biryani', 150, 250, 'North Indian'),
+('Paneer Tikka', 80, 220, 'North Indian'),
+('Gulab Jamun', 200, 50, 'Dessert');

@@ -1,7 +1,7 @@
 import type { Express, Request, Response } from "express";
 import { storage } from "./storage";
 import { isAdmin } from "./replit_integrations/auth";
-import { insertTestimonialSchema, insertGalleryItemSchema, insertOrderStatusHistorySchema, insertDailyDishSchema, insertExtraMenuItemSchema, insertBannerSchema, insertSiteSettingSchema, insertComplimentaryDishSchema } from "../shared/schema";
+import { insertTestimonialSchema, insertGalleryItemSchema, insertOrderStatusHistorySchema, insertDailyDishSchema, insertExtraMenuItemSchema, insertBannerSchema, insertPromoBannerSchema, insertSiteSettingSchema, insertComplimentaryDishSchema } from "../shared/schema";
 
 export function registerRoutes(app: Express) {
   app.get("/api/public/cities", async (_req: Request, res: Response) => {
@@ -474,6 +474,42 @@ export function registerRoutes(app: Express) {
 
   app.delete("/api/banners/:id", isAdmin, async (req: Request, res: Response) => {
     await storage.deleteBanner(Number(req.params.id));
+    res.status(204).end();
+  });
+
+  app.get("/api/public/promo-banners", async (_req: Request, res: Response) => {
+    const data = await storage.getActivePromoBanners();
+    res.json(data);
+  });
+
+  app.get("/api/promo-banners", isAdmin, async (_req: Request, res: Response) => {
+    const data = await storage.getPromoBanners();
+    res.json(data);
+  });
+
+  app.post("/api/promo-banners", isAdmin, async (req: Request, res: Response) => {
+    try {
+      const parsed = insertPromoBannerSchema.parse(req.body);
+      const banner = await storage.createPromoBanner(parsed);
+      res.status(201).json(banner);
+    } catch (e: any) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+
+  app.patch("/api/promo-banners/:id", isAdmin, async (req: Request, res: Response) => {
+    try {
+      const parsed = insertPromoBannerSchema.partial().parse(req.body);
+      const banner = await storage.updatePromoBanner(Number(req.params.id), parsed);
+      if (!banner) return res.status(404).json({ error: "Not found" });
+      res.json(banner);
+    } catch (e: any) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+
+  app.delete("/api/promo-banners/:id", isAdmin, async (req: Request, res: Response) => {
+    await storage.deletePromoBanner(Number(req.params.id));
     res.status(204).end();
   });
 

@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { db } from "./db";
-import { cities, packages, orders, payments, testimonials, galleryItems, orderStatusHistory, dailyDish, extraMenuItems, banners, siteSettings, complimentaryDishes, packageComplimentaryDishes, customers, otpVerifications, customerTokens } from "../shared/schema";
+import { cities, packages, orders, payments, testimonials, galleryItems, orderStatusHistory, dailyDish, extraMenuItems, banners, promoBanners, siteSettings, complimentaryDishes, packageComplimentaryDishes, customers, otpVerifications, customerTokens } from "../shared/schema";
 import type {
   City, InsertCity, Package, InsertPackage, Order, InsertOrder,
   Payment, InsertPayment, Testimonial, InsertTestimonial,
@@ -8,7 +8,8 @@ import type {
   DailyDish, InsertDailyDish, ExtraMenuItem, InsertExtraMenuItem,
   Banner, InsertBanner, SiteSetting,
   ComplimentaryDish, InsertComplimentaryDish,
-  Customer
+  Customer,
+  PromoBanner, InsertPromoBanner
 } from "../shared/schema";
 import { eq, desc, sql, asc, inArray, and } from "drizzle-orm";
 
@@ -279,6 +280,24 @@ export const storage = {
   },
   async deleteBanner(id: number): Promise<void> {
     await db.delete(banners).where(eq(banners.id, id));
+  },
+
+  async getPromoBanners(): Promise<PromoBanner[]> {
+    return db.select().from(promoBanners).orderBy(asc(promoBanners.sortOrder), desc(promoBanners.createdAt));
+  },
+  async getActivePromoBanners(): Promise<PromoBanner[]> {
+    return db.select().from(promoBanners).where(eq(promoBanners.active, true)).orderBy(asc(promoBanners.sortOrder));
+  },
+  async createPromoBanner(data: InsertPromoBanner): Promise<PromoBanner> {
+    const [banner] = await db.insert(promoBanners).values(data).returning();
+    return banner;
+  },
+  async updatePromoBanner(id: number, data: Partial<InsertPromoBanner>): Promise<PromoBanner | undefined> {
+    const [banner] = await db.update(promoBanners).set(data).where(eq(promoBanners.id, id)).returning();
+    return banner;
+  },
+  async deletePromoBanner(id: number): Promise<void> {
+    await db.delete(promoBanners).where(eq(promoBanners.id, id));
   },
 
   async getSiteSettings(): Promise<SiteSetting[]> {

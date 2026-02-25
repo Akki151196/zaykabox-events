@@ -138,8 +138,10 @@ export async function seed() {
 }
 
 export async function seedAdminUser() {
-  const [existing] = await db.select().from(users).where(eq(users.username, "admin"));
-  if (existing) return;
+  const [existingByUsername] = await db.select().from(users).where(eq(users.username, "admin"));
+  if (existingByUsername) return;
+  const [existingByEmail] = await db.select().from(users).where(eq(users.email, "admin@zaykabox.com"));
+  if (existingByEmail) return;
 
   const hashedPassword = await bcrypt.hash("ZaykaAdmin@2026", 10);
   await db.insert(users).values({
