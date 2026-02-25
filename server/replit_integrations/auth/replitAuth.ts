@@ -96,7 +96,7 @@ export async function setupAuth(app: Express) {
         return res.status(400).json({ message: "Username and password are required" });
       }
 
-      const user = await authStorage.getUserByUsername(username);
+      const user = await authStorage.getUserByUsernameOrEmail(username);
       if (!user || !user.password) {
         return res.status(401).json({ message: "Invalid username or password" });
       }
