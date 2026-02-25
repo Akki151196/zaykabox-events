@@ -134,19 +134,20 @@ export async function seed() {
     },
   ]);
 
-  // Seed kitchen inventory sample data
-  const existingKitchen = await db.select().from(kitchenInventory);
-  if (existingKitchen.length === 0) {
-    await db.insert(kitchenInventory).values([
-      { itemName: "Chicken Biryani", quantityAvailable: 150, pricePerPerson: 250, cuisineType: "North Indian", prepTimeMinutes: 45, isVeg: false, active: true },
-      { itemName: "Paneer Tikka", quantityAvailable: 80, pricePerPerson: 220, cuisineType: "North Indian", prepTimeMinutes: 30, isVeg: true, active: true },
-      { itemName: "Gulab Jamun", quantityAvailable: 200, pricePerPerson: 50, cuisineType: "Dessert", prepTimeMinutes: 15, isVeg: true, active: true },
-      { itemName: "Dal Makhani", quantityAvailable: 120, pricePerPerson: 180, cuisineType: "North Indian", prepTimeMinutes: 35, isVeg: true, active: true },
-      { itemName: "Panner Butter Masala", quantityAvailable: 100, pricePerPerson: 200, cuisineType: "North Indian", prepTimeMinutes: 30, isVeg: true, active: true },
-    ]);
-  }
-
   console.log("Database seeded successfully");
+}
+
+export async function seedKitchenInventory() {
+  const existingKitchen = await db.select().from(kitchenInventory);
+  if (existingKitchen.length > 0) return;
+  await db.insert(kitchenInventory).values([
+    { itemName: "Chicken Biryani", quantityAvailable: 150, pricePerPerson: 250, cuisineType: "North Indian", prepTimeMinutes: 45, isVeg: false, active: true },
+    { itemName: "Paneer Tikka", quantityAvailable: 80, pricePerPerson: 220, cuisineType: "North Indian", prepTimeMinutes: 30, isVeg: true, active: true },
+    { itemName: "Gulab Jamun", quantityAvailable: 200, pricePerPerson: 50, cuisineType: "Dessert", prepTimeMinutes: 15, isVeg: true, active: true },
+    { itemName: "Dal Makhani", quantityAvailable: 120, pricePerPerson: 180, cuisineType: "North Indian", prepTimeMinutes: 35, isVeg: true, active: true },
+    { itemName: "Paneer Butter Masala", quantityAvailable: 100, pricePerPerson: 200, cuisineType: "North Indian", prepTimeMinutes: 30, isVeg: true, active: true },
+  ]);
+  console.log("Kitchen inventory seeded successfully");
 }
 
 export async function seedAdminUser() {

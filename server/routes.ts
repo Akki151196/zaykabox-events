@@ -3,6 +3,12 @@ import { storage } from "./storage";
 import { isAdmin } from "./replit_integrations/auth";
 import { insertTestimonialSchema, insertGalleryItemSchema, insertOrderStatusHistorySchema, insertDailyDishSchema, insertExtraMenuItemSchema, insertBannerSchema, insertPromoBannerSchema, insertSiteSettingSchema, insertComplimentaryDishSchema, insertCompanySchema, insertKitchenInventorySchema, insertKitchenOrderSchema, insertExpenseConfigSchema, insertLoyaltyAccountSchema, insertLiveEventSchema } from "../shared/schema";
 
+const isDev = process.env.NODE_ENV !== "production";
+function serverError(res: Response, e: any, message = "Internal server error") {
+  console.error(e);
+  res.status(500).json({ error: isDev ? (e?.message ?? message) : message });
+}
+
 export function registerRoutes(app: Express) {
   app.get("/api/public/cities", async (_req: Request, res: Response) => {
     const data = await storage.getActiveCities();
@@ -76,9 +82,14 @@ export function registerRoutes(app: Express) {
       }
       const { otpCode } = await storage.createOtp(normalized);
       console.log(`[OTP] Code for ${normalized}: ${otpCode}`);
-      res.json({ success: true, message: "OTP sent successfully", debug_otp: otpCode });
+      const isDev = process.env.NODE_ENV !== "production";
+      res.json({
+        success: true,
+        message: "OTP sent successfully",
+        ...(isDev && { debug_otp: otpCode }),
+      });
     } catch (e: any) {
-      res.status(500).json({ error: e.message });
+      serverError(res, e);
     }
   });
 
@@ -101,7 +112,7 @@ export function registerRoutes(app: Express) {
       const token = await storage.createCustomerToken(normalized);
       res.json({ success: true, token, customer });
     } catch (e: any) {
-      res.status(500).json({ error: e.message });
+      serverError(res, e);
     }
   });
 
@@ -118,7 +129,7 @@ export function registerRoutes(app: Express) {
       }
       res.json(customer);
     } catch (e: any) {
-      res.status(500).json({ error: e.message });
+      serverError(res, e);
     }
   });
 
@@ -130,7 +141,7 @@ export function registerRoutes(app: Express) {
       }
       res.json({ success: true });
     } catch (e: any) {
-      res.status(500).json({ error: e.message });
+      serverError(res, e);
     }
   });
 
@@ -147,7 +158,7 @@ export function registerRoutes(app: Express) {
       const customerOrders = await storage.getCustomerOrders(tokenCustomer.phone);
       res.json({ customer: tokenCustomer, orders: customerOrders });
     } catch (e: any) {
-      res.status(500).json({ error: e.message });
+      serverError(res, e);
     }
   });
 
@@ -359,7 +370,7 @@ export function registerRoutes(app: Express) {
       const stats = await storage.getStats();
       res.json(stats);
     } catch (e: any) {
-      res.status(500).json({ error: e.message });
+      serverError(res, e);
     }
   });
 
