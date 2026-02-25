@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { useEvent } from "@/contexts/EventContext";
 import { Button } from "@/components/ui/button";
+import { SafeImage } from "@/components/SafeImage";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -453,7 +454,7 @@ const Checkout = () => {
                 <>
                   <div className="flex gap-3">
                     {pkg.image ? (
-                      <img src={pkg.image} alt={pkg.name} className="w-20 h-20 rounded-lg object-cover" />
+                      <SafeImage src={pkg.image} alt={pkg.name} className="w-20 h-20 rounded-lg object-cover" />
                     ) : (
                       <div className="w-20 h-20 rounded-lg bg-gradient-to-br from-orange-50 to-red-50 flex items-center justify-center">
                         <span className="text-2xl">🍽️</span>

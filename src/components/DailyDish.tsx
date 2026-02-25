@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Leaf, Drumstick, Gift, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { SafeImage } from "@/components/SafeImage";
 
 const DailyDish = () => {
   const { data: dish, isLoading } = useQuery<any>({
@@ -28,7 +29,7 @@ const DailyDish = () => {
           <div className="flex flex-col md:flex-row">
             {dish.image ? (
               <div className="md:w-2/5 h-48 md:h-auto">
-                <img
+                <SafeImage
                   src={dish.image}
                   alt={dish.name}
                   className="w-full h-full object-cover"

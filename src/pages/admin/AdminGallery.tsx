@@ -4,6 +4,7 @@ import { apiRequest } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ImageUpload } from "@/components/ImageUpload";
+import { SafeImage } from "@/components/SafeImage";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -142,7 +143,7 @@ const AdminGallery = () => {
           <div key={g.id} className={`bg-background rounded-2xl border border-border overflow-hidden ${!g.active ? "opacity-60" : ""}`} data-testid={`card-gallery-${g.id}`}>
             <div className="h-48 w-full overflow-hidden bg-muted relative">
               {g.imageUrl ? (
-                <img src={g.imageUrl} alt={g.caption || "Gallery image"} className="h-full w-full object-cover" data-testid={`img-gallery-${g.id}`} />
+                <SafeImage src={g.imageUrl} alt={g.caption || "Gallery image"} className="h-full w-full object-cover" data-testid={`img-gallery-${g.id}`} />
               ) : (
                 <div className="h-full w-full flex items-center justify-center">
                   <Image className="h-12 w-12 text-muted-foreground" />

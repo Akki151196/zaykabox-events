@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import heroImg from "@/assets/hero-catering.jpg";
 import type { Banner } from "../../shared/schema";
+import { SafeImage } from "@/components/SafeImage";
 
 const CYCLE_INTERVAL = 6000;
 
@@ -90,7 +91,7 @@ const HeroSection = () => {
           key={b.id}
           className={`absolute inset-0 transition-opacity duration-700 ${i === currentIndex ? "opacity-100" : "opacity-0 pointer-events-none"}`}
         >
-          <img src={b.imageUrl} alt={b.title} className="w-full h-full object-cover" />
+          <SafeImage src={b.imageUrl} alt={b.title} className="w-full h-full object-cover" loading="eager" />
           <div className="absolute inset-0 bg-gradient-to-r from-foreground/90 via-foreground/70 to-foreground/30" />
         </div>
       ))}

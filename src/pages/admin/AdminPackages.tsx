@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SafeImage } from "@/components/SafeImage";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -417,7 +418,7 @@ const AdminPackages = () => {
           <div key={pkg.id} className={`bg-background rounded-2xl border border-border overflow-hidden ${!pkg.active ? "opacity-60" : ""}`} data-testid={`card-package-${pkg.id}`}>
             {pkg.image && (
               <div className="h-40 w-full overflow-hidden">
-                <img src={pkg.image} alt={pkg.name} className="w-full h-full object-cover" />
+                <SafeImage src={pkg.image} alt={pkg.name} className="w-full h-full object-cover" />
               </div>
             )}
             <div className="p-6">

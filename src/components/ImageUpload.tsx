@@ -1,6 +1,7 @@
 import { useState, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Upload, X, Loader2 } from "lucide-react";
+import { SafeImage } from "@/components/SafeImage";
 
 interface ImageUploadProps {
   value: string;
@@ -72,11 +73,10 @@ export function ImageUpload({ value, onChange, accept = "image/jpeg,image/png,im
 
       {value ? (
         <div className="relative w-full h-32 rounded-lg overflow-hidden border border-border bg-muted">
-          <img
+          <SafeImage
             src={value}
             alt="Preview"
             className="w-full h-full object-cover"
-            onError={(e) => { e.currentTarget.src = ""; e.currentTarget.alt = "Image load error"; }}
           />
           <button
             type="button"

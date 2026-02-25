@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
+import { SafeImage } from "@/components/SafeImage";
 
 const DEFAULT_STATS = [
   { key: "events_served", label: "Events Served", value: "500+" },
@@ -84,7 +85,7 @@ function GallerySection() {
                 className="group relative rounded-md overflow-hidden aspect-[4/3]"
                 data-testid={`gallery-item-${item.id}`}
               >
-                <img
+                <SafeImage
                   src={item.imageUrl}
                   alt={item.caption || "Event photo"}
                   className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"

@@ -1,6 +1,7 @@
 import type { Express, Request, Response } from "express";
 import { storage } from "./storage";
 import { isAdmin } from "./replit_integrations/auth";
+import { validateImageUrls } from "./imageValidation";
 import { insertTestimonialSchema, insertGalleryItemSchema, insertOrderStatusHistorySchema, insertDailyDishSchema, insertExtraMenuItemSchema, insertBannerSchema, insertPromoBannerSchema, insertSiteSettingSchema, insertComplimentaryDishSchema, insertCompanySchema, insertKitchenInventorySchema, insertKitchenOrderSchema, insertExpenseConfigSchema, insertLoyaltyAccountSchema, insertLiveEventSchema } from "../shared/schema";
 
 const isDev = process.env.NODE_ENV !== "production";
@@ -205,6 +206,8 @@ export function registerRoutes(app: Express) {
 
   app.post("/api/packages", isAdmin, async (req: Request, res: Response) => {
     try {
+      const imgError = validateImageUrls({ image: req.body.image });
+      if (imgError) return res.status(400).json({ error: imgError });
       const pkg = await storage.createPackage(req.body);
       res.status(201).json(pkg);
     } catch (e: any) {
@@ -213,6 +216,8 @@ export function registerRoutes(app: Express) {
   });
 
   app.patch("/api/packages/:id", isAdmin, async (req: Request, res: Response) => {
+    const imgError = validateImageUrls({ image: req.body.image });
+    if (imgError) return res.status(400).json({ error: imgError });
     const pkg = await storage.updatePackage(Number(req.params.id), req.body);
     if (!pkg) return res.status(404).json({ error: "Not found" });
     res.json(pkg);
@@ -310,6 +315,8 @@ export function registerRoutes(app: Express) {
 
   app.post("/api/testimonials", isAdmin, async (req: Request, res: Response) => {
     try {
+      const imgError = validateImageUrls({ clientImage: req.body.clientImage });
+      if (imgError) return res.status(400).json({ error: imgError });
       const parsed = insertTestimonialSchema.parse(req.body);
       const t = await storage.createTestimonial(parsed);
       res.status(201).json(t);
@@ -320,6 +327,8 @@ export function registerRoutes(app: Express) {
 
   app.patch("/api/testimonials/:id", isAdmin, async (req: Request, res: Response) => {
     try {
+      const imgError = validateImageUrls({ clientImage: req.body.clientImage });
+      if (imgError) return res.status(400).json({ error: imgError });
       const parsed = insertTestimonialSchema.partial().parse(req.body);
       const t = await storage.updateTestimonial(Number(req.params.id), parsed);
       if (!t) return res.status(404).json({ error: "Not found" });
@@ -341,6 +350,8 @@ export function registerRoutes(app: Express) {
 
   app.post("/api/gallery", isAdmin, async (req: Request, res: Response) => {
     try {
+      const imgError = validateImageUrls({ imageUrl: req.body.imageUrl });
+      if (imgError) return res.status(400).json({ error: imgError });
       const parsed = insertGalleryItemSchema.parse(req.body);
       const g = await storage.createGalleryItem(parsed);
       res.status(201).json(g);
@@ -351,6 +362,8 @@ export function registerRoutes(app: Express) {
 
   app.patch("/api/gallery/:id", isAdmin, async (req: Request, res: Response) => {
     try {
+      const imgError = validateImageUrls({ imageUrl: req.body.imageUrl });
+      if (imgError) return res.status(400).json({ error: imgError });
       const parsed = insertGalleryItemSchema.partial().parse(req.body);
       const g = await storage.updateGalleryItem(Number(req.params.id), parsed);
       if (!g) return res.status(404).json({ error: "Not found" });
@@ -408,6 +421,8 @@ export function registerRoutes(app: Express) {
 
   app.post("/api/daily-dish", isAdmin, async (req: Request, res: Response) => {
     try {
+      const imgError = validateImageUrls({ image: req.body.image });
+      if (imgError) return res.status(400).json({ error: imgError });
       const parsed = insertDailyDishSchema.parse(req.body);
       const dish = await storage.upsertDailyDish(parsed);
       res.json(dish);
@@ -464,6 +479,8 @@ export function registerRoutes(app: Express) {
 
   app.post("/api/banners", isAdmin, async (req: Request, res: Response) => {
     try {
+      const imgError = validateImageUrls({ imageUrl: req.body.imageUrl });
+      if (imgError) return res.status(400).json({ error: imgError });
       const parsed = insertBannerSchema.parse(req.body);
       const banner = await storage.createBanner(parsed);
       res.status(201).json(banner);
@@ -474,6 +491,8 @@ export function registerRoutes(app: Express) {
 
   app.patch("/api/banners/:id", isAdmin, async (req: Request, res: Response) => {
     try {
+      const imgError = validateImageUrls({ imageUrl: req.body.imageUrl });
+      if (imgError) return res.status(400).json({ error: imgError });
       const parsed = insertBannerSchema.partial().parse(req.body);
       const banner = await storage.updateBanner(Number(req.params.id), parsed);
       if (!banner) return res.status(404).json({ error: "Not found" });
@@ -500,6 +519,8 @@ export function registerRoutes(app: Express) {
 
   app.post("/api/promo-banners", isAdmin, async (req: Request, res: Response) => {
     try {
+      const imgError = validateImageUrls({ imageUrl: req.body.imageUrl });
+      if (imgError) return res.status(400).json({ error: imgError });
       const parsed = insertPromoBannerSchema.parse(req.body);
       const banner = await storage.createPromoBanner(parsed);
       res.status(201).json(banner);
@@ -510,6 +531,8 @@ export function registerRoutes(app: Express) {
 
   app.patch("/api/promo-banners/:id", isAdmin, async (req: Request, res: Response) => {
     try {
+      const imgError = validateImageUrls({ imageUrl: req.body.imageUrl });
+      if (imgError) return res.status(400).json({ error: imgError });
       const parsed = insertPromoBannerSchema.partial().parse(req.body);
       const banner = await storage.updatePromoBanner(Number(req.params.id), parsed);
       if (!banner) return res.status(404).json({ error: "Not found" });

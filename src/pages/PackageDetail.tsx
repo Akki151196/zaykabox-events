@@ -3,6 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { useEvent } from "@/contexts/EventContext";
 import { Button } from "@/components/ui/button";
+import { SafeImage } from "@/components/SafeImage";
 import { Slider } from "@/components/ui/slider";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -136,7 +137,7 @@ const PackageDetail = () => {
           <div className="lg:col-span-3 space-y-8 pb-24 lg:pb-0">
             <div className="relative rounded-2xl overflow-hidden h-72 md:h-96">
               {pkg.image ? (
-                <img src={pkg.image} alt={pkg.name} className="w-full h-full object-cover" />
+                <SafeImage src={pkg.image} alt={pkg.name} className="w-full h-full object-cover" />
               ) : (
                 <div className="w-full h-full bg-gradient-to-br from-orange-50 to-red-50 flex items-center justify-center">
                   <span className="text-6xl">🍽️</span>
@@ -465,7 +466,7 @@ const PackageDetail = () => {
                         data-testid={`button-select-dish-${dish.id}`}
                       >
                         {dish.imageUrl ? (
-                          <img
+                          <SafeImage
                             src={dish.imageUrl}
                             alt={dish.name}
                             className="h-12 w-12 rounded-lg object-cover flex-shrink-0"

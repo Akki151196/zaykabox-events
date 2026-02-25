@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { Users, Leaf, Drumstick, Crown, Award, Medal, ArrowRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { SafeImage } from "@/components/SafeImage";
 
 const tierConfig: Record<string, { label: string; icon: any; bg: string; text: string }> = {
   silver: { label: "Silver", icon: Medal, bg: "bg-gray-100", text: "text-gray-700" },
@@ -25,7 +26,7 @@ const PackageCard = ({ pkg }: { pkg: any }) => {
     >
       <div className="relative h-52 overflow-hidden">
         {pkg.image ? (
-          <img
+          <SafeImage
             src={pkg.image}
             alt={pkg.name}
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"

@@ -4,6 +4,7 @@ import { apiRequest } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ImageUpload } from "@/components/ImageUpload";
+import { SafeImage } from "@/components/SafeImage";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -186,7 +187,7 @@ const AdminTestimonials = () => {
                 <div className="flex items-center gap-3 min-w-0">
                   {t.clientImage && (
                     <div className="h-12 w-12 rounded-full overflow-hidden flex-shrink-0 border border-border">
-                      <img src={t.clientImage} alt={t.clientName} className="h-full w-full object-cover" />
+                      <SafeImage src={t.clientImage} alt={t.clientName} className="h-full w-full object-cover" />
                     </div>
                   )}
                   <div className="min-w-0">

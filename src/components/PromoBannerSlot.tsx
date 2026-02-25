@@ -1,5 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
+import { SafeImage } from "@/components/SafeImage";
+import { sanitizeLinkUrl } from "@/lib/imageUtils";
 
 interface PromoBanner {
   id: number;
@@ -24,8 +26,9 @@ const PromoBannerSlot = ({ position }: { position: string }) => {
       <div className="container">
         <div className={`grid gap-4 ${banners.length === 1 ? "grid-cols-1" : banners.length === 2 ? "grid-cols-1 md:grid-cols-2" : "grid-cols-1 md:grid-cols-2 lg:grid-cols-3"}`}>
           {banners.map((banner) => {
+            const safeLink = sanitizeLinkUrl(banner.linkUrl);
             const image = (
-              <img
+              <SafeImage
                 src={banner.imageUrl}
                 alt={banner.title}
                 className="w-full h-auto rounded-xl shadow-sm hover:shadow-md transition-shadow object-cover"
@@ -33,16 +36,16 @@ const PromoBannerSlot = ({ position }: { position: string }) => {
               />
             );
 
-            if (banner.linkUrl) {
-              if (banner.linkUrl.startsWith("http")) {
+            if (safeLink) {
+              if (safeLink.startsWith("http")) {
                 return (
-                  <a key={banner.id} href={banner.linkUrl} target="_blank" rel="noopener noreferrer" className="block">
+                  <a key={banner.id} href={safeLink} target="_blank" rel="noopener noreferrer" className="block">
                     {image}
                   </a>
                 );
               }
               return (
-                <Link key={banner.id} to={banner.linkUrl} className="block">
+                <Link key={banner.id} to={safeLink} className="block">
                   {image}
                 </Link>
               );

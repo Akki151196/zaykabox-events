@@ -33,6 +33,9 @@ Zayka Box is built as a full-stack application using React 18 with TypeScript an
     - **Pricing & Customization**: Supports guest-range-based pricing (price slabs), customizable menus with extra dishes, and real-time cost calculation including GST, add-ons, and service fees.
     - **Order Tracking**: Implements a 6-step order tracking system with status history visualization for customers.
     - **Admin Management**: Comprehensive CRUD operations for packages, orders, payments, testimonials, gallery items, extra menu items, banners, and daily dishes. Includes features like package duplication, availability toggles, and data export.
+    - **Image URL Security**: All image URLs validated before saving to DB (HTTPS-only, blocks javascript:/data:/blob:/vbscript: schemes, SSRF prevention via private IP blocklist). Client-side: `src/lib/imageUtils.ts` exports `isValidImageUrl`, `sanitizeImageUrl`, `sanitizeLinkUrl`. Server-side: `server/imageValidation.ts` validates all POST/PATCH routes that accept image fields (packages, testimonials, gallery, daily-dish, banners, promo-banners).
+    - **SafeImage Component**: `src/components/SafeImage.tsx` — drop-in `<img>` replacement used across all components. Features: URL sanitisation, skeleton loading state, graceful fallback (ImageIcon placeholder), lazy loading by default, `console.error` logging of broken URLs with timestamp for monitoring. Replaces all bare `<img>` tags site-wide.
+    - **Static Package Images**: Default package photos stored in both `src/assets/` (for Vite imports) and `public/assets/` (served at `/assets/*.jpg` URL path by dev server and production build).
 
 ### Feature Specifications
 - **Customer Features**:
