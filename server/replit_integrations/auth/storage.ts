@@ -1,6 +1,30 @@
-import { users, type User, type UpsertUser } from "@shared/models/auth";
-import { db } from "../../db";
-import { eq, or } from "drizzle-orm";
+import { sheetsClient } from "../../sheetsClient";
+import bcrypt from "bcryptjs";
+import crypto from "crypto";
+
+export interface User {
+  id: string;
+  username: string;
+  password: string;
+  email: string;
+  firstName: string | null;
+  lastName: string | null;
+  profileImageUrl: string | null;
+  role: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface UpsertUser {
+  id: string;
+  username: string;
+  password?: string;
+  email?: string;
+  firstName?: string;
+  lastName?: string;
+  profileImageUrl?: string;
+  role?: string;
+}
 
 export interface IAuthStorage {
   getUser(id: string): Promise<User | undefined>;
@@ -12,60 +36,76 @@ export interface IAuthStorage {
   deleteUser(id: string): Promise<void>;
 }
 
+function rowToUser(row: Record<string, any>): User {
+  return {
+    id: String(row.id),
+    username: row.username || "",
+    password: row.password || "",
+    email: row.email || "",
+    firstName: row.firstName || null,
+    lastName: row.lastName || null,
+    profileImageUrl: row.profileImageUrl || null,
+    role: row.role || "user",
+    createdAt: row.createdAt ? new Date(row.createdAt) : new Date(),
+    updatedAt: row.updatedAt ? new Date(row.updatedAt) : new Date(),
+  };
+}
+
 class AuthStorage implements IAuthStorage {
   async getUser(id: string): Promise<User | undefined> {
-    const [user] = await db.select().from(users).where(eq(users.id, id));
-    return user;
+    const row = await sheetsClient.findOneBy("Users", "id", id);
+    return row ? rowToUser(row) : undefined;
   }
 
   async getUserByUsername(username: string): Promise<User | undefined> {
-    const [user] = await db.select().from(users).where(eq(users.username, username));
-    return user;
+    const row = await sheetsClient.findOneBy("Users", "username", username);
+    return row ? rowToUser(row) : undefined;
   }
 
-  /**
-   * Look up a user by username OR email in a single query.
-   * This lets admins sign in with either their chosen username or their
-   * registered email address — whichever they remember at login time.
-   */
   async getUserByUsernameOrEmail(credential: string): Promise<User | undefined> {
-    const [user] = await db
-      .select()
-      .from(users)
-      .where(or(eq(users.username, credential), eq(users.email, credential)));
-    return user;
+    const rows = await sheetsClient.getAll("Users");
+    const row = rows.find(
+      r => r.username === credential || r.email === credential
+    );
+    return row ? rowToUser(row) : undefined;
   }
 
   async upsertUser(userData: UpsertUser): Promise<User> {
-    const [user] = await db
-      .insert(users)
-      .values(userData)
-      .onConflictDoUpdate({
-        target: users.id,
-        set: {
+    if (userData.id) {
+      const existing = await this.getUser(userData.id);
+      if (existing) {
+        const updated = await sheetsClient.update("Users", userData.id, {
           ...userData,
-          updatedAt: new Date(),
-        },
-      })
-      .returning();
-    return user;
+          updatedAt: new Date().toISOString(),
+        });
+        return rowToUser(updated!);
+      }
+    }
+    const id = userData.id || crypto.randomUUID();
+    const row = await sheetsClient.append("Users", {
+      ...userData,
+      id,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }, false);
+    return rowToUser(row);
   }
 
   async getAllUsers(): Promise<User[]> {
-    return db.select().from(users);
+    const rows = await sheetsClient.getAll("Users");
+    return rows.map(rowToUser);
   }
 
   async updateUserRole(id: string, role: string): Promise<User | undefined> {
-    const [user] = await db
-      .update(users)
-      .set({ role, updatedAt: new Date() })
-      .where(eq(users.id, id))
-      .returning();
-    return user;
+    const updated = await sheetsClient.update("Users", id, {
+      role,
+      updatedAt: new Date().toISOString(),
+    });
+    return updated ? rowToUser(updated) : undefined;
   }
 
   async deleteUser(id: string): Promise<void> {
-    await db.delete(users).where(eq(users.id, id));
+    await sheetsClient.remove("Users", id);
   }
 }
 

@@ -1,11 +1,10 @@
-import { db } from "./db";
-import { cities, packages, kitchenInventory } from "../shared/schema";
-import { users } from "../shared/models/auth";
+import { sheetsClient } from "./sheetsClient";
+import { authStorage } from "./replit_integrations/auth/storage";
 import bcrypt from "bcryptjs";
-import { eq } from "drizzle-orm";
+import crypto from "crypto";
 
 export async function seed() {
-  const existingCities = await db.select().from(cities);
+  const existingCities = await sheetsClient.getAll("Cities");
   if (existingCities.length > 0) return;
 
   const cityData = [
@@ -17,10 +16,14 @@ export async function seed() {
     { name: "Pune", slug: "pune", active: true },
   ];
 
-  const insertedCities = await db.insert(cities).values(cityData).returning();
+  const insertedCities = [];
+  for (const c of cityData) {
+    const inserted = await sheetsClient.append("Cities", c);
+    insertedCities.push(inserted);
+  }
   const delhiId = insertedCities.find(c => c.slug === "delhi")!.id;
 
-  await db.insert(packages).values([
+  const packageData = [
     {
       name: "Royal Wedding Feast",
       description: "A grand vegetarian spread perfect for wedding celebrations with traditional North Indian flavors.",
@@ -132,38 +135,52 @@ export async function seed() {
       deliveryFee: 500,
       active: true,
     },
-  ]);
+  ];
 
-  console.log("Database seeded successfully");
+  for (const pkg of packageData) {
+    await sheetsClient.append("Packages", pkg);
+  }
+
+  console.log("Google Sheets seeded successfully");
 }
 
 export async function seedKitchenInventory() {
-  const existingKitchen = await db.select().from(kitchenInventory);
+  const existingKitchen = await sheetsClient.getAll("KitchenInventory");
   if (existingKitchen.length > 0) return;
-  await db.insert(kitchenInventory).values([
+
+  const items = [
     { itemName: "Chicken Biryani", quantityAvailable: 150, pricePerPerson: 250, cuisineType: "North Indian", prepTimeMinutes: 45, isVeg: false, active: true },
     { itemName: "Paneer Tikka", quantityAvailable: 80, pricePerPerson: 220, cuisineType: "North Indian", prepTimeMinutes: 30, isVeg: true, active: true },
     { itemName: "Gulab Jamun", quantityAvailable: 200, pricePerPerson: 50, cuisineType: "Dessert", prepTimeMinutes: 15, isVeg: true, active: true },
     { itemName: "Dal Makhani", quantityAvailable: 120, pricePerPerson: 180, cuisineType: "North Indian", prepTimeMinutes: 35, isVeg: true, active: true },
     { itemName: "Paneer Butter Masala", quantityAvailable: 100, pricePerPerson: 200, cuisineType: "North Indian", prepTimeMinutes: 30, isVeg: true, active: true },
-  ]);
+  ];
+
+  for (const item of items) {
+    await sheetsClient.append("KitchenInventory", item);
+  }
   console.log("Kitchen inventory seeded successfully");
 }
 
 export async function seedAdminUser() {
-  const [existingByUsername] = await db.select().from(users).where(eq(users.username, "admin"));
+  const existingUsers = await sheetsClient.getAll("Users");
+  const existingByUsername = existingUsers.find(u => u.username === "admin");
   if (existingByUsername) return;
-  const [existingByEmail] = await db.select().from(users).where(eq(users.email, "admin@zaykabox.com"));
+  const existingByEmail = existingUsers.find(u => u.email === "admin@zaykabox.com");
   if (existingByEmail) return;
 
   const hashedPassword = await bcrypt.hash("ZaykaAdmin@2026", 10);
-  await db.insert(users).values({
+  const id = crypto.randomUUID();
+  await sheetsClient.append("Users", {
+    id,
     username: "admin",
     password: hashedPassword,
     email: "admin@zaykabox.com",
     firstName: "Admin",
     lastName: "User",
     role: "admin",
-  });
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  }, false);
   console.log("Admin user seeded successfully");
 }

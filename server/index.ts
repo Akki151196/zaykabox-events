@@ -7,6 +7,7 @@ import { registerUploadRoutes } from "./uploadRoute";
 import { seed, seedAdminUser, seedKitchenInventory } from "./seed";
 import { setupAuth, registerAuthRoutes } from "./replit_integrations/auth";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
+import { sheetsClient } from "./sheetsClient";
 import path from "path";
 import fs from "fs";
 
@@ -14,23 +15,7 @@ async function start() {
   const app = express();
   const port = 5000;
 
-  /*
-   * Detect production by whether the Vite build output exists, NOT by NODE_ENV.
-   * The deployment run command (`node --import tsx server/index.ts`) does not
-   * set NODE_ENV=production, so relying on it always results in isDev=true,
-   * which starts a full Vite dev server and adds 4+ seconds to startup time.
-   * Checking for dist/index.html is reliable: it exists after `npm run build`
-   * (production) and is absent in a fresh dev checkout.
-   */
   const distPath = path.resolve(process.cwd(), "dist");
-  /*
-   * Two-signal production detection:
-   *  1. If NODE_ENV is explicitly "development", always use Vite (dev mode).
-   *     The dev npm script sets this so HMR always works locally.
-   *  2. Otherwise, check whether dist/index.html exists (built by npm run build).
-   *     Deployment always runs `npm run build` first, so dist/ is present.
-   *     A dev environment without a build has no dist/ and falls into Vite mode.
-   */
   const isDev =
     process.env.NODE_ENV === "development" ||
     !fs.existsSync(path.join(distPath, "index.html"));
@@ -56,11 +41,6 @@ async function start() {
     });
   }
 
-  /* ── Step 3: Listen immediately ───────────────────────────────────────────
-   * The port opens here — in milliseconds, before any DB calls, session
-   * setup, or seeding.  The health probe can now connect and receive 200
-   * from /health or from the static index.html above.
-   */
   await new Promise<void>((resolve) => {
     app.listen(port, "0.0.0.0", () => {
       console.log(`Server running on http://0.0.0.0:${port}`);
@@ -68,10 +48,6 @@ async function start() {
     });
   });
 
-  /* ── Step 4: Security + body parsing ─────────────────────────────────────
-   * Synchronous middleware registration (no await), so these are added to
-   * the chain before the event loop can dispatch the first real request.
-   */
   app.use(helmet({
     contentSecurityPolicy: false,
     crossOriginEmbedderPolicy: false,
@@ -100,22 +76,12 @@ async function start() {
   app.use("/api/login", loginLimiter);
   app.use(express.json({ limit: "2mb" }));
 
-  /* ── Step 5: Auth + API routes ────────────────────────────────────────────
-   * setupAuth creates the session table in the DB; this is the expensive
-   * async step that previously blocked app.listen().  Now it runs while
-   * the server is already serving health-check responses.
-   */
   await setupAuth(app);
   registerAuthRoutes(app);
   registerRoutes(app);
   registerUploadRoutes(app);
   registerObjectStorageRoutes(app);
 
-  /* ── Step 6: Uploads static serving ──────────────────────────────────────
-   * Must be before the Vite / dist handler so runtime-uploaded files in
-   * public/uploads/ are served from the live filesystem, not from the
-   * build-time snapshot in dist/.
-   */
   const uploadsDir = path.resolve(process.cwd(), "public/uploads");
   if (!fs.existsSync(uploadsDir)) {
     fs.mkdirSync(uploadsDir, { recursive: true });
@@ -125,10 +91,6 @@ async function start() {
     express.static(uploadsDir, { maxAge: "30d", immutable: true })
   );
 
-  /* ── Step 7: Dev mode — Vite middleware ───────────────────────────────────
-   * Vite handles all non-API routes in development. In production the
-   * static handler was already registered in Step 2.
-   */
   if (isDev) {
     const vite = await createViteServer({
       server: { middlewareMode: true, hmr: { server: undefined } },
@@ -137,9 +99,10 @@ async function start() {
     app.use(vite.middlewares);
   }
 
-  /* ── Step 8: Seeding ──────────────────────────────────────────────────────
-   * Idempotent seeds — safe to run after the server is live.
-   */
+  console.log("Initializing Google Sheets...");
+  await sheetsClient.init();
+  console.log("Google Sheets initialized");
+
   await seed().catch(console.error);
   await seedAdminUser().catch(console.error);
   await seedKitchenInventory().catch(console.error);

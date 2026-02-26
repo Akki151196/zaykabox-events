@@ -1,160 +1,142 @@
 import crypto from "crypto";
-import { db } from "./db";
-import { cities, packages, orders, payments, testimonials, galleryItems, orderStatusHistory, dailyDish, extraMenuItems, banners, promoBanners, siteSettings, complimentaryDishes, packageComplimentaryDishes, customers, otpVerifications, customerTokens, companies, kitchenInventory, kitchenOrders, expenseConfig, loyaltyAccounts, liveEvents } from "../shared/schema";
-import type {
-  City, InsertCity, Package, InsertPackage, Order, InsertOrder,
-  Payment, InsertPayment, Testimonial, InsertTestimonial,
-  GalleryItem, InsertGalleryItem, OrderStatusHistory, InsertOrderStatusHistory,
-  DailyDish, InsertDailyDish, ExtraMenuItem, InsertExtraMenuItem,
-  Banner, InsertBanner, SiteSetting,
-  ComplimentaryDish, InsertComplimentaryDish,
-  Customer,
-  PromoBanner, InsertPromoBanner,
-  Company, InsertCompany,
-  KitchenInventoryItem, InsertKitchenInventoryItem,
-  KitchenOrder, InsertKitchenOrder,
-  ExpenseConfig, InsertExpenseConfig,
-  LoyaltyAccount, InsertLoyaltyAccount,
-  LiveEvent, InsertLiveEvent
-} from "../shared/schema";
-import { eq, desc, sql, asc, inArray, and } from "drizzle-orm";
+import { sheetsClient } from "./sheetsClient";
 
 export const storage = {
-  async getCities(): Promise<City[]> {
-    return db.select().from(cities);
+  // ── Cities ──────────────────────────────────────────────────────────────
+  async getCities(): Promise<any[]> {
+    return sheetsClient.getAll("Cities");
   },
-  async getActiveCities(): Promise<City[]> {
-    return db.select().from(cities).where(eq(cities.active, true));
+  async getActiveCities(): Promise<any[]> {
+    const rows = await sheetsClient.getAll("Cities");
+    return rows.filter(r => r.active === true);
   },
-  async getCity(id: number): Promise<City | undefined> {
-    const [city] = await db.select().from(cities).where(eq(cities.id, id));
-    return city;
+  async getCity(id: number): Promise<any | undefined> {
+    return sheetsClient.getById("Cities", id);
   },
-  async createCity(data: InsertCity): Promise<City> {
-    const [city] = await db.insert(cities).values(data).returning();
-    return city;
+  async createCity(data: any): Promise<any> {
+    return sheetsClient.append("Cities", data);
   },
-  async updateCity(id: number, data: Partial<InsertCity>): Promise<City | undefined> {
-    const [city] = await db.update(cities).set(data).where(eq(cities.id, id)).returning();
-    return city;
+  async updateCity(id: number, data: any): Promise<any | undefined> {
+    return sheetsClient.update("Cities", id, data);
   },
   async deleteCity(id: number): Promise<void> {
-    await db.delete(cities).where(eq(cities.id, id));
+    await sheetsClient.remove("Cities", id);
   },
 
-  async getPackages(): Promise<Package[]> {
-    return db.select().from(packages);
+  // ── Packages ────────────────────────────────────────────────────────────
+  async getPackages(): Promise<any[]> {
+    return sheetsClient.getAll("Packages");
   },
-  async getActivePackages(): Promise<Package[]> {
-    const activeCityIds = await db.select({ id: cities.id }).from(cities).where(eq(cities.active, true));
-    const activeCityIdSet = new Set(activeCityIds.map(c => c.id));
-    const allActive = await db.select().from(packages).where(eq(packages.active, true));
-    return allActive.filter(p => !p.cityId || activeCityIdSet.has(p.cityId));
+  async getActivePackages(): Promise<any[]> {
+    const allActive = (await sheetsClient.getAll("Packages")).filter(p => p.active === true);
+    const activeCities = (await sheetsClient.getAll("Cities")).filter(c => c.active === true);
+    const activeCityIds = new Set(activeCities.map(c => c.id));
+    return allActive.filter(p => !p.cityId || activeCityIds.has(p.cityId));
   },
-  async getPackage(id: number): Promise<Package | undefined> {
-    const [pkg] = await db.select().from(packages).where(eq(packages.id, id));
-    return pkg;
+  async getPackage(id: number): Promise<any | undefined> {
+    return sheetsClient.getById("Packages", id);
   },
-  async createPackage(data: InsertPackage): Promise<Package> {
-    const [pkg] = await db.insert(packages).values(data).returning();
-    return pkg;
+  async createPackage(data: any): Promise<any> {
+    return sheetsClient.append("Packages", data);
   },
-  async updatePackage(id: number, data: Partial<InsertPackage>): Promise<Package | undefined> {
-    const [pkg] = await db.update(packages).set(data).where(eq(packages.id, id)).returning();
-    return pkg;
+  async updatePackage(id: number, data: any): Promise<any | undefined> {
+    return sheetsClient.update("Packages", id, data);
   },
   async deletePackage(id: number): Promise<void> {
-    await db.delete(packages).where(eq(packages.id, id));
+    await sheetsClient.remove("Packages", id);
   },
 
-  async getOrders(): Promise<Order[]> {
-    return db.select().from(orders).orderBy(desc(orders.createdAt));
+  // ── Orders ──────────────────────────────────────────────────────────────
+  async getOrders(): Promise<any[]> {
+    const rows = await sheetsClient.getAll("Orders");
+    return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   },
-  async getOrder(id: number): Promise<Order | undefined> {
-    const [order] = await db.select().from(orders).where(eq(orders.id, id));
-    return order;
+  async getOrder(id: number): Promise<any | undefined> {
+    return sheetsClient.getById("Orders", id);
   },
-  async createOrder(data: InsertOrder): Promise<Order> {
-    const [order] = await db.insert(orders).values(data).returning();
-    await db.insert(orderStatusHistory).values({
+  async createOrder(data: any): Promise<any> {
+    const order = await sheetsClient.append("Orders", data);
+    await sheetsClient.append("OrderStatusHistory", {
       orderId: order.id,
       status: "confirmed",
       note: "Order placed by customer",
     });
     return order;
   },
-  async updateOrder(id: number, data: Partial<InsertOrder>): Promise<Order | undefined> {
-    const [order] = await db.update(orders).set(data).where(eq(orders.id, id)).returning();
-    return order;
+  async updateOrder(id: number, data: any): Promise<any | undefined> {
+    return sheetsClient.update("Orders", id, data);
   },
 
-  async getPayments(): Promise<Payment[]> {
-    return db.select().from(payments).orderBy(desc(payments.createdAt));
+  // ── Payments ────────────────────────────────────────────────────────────
+  async getPayments(): Promise<any[]> {
+    const rows = await sheetsClient.getAll("Payments");
+    return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   },
-  async getPayment(id: number): Promise<Payment | undefined> {
-    const [payment] = await db.select().from(payments).where(eq(payments.id, id));
-    return payment;
+  async getPayment(id: number): Promise<any | undefined> {
+    return sheetsClient.getById("Payments", id);
   },
-  async createPayment(data: InsertPayment): Promise<Payment> {
-    const [payment] = await db.insert(payments).values(data).returning();
-    return payment;
+  async createPayment(data: any): Promise<any> {
+    return sheetsClient.append("Payments", data);
   },
-  async updatePayment(id: number, data: Partial<InsertPayment>): Promise<Payment | undefined> {
-    const [payment] = await db.update(payments).set(data).where(eq(payments.id, id)).returning();
-    return payment;
+  async updatePayment(id: number, data: any): Promise<any | undefined> {
+    return sheetsClient.update("Payments", id, data);
   },
 
-  async getTestimonials(): Promise<Testimonial[]> {
-    return db.select().from(testimonials).orderBy(desc(testimonials.createdAt));
+  // ── Testimonials ────────────────────────────────────────────────────────
+  async getTestimonials(): Promise<any[]> {
+    const rows = await sheetsClient.getAll("Testimonials");
+    return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   },
-  async getActiveTestimonials(): Promise<Testimonial[]> {
-    return db.select().from(testimonials).where(eq(testimonials.active, true)).orderBy(desc(testimonials.createdAt));
+  async getActiveTestimonials(): Promise<any[]> {
+    const rows = await sheetsClient.getAll("Testimonials");
+    return rows.filter(r => r.active === true)
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   },
-  async createTestimonial(data: InsertTestimonial): Promise<Testimonial> {
-    const [t] = await db.insert(testimonials).values(data).returning();
-    return t;
+  async createTestimonial(data: any): Promise<any> {
+    return sheetsClient.append("Testimonials", data);
   },
-  async updateTestimonial(id: number, data: Partial<InsertTestimonial>): Promise<Testimonial | undefined> {
-    const [t] = await db.update(testimonials).set(data).where(eq(testimonials.id, id)).returning();
-    return t;
+  async updateTestimonial(id: number, data: any): Promise<any | undefined> {
+    return sheetsClient.update("Testimonials", id, data);
   },
   async deleteTestimonial(id: number): Promise<void> {
-    await db.delete(testimonials).where(eq(testimonials.id, id));
+    await sheetsClient.remove("Testimonials", id);
   },
 
-  async getGalleryItems(): Promise<GalleryItem[]> {
-    return db.select().from(galleryItems).orderBy(desc(galleryItems.createdAt));
+  // ── Gallery Items ───────────────────────────────────────────────────────
+  async getGalleryItems(): Promise<any[]> {
+    const rows = await sheetsClient.getAll("GalleryItems");
+    return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   },
-  async getActiveGalleryItems(): Promise<GalleryItem[]> {
-    return db.select().from(galleryItems).where(eq(galleryItems.active, true)).orderBy(desc(galleryItems.createdAt));
+  async getActiveGalleryItems(): Promise<any[]> {
+    const rows = await sheetsClient.getAll("GalleryItems");
+    return rows.filter(r => r.active === true)
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   },
-  async createGalleryItem(data: InsertGalleryItem): Promise<GalleryItem> {
-    const [g] = await db.insert(galleryItems).values(data).returning();
-    return g;
+  async createGalleryItem(data: any): Promise<any> {
+    return sheetsClient.append("GalleryItems", data);
   },
-  async updateGalleryItem(id: number, data: Partial<InsertGalleryItem>): Promise<GalleryItem | undefined> {
-    const [g] = await db.update(galleryItems).set(data).where(eq(galleryItems.id, id)).returning();
-    return g;
+  async updateGalleryItem(id: number, data: any): Promise<any | undefined> {
+    return sheetsClient.update("GalleryItems", id, data);
   },
   async deleteGalleryItem(id: number): Promise<void> {
-    await db.delete(galleryItems).where(eq(galleryItems.id, id));
+    await sheetsClient.remove("GalleryItems", id);
   },
 
-  async getOrderStatusHistory(orderId: number): Promise<OrderStatusHistory[]> {
-    return db.select().from(orderStatusHistory)
-      .where(eq(orderStatusHistory.orderId, orderId))
-      .orderBy(desc(orderStatusHistory.createdAt));
+  // ── Order Status History ────────────────────────────────────────────────
+  async getOrderStatusHistory(orderId: number): Promise<any[]> {
+    const rows = await sheetsClient.findBy("OrderStatusHistory", "orderId", orderId);
+    return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   },
-  async addOrderStatusEntry(data: InsertOrderStatusHistory): Promise<OrderStatusHistory> {
-    const [entry] = await db.insert(orderStatusHistory).values(data).returning();
-    return entry;
+  async addOrderStatusEntry(data: any): Promise<any> {
+    return sheetsClient.append("OrderStatusHistory", data);
   },
 
+  // ── Stats ───────────────────────────────────────────────────────────────
   async getStats() {
-    const allOrders = await db.select().from(orders);
-    const allPackages = await db.select().from(packages);
-    const allCities = await db.select().from(cities);
-    const allPayments = await db.select().from(payments);
+    const allOrders = await sheetsClient.getAll("Orders");
+    const allPackages = await sheetsClient.getAll("Packages");
+    const allCities = await sheetsClient.getAll("Cities");
+    const allPayments = await sheetsClient.getAll("Payments");
 
     const totalRevenue = allOrders.reduce((sum, o) => sum + (o.totalAmount || 0), 0);
     const completedPayments = allPayments.filter(p => p.status === "completed");
@@ -235,415 +217,409 @@ export const storage = {
     };
   },
 
-  async getDailyDish(): Promise<DailyDish | undefined> {
-    const [dish] = await db.select().from(dailyDish).orderBy(desc(dailyDish.updatedAt)).limit(1);
-    return dish;
+  // ── Daily Dish ──────────────────────────────────────────────────────────
+  async getDailyDish(): Promise<any | undefined> {
+    const rows = await sheetsClient.getAll("DailyDish");
+    if (rows.length === 0) return undefined;
+    return rows.sort((a, b) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime())[0];
   },
-  async upsertDailyDish(data: InsertDailyDish): Promise<DailyDish> {
+  async upsertDailyDish(data: any): Promise<any> {
     const existing = await this.getDailyDish();
     if (existing) {
-      const [updated] = await db.update(dailyDish)
-        .set({ ...data, updatedAt: new Date() })
-        .where(eq(dailyDish.id, existing.id))
-        .returning();
-      return updated;
+      return sheetsClient.update("DailyDish", existing.id, { ...data, updatedAt: new Date().toISOString() });
     }
-    const [created] = await db.insert(dailyDish).values(data).returning();
-    return created;
+    return sheetsClient.append("DailyDish", { ...data, updatedAt: new Date().toISOString() });
   },
 
-  async getExtraMenuItems(): Promise<ExtraMenuItem[]> {
-    return db.select().from(extraMenuItems).orderBy(asc(extraMenuItems.sortOrder), asc(extraMenuItems.id));
+  // ── Extra Menu Items ────────────────────────────────────────────────────
+  async getExtraMenuItems(): Promise<any[]> {
+    const rows = await sheetsClient.getAll("ExtraMenuItems");
+    return rows.sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0) || (a.id || 0) - (b.id || 0));
   },
-  async getActiveExtraMenuItems(): Promise<ExtraMenuItem[]> {
-    return db.select().from(extraMenuItems).where(eq(extraMenuItems.active, true)).orderBy(asc(extraMenuItems.sortOrder), asc(extraMenuItems.id));
+  async getActiveExtraMenuItems(): Promise<any[]> {
+    const rows = await sheetsClient.getAll("ExtraMenuItems");
+    return rows.filter(r => r.active === true)
+      .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0) || (a.id || 0) - (b.id || 0));
   },
-  async createExtraMenuItem(data: InsertExtraMenuItem): Promise<ExtraMenuItem> {
-    const [item] = await db.insert(extraMenuItems).values(data).returning();
-    return item;
+  async createExtraMenuItem(data: any): Promise<any> {
+    return sheetsClient.append("ExtraMenuItems", data);
   },
-  async updateExtraMenuItem(id: number, data: Partial<InsertExtraMenuItem>): Promise<ExtraMenuItem | undefined> {
-    const [item] = await db.update(extraMenuItems).set(data).where(eq(extraMenuItems.id, id)).returning();
-    return item;
+  async updateExtraMenuItem(id: number, data: any): Promise<any | undefined> {
+    return sheetsClient.update("ExtraMenuItems", id, data);
   },
   async deleteExtraMenuItem(id: number): Promise<void> {
-    await db.delete(extraMenuItems).where(eq(extraMenuItems.id, id));
+    await sheetsClient.remove("ExtraMenuItems", id);
   },
 
-  async getBanners(): Promise<Banner[]> {
-    return db.select().from(banners).orderBy(asc(banners.sortOrder), desc(banners.createdAt));
+  // ── Banners ─────────────────────────────────────────────────────────────
+  async getBanners(): Promise<any[]> {
+    const rows = await sheetsClient.getAll("Banners");
+    return rows.sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0) || new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   },
-  async getActiveBanners(): Promise<Banner[]> {
-    return db.select().from(banners).where(eq(banners.active, true)).orderBy(asc(banners.sortOrder), desc(banners.createdAt));
+  async getActiveBanners(): Promise<any[]> {
+    const rows = await sheetsClient.getAll("Banners");
+    return rows.filter(r => r.active === true)
+      .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0) || new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   },
-  async createBanner(data: InsertBanner): Promise<Banner> {
-    const [banner] = await db.insert(banners).values(data).returning();
-    return banner;
+  async createBanner(data: any): Promise<any> {
+    return sheetsClient.append("Banners", data);
   },
-  async updateBanner(id: number, data: Partial<InsertBanner>): Promise<Banner | undefined> {
-    const [banner] = await db.update(banners).set(data).where(eq(banners.id, id)).returning();
-    return banner;
+  async updateBanner(id: number, data: any): Promise<any | undefined> {
+    return sheetsClient.update("Banners", id, data);
   },
   async deleteBanner(id: number): Promise<void> {
-    await db.delete(banners).where(eq(banners.id, id));
+    await sheetsClient.remove("Banners", id);
   },
 
-  async getPromoBanners(): Promise<PromoBanner[]> {
-    return db.select().from(promoBanners).orderBy(asc(promoBanners.sortOrder), desc(promoBanners.createdAt));
+  // ── Promo Banners ───────────────────────────────────────────────────────
+  async getPromoBanners(): Promise<any[]> {
+    const rows = await sheetsClient.getAll("PromoBanners");
+    return rows.sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0) || new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   },
-  async getActivePromoBanners(): Promise<PromoBanner[]> {
-    return db.select().from(promoBanners).where(eq(promoBanners.active, true)).orderBy(asc(promoBanners.sortOrder));
+  async getActivePromoBanners(): Promise<any[]> {
+    const rows = await sheetsClient.getAll("PromoBanners");
+    return rows.filter(r => r.active === true)
+      .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
   },
-  async createPromoBanner(data: InsertPromoBanner): Promise<PromoBanner> {
-    const [banner] = await db.insert(promoBanners).values(data).returning();
-    return banner;
+  async createPromoBanner(data: any): Promise<any> {
+    return sheetsClient.append("PromoBanners", data);
   },
-  async updatePromoBanner(id: number, data: Partial<InsertPromoBanner>): Promise<PromoBanner | undefined> {
-    const [banner] = await db.update(promoBanners).set(data).where(eq(promoBanners.id, id)).returning();
-    return banner;
+  async updatePromoBanner(id: number, data: any): Promise<any | undefined> {
+    return sheetsClient.update("PromoBanners", id, data);
   },
   async deletePromoBanner(id: number): Promise<void> {
-    await db.delete(promoBanners).where(eq(promoBanners.id, id));
+    await sheetsClient.remove("PromoBanners", id);
   },
 
-  async getSiteSettings(): Promise<SiteSetting[]> {
-    return db.select().from(siteSettings);
+  // ── Site Settings ───────────────────────────────────────────────────────
+  async getSiteSettings(): Promise<any[]> {
+    return sheetsClient.getAll("SiteSettings");
   },
-  async updateSiteSetting(key: string, value: string): Promise<SiteSetting | undefined> {
-    const [existing] = await db.select().from(siteSettings).where(eq(siteSettings.key, key));
+  async updateSiteSetting(key: string, value: string): Promise<any | undefined> {
+    const rows = await sheetsClient.getAll("SiteSettings");
+    const existing = rows.find(r => r.key === key);
     if (existing) {
-      const [setting] = await db.update(siteSettings).set({ value }).where(eq(siteSettings.key, key)).returning();
-      return setting;
+      return sheetsClient.update("SiteSettings", existing.id, { value });
     }
     const label = key.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
-    const [setting] = await db.insert(siteSettings).values({ key, value, label }).returning();
-    return setting;
+    return sheetsClient.append("SiteSettings", { key, value, label });
   },
   async seedSiteSettings(): Promise<void> {
-    const existing = await db.select().from(siteSettings);
+    const existing = await sheetsClient.getAll("SiteSettings");
     if (existing.length === 0) {
-      await db.insert(siteSettings).values([
+      const defaults = [
         { key: "events_served", value: "500+", label: "Events Served" },
         { key: "cities_count", value: "50+", label: "Cities" },
         { key: "happy_guests", value: "10,000+", label: "Happy Guests" },
         { key: "average_rating", value: "4.9", label: "Average Rating" },
         { key: "whatsapp_number", value: "919876543210", label: "WhatsApp Number" },
-      ]);
+      ];
+      for (const s of defaults) {
+        await sheetsClient.append("SiteSettings", s);
+      }
     }
   },
 
-  async getComplimentaryDishes(): Promise<ComplimentaryDish[]> {
-    return db.select().from(complimentaryDishes).orderBy(desc(complimentaryDishes.createdAt));
+  // ── Complimentary Dishes ────────────────────────────────────────────────
+  async getComplimentaryDishes(): Promise<any[]> {
+    const rows = await sheetsClient.getAll("ComplimentaryDishes");
+    return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   },
-  async getActiveComplimentaryDishes(): Promise<ComplimentaryDish[]> {
-    return db.select().from(complimentaryDishes).where(eq(complimentaryDishes.isActive, true)).orderBy(desc(complimentaryDishes.createdAt));
+  async getActiveComplimentaryDishes(): Promise<any[]> {
+    const rows = await sheetsClient.getAll("ComplimentaryDishes");
+    return rows.filter(r => r.isActive === true)
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   },
-  async getComplimentaryDish(id: number): Promise<ComplimentaryDish | undefined> {
-    const [dish] = await db.select().from(complimentaryDishes).where(eq(complimentaryDishes.id, id));
-    return dish;
+  async getComplimentaryDish(id: number): Promise<any | undefined> {
+    return sheetsClient.getById("ComplimentaryDishes", id);
   },
-  async createComplimentaryDish(data: InsertComplimentaryDish): Promise<ComplimentaryDish> {
-    const [dish] = await db.insert(complimentaryDishes).values(data).returning();
-    return dish;
+  async createComplimentaryDish(data: any): Promise<any> {
+    return sheetsClient.append("ComplimentaryDishes", data);
   },
-  async updateComplimentaryDish(id: number, data: Partial<InsertComplimentaryDish>): Promise<ComplimentaryDish | undefined> {
-    const [dish] = await db.update(complimentaryDishes).set(data).where(eq(complimentaryDishes.id, id)).returning();
-    return dish;
+  async updateComplimentaryDish(id: number, data: any): Promise<any | undefined> {
+    return sheetsClient.update("ComplimentaryDishes", id, data);
   },
   async deleteComplimentaryDish(id: number): Promise<void> {
-    await db.delete(packageComplimentaryDishes).where(eq(packageComplimentaryDishes.complimentaryDishId, id));
-    await db.delete(complimentaryDishes).where(eq(complimentaryDishes.id, id));
+    await sheetsClient.removeBy("PackageComplimentaryDishes", "complimentaryDishId", id);
+    await sheetsClient.remove("ComplimentaryDishes", id);
   },
 
-  async getPackageComplimentaryDishes(packageId: number): Promise<ComplimentaryDish[]> {
-    const mappings = await db.select().from(packageComplimentaryDishes)
-      .where(eq(packageComplimentaryDishes.packageId, packageId));
+  // ── Package Complimentary Dishes (junction) ─────────────────────────────
+  async getPackageComplimentaryDishes(packageId: number): Promise<any[]> {
+    const mappings = await sheetsClient.findBy("PackageComplimentaryDishes", "packageId", packageId);
     if (mappings.length === 0) return [];
-    const dishIds = mappings.map(m => m.complimentaryDishId);
-    return db.select().from(complimentaryDishes).where(inArray(complimentaryDishes.id, dishIds));
+    const allDishes = await sheetsClient.getAll("ComplimentaryDishes");
+    const dishIds = new Set(mappings.map(m => m.complimentaryDishId));
+    return allDishes.filter(d => dishIds.has(d.id));
   },
-  async getActivePackageComplimentaryDishes(packageId: number): Promise<ComplimentaryDish[]> {
-    const mappings = await db.select().from(packageComplimentaryDishes)
-      .where(eq(packageComplimentaryDishes.packageId, packageId));
+  async getActivePackageComplimentaryDishes(packageId: number): Promise<any[]> {
+    const mappings = await sheetsClient.findBy("PackageComplimentaryDishes", "packageId", packageId);
     if (mappings.length === 0) return [];
-    const dishIds = mappings.map(m => m.complimentaryDishId);
-    return db.select().from(complimentaryDishes)
-      .where(and(inArray(complimentaryDishes.id, dishIds), eq(complimentaryDishes.isActive, true)));
+    const allDishes = await sheetsClient.getAll("ComplimentaryDishes");
+    const dishIds = new Set(mappings.map(m => m.complimentaryDishId));
+    return allDishes.filter(d => dishIds.has(d.id) && d.isActive === true);
   },
   async addDishToPackage(packageId: number, complimentaryDishId: number): Promise<void> {
-    const existing = await db.select().from(packageComplimentaryDishes)
-      .where(eq(packageComplimentaryDishes.packageId, packageId));
+    const existing = await sheetsClient.findBy("PackageComplimentaryDishes", "packageId", packageId);
     const alreadyLinked = existing.find(m => m.complimentaryDishId === complimentaryDishId);
     if (!alreadyLinked) {
-      await db.insert(packageComplimentaryDishes).values({ packageId, complimentaryDishId });
+      await sheetsClient.append("PackageComplimentaryDishes", { packageId, complimentaryDishId });
     }
   },
   async unlinkDishFromPackage(packageId: number, complimentaryDishId: number): Promise<void> {
-    await db.delete(packageComplimentaryDishes)
-      .where(sql`${packageComplimentaryDishes.packageId} = ${packageId} AND ${packageComplimentaryDishes.complimentaryDishId} = ${complimentaryDishId}`);
+    const rows = await sheetsClient.getAll("PackageComplimentaryDishes");
+    const match = rows.find(r => r.packageId === packageId && r.complimentaryDishId === complimentaryDishId);
+    if (match) {
+      await sheetsClient.remove("PackageComplimentaryDishes", match.id);
+    }
   },
   async getPackagesForDish(complimentaryDishId: number): Promise<number[]> {
-    const mappings = await db.select().from(packageComplimentaryDishes)
-      .where(eq(packageComplimentaryDishes.complimentaryDishId, complimentaryDishId));
+    const mappings = await sheetsClient.findBy("PackageComplimentaryDishes", "complimentaryDishId", complimentaryDishId);
     return mappings.map(m => m.packageId);
   },
-  async getOrCreateCustomer(phone: string, name: string, email?: string): Promise<Customer> {
+
+  // ── Customers ───────────────────────────────────────────────────────────
+  async getOrCreateCustomer(phone: string, name: string, email?: string): Promise<any> {
     const normalized = phone.replace(/\s/g, "");
-    const [existing] = await db.select().from(customers).where(eq(customers.phone, normalized));
+    const existing = await sheetsClient.findOneBy("Customers", "phone", normalized);
     if (existing) {
-      const [updated] = await db.update(customers)
-        .set({ name, ...(email ? { email } : {}) })
-        .where(eq(customers.id, existing.id))
-        .returning();
-      return updated;
+      return sheetsClient.update("Customers", existing.id, { name, ...(email ? { email } : {}) });
     }
-    const [customer] = await db.insert(customers)
-      .values({ name, phone: normalized, email: email || null })
-      .returning();
-    return customer;
+    return sheetsClient.append("Customers", { name, phone: normalized, email: email || "" });
   },
-  async getCustomerByPhone(phone: string): Promise<Customer | undefined> {
+  async getCustomerByPhone(phone: string): Promise<any | undefined> {
     const normalized = phone.replace(/\s/g, "");
-    const [customer] = await db.select().from(customers).where(eq(customers.phone, normalized));
-    return customer;
+    return sheetsClient.findOneBy("Customers", "phone", normalized);
   },
   async getCustomerOrders(phone: string): Promise<any[]> {
     const normalized = phone.replace(/\s/g, "");
-    const result = await db.select({
-      id: orders.id,
-      customerName: orders.customerName,
-      customerPhone: orders.customerPhone,
-      eventDate: orders.eventDate,
-      guestCount: orders.guestCount,
-      totalAmount: orders.totalAmount,
-      status: orders.status,
-      trackingStatus: orders.trackingStatus,
-      serviceType: orders.serviceType,
-      createdAt: orders.createdAt,
-      packageName: packages.name,
-      packageImage: packages.image,
-    })
-      .from(orders)
-      .leftJoin(packages, eq(orders.packageId, packages.id))
-      .where(eq(orders.customerPhone, normalized))
-      .orderBy(desc(orders.createdAt));
-    return result;
+    const allOrders = await sheetsClient.getAll("Orders");
+    const phoneOrders = allOrders.filter(o => o.customerPhone === normalized);
+    const allPackages = await sheetsClient.getAll("Packages");
+    const pkgMap = new Map(allPackages.map(p => [p.id, p]));
+
+    return phoneOrders
+      .map(o => {
+        const pkg = pkgMap.get(o.packageId);
+        return {
+          id: o.id,
+          customerName: o.customerName,
+          customerPhone: o.customerPhone,
+          eventDate: o.eventDate,
+          guestCount: o.guestCount,
+          totalAmount: o.totalAmount,
+          status: o.status,
+          trackingStatus: o.trackingStatus,
+          serviceType: o.serviceType,
+          createdAt: o.createdAt,
+          packageName: pkg?.name || null,
+          packageImage: pkg?.image || null,
+        };
+      })
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   },
   async getAllCustomersWithOrderCounts(): Promise<any[]> {
-    const allCustomers = await db.select().from(customers).orderBy(desc(customers.createdAt));
-    const result = [];
-    for (const c of allCustomers) {
-      const orderList = await db.select({ id: orders.id, createdAt: orders.createdAt })
-        .from(orders)
-        .where(eq(orders.customerPhone, c.phone))
-        .orderBy(desc(orders.createdAt));
-      result.push({
+    const allCustomers = await sheetsClient.getAll("Customers");
+    const allOrders = await sheetsClient.getAll("Orders");
+
+    return allCustomers.map(c => {
+      const customerOrders = allOrders
+        .filter(o => o.customerPhone === c.phone)
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      return {
         ...c,
-        orderCount: orderList.length,
-        lastOrderDate: orderList.length > 0 ? orderList[0].createdAt : null,
-      });
-    }
-    return result;
+        orderCount: customerOrders.length,
+        lastOrderDate: customerOrders.length > 0 ? customerOrders[0].createdAt : null,
+      };
+    }).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   },
+
+  // ── OTP (in-memory) ────────────────────────────────────────────────────
+  _otpStore: new Map<string, { id: number; phone: string; otpCode: string; expiresAt: Date; attempts: number; isVerified: boolean; createdAt: Date }>(),
+  _otpIdCounter: 0,
 
   async createOtp(phone: string): Promise<{ otpCode: string; id: number }> {
     const normalized = phone.replace(/\s/g, "");
-    await db.delete(otpVerifications)
-      .where(and(eq(otpVerifications.phone, normalized), eq(otpVerifications.isVerified, false)));
+    for (const [key, val] of this._otpStore) {
+      if (val.phone === normalized && !val.isVerified) this._otpStore.delete(key);
+    }
     const otpCode = String(Math.floor(1000 + Math.random() * 9000));
+    const id = ++this._otpIdCounter;
     const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
-    const [otp] = await db.insert(otpVerifications)
-      .values({ phone: normalized, otpCode, expiresAt })
-      .returning();
-    return { otpCode, id: otp.id };
+    this._otpStore.set(String(id), { id, phone: normalized, otpCode, expiresAt, attempts: 0, isVerified: false, createdAt: new Date() });
+    return { otpCode, id };
   },
 
   async verifyOtp(phone: string, code: string): Promise<boolean> {
     const normalized = phone.replace(/\s/g, "");
-    const [otp] = await db.select().from(otpVerifications)
-      .where(and(
-        eq(otpVerifications.phone, normalized),
-        eq(otpVerifications.otpCode, code),
-        eq(otpVerifications.isVerified, false)
-      ))
-      .orderBy(desc(otpVerifications.createdAt))
-      .limit(1);
-    if (!otp) return false;
-    if (otp.attempts >= 5) return false;
-    if (new Date() > otp.expiresAt) return false;
-    await db.update(otpVerifications)
-      .set({ isVerified: true })
-      .where(eq(otpVerifications.id, otp.id));
+    let found: any = null;
+    let foundKey: string | null = null;
+    for (const [key, val] of this._otpStore) {
+      if (val.phone === normalized && val.otpCode === code && !val.isVerified) {
+        if (!found || val.createdAt > found.createdAt) {
+          found = val;
+          foundKey = key;
+        }
+      }
+    }
+    if (!found) return false;
+    if (found.attempts >= 5) return false;
+    if (new Date() > found.expiresAt) return false;
+    found.isVerified = true;
     return true;
   },
 
   async incrementOtpAttempts(phone: string): Promise<void> {
     const normalized = phone.replace(/\s/g, "");
-    const [otp] = await db.select().from(otpVerifications)
-      .where(and(
-        eq(otpVerifications.phone, normalized),
-        eq(otpVerifications.isVerified, false)
-      ))
-      .orderBy(desc(otpVerifications.createdAt))
-      .limit(1);
-    if (otp) {
-      await db.update(otpVerifications)
-        .set({ attempts: otp.attempts + 1 })
-        .where(eq(otpVerifications.id, otp.id));
+    let latest: any = null;
+    for (const val of this._otpStore.values()) {
+      if (val.phone === normalized && !val.isVerified) {
+        if (!latest || val.createdAt > latest.createdAt) latest = val;
+      }
     }
+    if (latest) latest.attempts++;
   },
 
   async getRecentOtpCount(phone: string): Promise<number> {
     const normalized = phone.replace(/\s/g, "");
     const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000);
-    const otps = await db.select().from(otpVerifications)
-      .where(and(
-        eq(otpVerifications.phone, normalized),
-        sql`${otpVerifications.createdAt} > ${tenMinutesAgo}`
-      ));
-    return otps.length;
+    let count = 0;
+    for (const val of this._otpStore.values()) {
+      if (val.phone === normalized && val.createdAt > tenMinutesAgo) count++;
+    }
+    return count;
   },
+
+  // ── Customer Tokens (in-memory) ─────────────────────────────────────────
+  _customerTokenStore: new Map<string, { token: string; phone: string; expiresAt: Date }>(),
 
   async createCustomerToken(phone: string): Promise<string> {
     const normalized = phone.replace(/\s/g, "");
     const token = crypto.randomBytes(32).toString("hex");
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-    await db.insert(customerTokens).values({ token, phone: normalized, expiresAt });
+    this._customerTokenStore.set(token, { token, phone: normalized, expiresAt });
     return token;
   },
 
-  async getCustomerByToken(token: string): Promise<Customer | null> {
-    const [ct] = await db.select().from(customerTokens)
-      .where(eq(customerTokens.token, token));
+  async getCustomerByToken(token: string): Promise<any | null> {
+    const ct = this._customerTokenStore.get(token);
     if (!ct || new Date() > ct.expiresAt) return null;
-    const [customer] = await db.select().from(customers)
-      .where(eq(customers.phone, ct.phone));
+    const customer = await sheetsClient.findOneBy("Customers", "phone", ct.phone);
     return customer || null;
   },
 
   async deleteCustomerToken(token: string): Promise<void> {
-    await db.delete(customerTokens).where(eq(customerTokens.token, token));
+    this._customerTokenStore.delete(token);
   },
 
-  // ── Feature 1: Companies ──────────────────────────────────────────────
-  async getAllCompanies(): Promise<Company[]> {
-    return db.select().from(companies).orderBy(desc(companies.createdAt));
+  // ── Feature 1: Companies ────────────────────────────────────────────────
+  async getAllCompanies(): Promise<any[]> {
+    const rows = await sheetsClient.getAll("Companies");
+    return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   },
-  async getCompanyById(id: number): Promise<Company | undefined> {
-    const [c] = await db.select().from(companies).where(eq(companies.id, id));
-    return c;
+  async getCompanyById(id: number): Promise<any | undefined> {
+    return sheetsClient.getById("Companies", id);
   },
-  async createCompany(data: InsertCompany): Promise<Company> {
-    const [c] = await db.insert(companies).values(data).returning();
-    return c;
+  async createCompany(data: any): Promise<any> {
+    return sheetsClient.append("Companies", data);
   },
-  async updateCompany(id: number, data: Partial<InsertCompany>): Promise<Company | undefined> {
-    const [c] = await db.update(companies).set(data).where(eq(companies.id, id)).returning();
-    return c;
+  async updateCompany(id: number, data: any): Promise<any | undefined> {
+    return sheetsClient.update("Companies", id, data);
   },
   async deleteCompany(id: number): Promise<void> {
-    await db.delete(companies).where(eq(companies.id, id));
+    await sheetsClient.remove("Companies", id);
   },
 
-  // ── Feature 3: Kitchen Inventory ─────────────────────────────────────
-  async getKitchenInventory(): Promise<KitchenInventoryItem[]> {
-    return db.select().from(kitchenInventory).orderBy(asc(kitchenInventory.itemName));
+  // ── Feature 3: Kitchen Inventory ────────────────────────────────────────
+  async getKitchenInventory(): Promise<any[]> {
+    const rows = await sheetsClient.getAll("KitchenInventory");
+    return rows.sort((a, b) => (a.itemName || "").localeCompare(b.itemName || ""));
   },
-  async createKitchenItem(data: InsertKitchenInventoryItem): Promise<KitchenInventoryItem> {
-    const [item] = await db.insert(kitchenInventory).values(data).returning();
-    return item;
+  async createKitchenItem(data: any): Promise<any> {
+    return sheetsClient.append("KitchenInventory", data);
   },
-  async updateKitchenItem(id: number, data: Partial<InsertKitchenInventoryItem>): Promise<KitchenInventoryItem | undefined> {
-    const [item] = await db.update(kitchenInventory).set({ ...data, updatedAt: new Date() }).where(eq(kitchenInventory.id, id)).returning();
-    return item;
+  async updateKitchenItem(id: number, data: any): Promise<any | undefined> {
+    return sheetsClient.update("KitchenInventory", id, { ...data, updatedAt: new Date().toISOString() });
   },
   async deleteKitchenItem(id: number): Promise<void> {
-    await db.delete(kitchenInventory).where(eq(kitchenInventory.id, id));
+    await sheetsClient.remove("KitchenInventory", id);
   },
-  async getKitchenOrders(): Promise<KitchenOrder[]> {
-    return db.select().from(kitchenOrders).orderBy(desc(kitchenOrders.createdAt));
+  async getKitchenOrders(): Promise<any[]> {
+    const rows = await sheetsClient.getAll("KitchenOrders");
+    return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   },
-  async createKitchenOrder(data: InsertKitchenOrder): Promise<KitchenOrder> {
-    const [ko] = await db.insert(kitchenOrders).values(data).returning();
-    return ko;
+  async createKitchenOrder(data: any): Promise<any> {
+    return sheetsClient.append("KitchenOrders", data);
   },
-  async updateKitchenOrder(id: number, data: Partial<InsertKitchenOrder>): Promise<KitchenOrder | undefined> {
-    const [ko] = await db.update(kitchenOrders).set({ ...data, updatedAt: new Date() }).where(eq(kitchenOrders.id, id)).returning();
-    return ko;
+  async updateKitchenOrder(id: number, data: any): Promise<any | undefined> {
+    return sheetsClient.update("KitchenOrders", id, { ...data, updatedAt: new Date().toISOString() });
   },
 
-  // ── Feature 4: Expense Management ────────────────────────────────────
-  async getExpenseConfigs(): Promise<ExpenseConfig[]> {
-    return db.select().from(expenseConfig).orderBy(asc(expenseConfig.department));
+  // ── Feature 4: Expense Management ───────────────────────────────────────
+  async getExpenseConfigs(): Promise<any[]> {
+    const rows = await sheetsClient.getAll("ExpenseConfig");
+    return rows.sort((a, b) => (a.department || "").localeCompare(b.department || ""));
   },
-  async getExpenseConfigsByCompany(companyId: number): Promise<ExpenseConfig[]> {
-    return db.select().from(expenseConfig).where(eq(expenseConfig.companyId, companyId));
+  async getExpenseConfigsByCompany(companyId: number): Promise<any[]> {
+    return sheetsClient.findBy("ExpenseConfig", "companyId", companyId);
   },
-  async createExpenseConfig(data: InsertExpenseConfig): Promise<ExpenseConfig> {
-    const [ec] = await db.insert(expenseConfig).values(data).returning();
-    return ec;
+  async createExpenseConfig(data: any): Promise<any> {
+    return sheetsClient.append("ExpenseConfig", data);
   },
-  async updateExpenseConfig(id: number, data: Partial<InsertExpenseConfig>): Promise<ExpenseConfig | undefined> {
-    const [ec] = await db.update(expenseConfig).set({ ...data, updatedAt: new Date() }).where(eq(expenseConfig.id, id)).returning();
-    return ec;
+  async updateExpenseConfig(id: number, data: any): Promise<any | undefined> {
+    return sheetsClient.update("ExpenseConfig", id, { ...data, updatedAt: new Date().toISOString() });
   },
   async deleteExpenseConfig(id: number): Promise<void> {
-    await db.delete(expenseConfig).where(eq(expenseConfig.id, id));
+    await sheetsClient.remove("ExpenseConfig", id);
   },
 
-  // ── Feature 5: Loyalty Program ────────────────────────────────────────
-  async getLoyaltyAccounts(): Promise<LoyaltyAccount[]> {
-    return db.select().from(loyaltyAccounts).orderBy(desc(loyaltyAccounts.pointsBalance));
+  // ── Feature 5: Loyalty Program ──────────────────────────────────────────
+  async getLoyaltyAccounts(): Promise<any[]> {
+    const rows = await sheetsClient.getAll("LoyaltyAccounts");
+    return rows.sort((a, b) => (b.pointsBalance || 0) - (a.pointsBalance || 0));
   },
-  async getLoyaltyByCustomer(customerId: number): Promise<LoyaltyAccount | undefined> {
-    const [la] = await db.select().from(loyaltyAccounts).where(eq(loyaltyAccounts.customerId, customerId));
-    return la;
+  async getLoyaltyByCustomer(customerId: number): Promise<any | undefined> {
+    return sheetsClient.findOneBy("LoyaltyAccounts", "customerId", customerId);
   },
-  async getOrCreateLoyaltyAccount(customerId: number): Promise<LoyaltyAccount> {
-    const existing = await this.getLoyaltyByCustomer(customerId);
+  async getOrCreateLoyaltyAccount(customerId: number): Promise<any> {
+    const existing = await sheetsClient.findOneBy("LoyaltyAccounts", "customerId", customerId);
     if (existing) return existing;
     const referralCode = crypto.randomBytes(4).toString("hex").toUpperCase();
-    const [la] = await db.insert(loyaltyAccounts).values({ customerId, referralCode }).returning();
-    return la;
+    return sheetsClient.append("LoyaltyAccounts", { customerId, referralCode, pointsBalance: 0, tier: "Silver", totalOrders: 0, totalSpend: 0 });
   },
-  async updateLoyaltyAccount(id: number, data: Partial<InsertLoyaltyAccount>): Promise<LoyaltyAccount | undefined> {
-    const [la] = await db.update(loyaltyAccounts).set({ ...data, updatedAt: new Date() }).where(eq(loyaltyAccounts.id, id)).returning();
-    return la;
+  async updateLoyaltyAccount(id: number, data: any): Promise<any | undefined> {
+    return sheetsClient.update("LoyaltyAccounts", id, { ...data, updatedAt: new Date().toISOString() });
   },
-  async addLoyaltyPoints(customerId: number, points: number, spendAmount: number): Promise<LoyaltyAccount> {
+  async addLoyaltyPoints(customerId: number, points: number, spendAmount: number): Promise<any> {
     const account = await this.getOrCreateLoyaltyAccount(customerId);
-    const newBalance = account.pointsBalance + points;
-    const newSpend = account.totalSpend + spendAmount;
-    const newOrders = account.totalOrders + 1;
+    const newBalance = (account.pointsBalance || 0) + points;
+    const newSpend = (account.totalSpend || 0) + spendAmount;
+    const newOrders = (account.totalOrders || 0) + 1;
     const tier = newSpend >= 50000 ? "Platinum" : newSpend >= 20000 ? "Gold" : "Silver";
-    const [la] = await db.update(loyaltyAccounts)
-      .set({ pointsBalance: newBalance, totalSpend: newSpend, totalOrders: newOrders, tier, updatedAt: new Date() })
-      .where(eq(loyaltyAccounts.id, account.id)).returning();
-    return la;
+    return sheetsClient.update("LoyaltyAccounts", account.id, {
+      pointsBalance: newBalance, totalSpend: newSpend, totalOrders: newOrders, tier, updatedAt: new Date().toISOString()
+    });
   },
 
-  // ── Feature 6: Live Events ────────────────────────────────────────────
-  async getLiveEvents(): Promise<LiveEvent[]> {
-    return db.select().from(liveEvents).orderBy(desc(liveEvents.updatedAt));
+  // ── Feature 6: Live Events ──────────────────────────────────────────────
+  async getLiveEvents(): Promise<any[]> {
+    const rows = await sheetsClient.getAll("LiveEvents");
+    return rows.sort((a, b) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime());
   },
-  async getLiveEventByOrder(orderId: number): Promise<LiveEvent | undefined> {
-    const [le] = await db.select().from(liveEvents).where(eq(liveEvents.orderId, orderId));
-    return le;
+  async getLiveEventByOrder(orderId: number): Promise<any | undefined> {
+    return sheetsClient.findOneBy("LiveEvents", "orderId", orderId);
   },
-  async createLiveEvent(data: InsertLiveEvent): Promise<LiveEvent> {
-    const [le] = await db.insert(liveEvents).values(data).returning();
-    return le;
+  async createLiveEvent(data: any): Promise<any> {
+    return sheetsClient.append("LiveEvents", { ...data, updatedAt: new Date().toISOString() });
   },
-  async updateLiveEvent(id: number, data: Partial<InsertLiveEvent>): Promise<LiveEvent | undefined> {
-    const [le] = await db.update(liveEvents).set({ ...data, updatedAt: new Date() }).where(eq(liveEvents.id, id)).returning();
-    return le;
+  async updateLiveEvent(id: number, data: any): Promise<any | undefined> {
+    return sheetsClient.update("LiveEvents", id, { ...data, updatedAt: new Date().toISOString() });
   },
-  async upsertLiveEvent(orderId: number, data: Partial<InsertLiveEvent>): Promise<LiveEvent> {
+  async upsertLiveEvent(orderId: number, data: any): Promise<any> {
     const existing = await this.getLiveEventByOrder(orderId);
     if (existing) {
-      const updated = await this.updateLiveEvent(existing.id, data);
-      return updated!;
+      return this.updateLiveEvent(existing.id, data);
     }
-    return this.createLiveEvent({ orderId, ...data } as InsertLiveEvent);
+    return this.createLiveEvent({ orderId, ...data });
   },
 };

@@ -1,37 +1,41 @@
 import crypto from "crypto";
 import session from "express-session";
 import type { Express, RequestHandler } from "express";
-import connectPg from "connect-pg-simple";
 import bcrypt from "bcryptjs";
 import { authStorage } from "./storage";
-import { db } from "../../db";
-import { sql } from "drizzle-orm";
+
+const tokenStore = new Map<string, { userId: string; expiresAt: number }>();
 
 function generateToken(): string {
   return crypto.randomBytes(32).toString("hex");
 }
 
 async function saveToken(token: string, userId: string, expiresAt: number): Promise<void> {
-  await db.execute(sql`INSERT INTO auth_tokens (token, user_id, expires_at) VALUES (${token}, ${userId}, ${expiresAt})`);
+  tokenStore.set(token, { userId, expiresAt });
 }
 
 async function getTokenUserId(token: string): Promise<string | null> {
-  const result = await db.execute(sql`SELECT user_id FROM auth_tokens WHERE token = ${token} AND expires_at > ${Date.now()}`);
-  const rows = result as any;
-  if (rows?.length > 0) return rows[0].user_id;
-  if (rows?.rows?.length > 0) return rows.rows[0].user_id;
-  return null;
+  const entry = tokenStore.get(token);
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    tokenStore.delete(token);
+    return null;
+  }
+  return entry.userId;
 }
 
 async function deleteToken(token: string): Promise<void> {
-  await db.execute(sql`DELETE FROM auth_tokens WHERE token = ${token}`);
+  tokenStore.delete(token);
 }
 
-async function cleanExpiredTokens(): Promise<void> {
-  await db.execute(sql`DELETE FROM auth_tokens WHERE expires_at < ${Date.now()}`);
+function cleanExpiredTokens(): void {
+  const now = Date.now();
+  for (const [key, val] of tokenStore) {
+    if (now > val.expiresAt) tokenStore.delete(key);
+  }
 }
 
-setInterval(() => { cleanExpiredTokens().catch(() => {}); }, 60 * 60 * 1000);
+setInterval(cleanExpiredTokens, 60 * 60 * 1000);
 
 function getSessionSecret(): string {
   if (process.env.SESSION_SECRET) {
@@ -44,26 +48,8 @@ function getSessionSecret(): string {
 
 export function getSession() {
   const sessionTtl = 7 * 24 * 60 * 60 * 1000;
-  const pgStore = connectPg(session);
-  const sessionStore = new pgStore({
-    /*
-     * Use conObject instead of conString so we can pass explicit SSL settings.
-     * conString passes the raw DATABASE_URL to pg-connection-string which
-     * reads the `sslmode=require` parameter and triggers a deprecation warning
-     * in pg ≥ 8.11. By supplying ssl: { rejectUnauthorized: false } directly
-     * we override that behavior and silence the warning.
-     */
-    conObject: {
-      connectionString: process.env.DATABASE_URL,
-      ssl: { rejectUnauthorized: false },
-    },
-    createTableIfMissing: false,
-    ttl: sessionTtl,
-    tableName: "sessions",
-  });
   return session({
     secret: getSessionSecret(),
-    store: sessionStore,
     resave: false,
     saveUninitialized: false,
     cookie: {
@@ -139,7 +125,7 @@ export async function setupAuth(app: Express) {
   app.post("/api/logout", async (req, res) => {
     const authHeader = req.headers?.authorization;
     if (authHeader && authHeader.startsWith("Bearer ")) {
-      await deleteToken(authHeader.slice(7)).catch(() => {});
+      await deleteToken(authHeader.slice(7));
     }
 
     req.session.destroy((err) => {
@@ -155,7 +141,7 @@ export async function setupAuth(app: Express) {
   app.get("/api/logout", async (req, res) => {
     const authHeader = req.headers?.authorization;
     if (authHeader && authHeader.startsWith("Bearer ")) {
-      await deleteToken(authHeader.slice(7)).catch(() => {});
+      await deleteToken(authHeader.slice(7));
     }
 
     req.session.destroy((err) => {
