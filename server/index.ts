@@ -12,8 +12,28 @@ import fs from "fs";
 
 async function start() {
   const app = express();
-  const isDev = process.env.NODE_ENV !== "production";
   const port = 5000;
+
+  /*
+   * Detect production by whether the Vite build output exists, NOT by NODE_ENV.
+   * The deployment run command (`node --import tsx server/index.ts`) does not
+   * set NODE_ENV=production, so relying on it always results in isDev=true,
+   * which starts a full Vite dev server and adds 4+ seconds to startup time.
+   * Checking for dist/index.html is reliable: it exists after `npm run build`
+   * (production) and is absent in a fresh dev checkout.
+   */
+  const distPath = path.resolve(process.cwd(), "dist");
+  /*
+   * Two-signal production detection:
+   *  1. If NODE_ENV is explicitly "development", always use Vite (dev mode).
+   *     The dev npm script sets this so HMR always works locally.
+   *  2. Otherwise, check whether dist/index.html exists (built by npm run build).
+   *     Deployment always runs `npm run build` first, so dist/ is present.
+   *     A dev environment without a build has no dist/ and falls into Vite mode.
+   */
+  const isDev =
+    process.env.NODE_ENV === "development" ||
+    !fs.existsSync(path.join(distPath, "index.html"));
 
   /* ── Step 1: Health check ─────────────────────────────────────────────────
    * Registered FIRST so it matches before any other middleware or route.
@@ -30,7 +50,6 @@ async function start() {
    * in dev, Vite takes over further down.
    */
   if (!isDev) {
-    const distPath = path.resolve(process.cwd(), "dist");
     const indexPath = path.join(distPath, "index.html");
 
     app.use(express.static(distPath, { maxAge: "1h" }));

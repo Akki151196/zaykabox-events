@@ -46,7 +46,17 @@ export function getSession() {
   const sessionTtl = 7 * 24 * 60 * 60 * 1000;
   const pgStore = connectPg(session);
   const sessionStore = new pgStore({
-    conString: process.env.DATABASE_URL,
+    /*
+     * Use conObject instead of conString so we can pass explicit SSL settings.
+     * conString passes the raw DATABASE_URL to pg-connection-string which
+     * reads the `sslmode=require` parameter and triggers a deprecation warning
+     * in pg ≥ 8.11. By supplying ssl: { rejectUnauthorized: false } directly
+     * we override that behavior and silence the warning.
+     */
+    conObject: {
+      connectionString: process.env.DATABASE_URL,
+      ssl: { rejectUnauthorized: false },
+    },
     createTableIfMissing: false,
     ttl: sessionTtl,
     tableName: "sessions",
