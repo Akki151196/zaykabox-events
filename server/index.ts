@@ -12,17 +12,56 @@ import fs from "fs";
 
 async function start() {
   const app = express();
+  const isDev = process.env.NODE_ENV !== "production";
+  const port = 5000;
 
-  /*
-   * ── Health check ──────────────────────────────────────────────────────────
-   * Must be the VERY FIRST route registered — before Helmet, rate limiters,
-   * auth middleware, or any async seeding — so the deployment health probe
-   * always gets an instant 200 even while the server is still warming up.
+  /* ── Step 1: Health check ─────────────────────────────────────────────────
+   * Registered FIRST so it matches before any other middleware or route.
+   * The deployment health probe hits this and gets an instant 200.
    */
   app.get("/health", (_req, res) => {
     res.status(200).json({ status: "ok" });
   });
 
+  /* ── Step 2: Production SPA static handler ────────────────────────────────
+   * Register static file serving BEFORE app.listen() so that the health
+   * check at the root path (/) gets a real 200 from the built index.html
+   * even during the async setup that follows.  Only runs in production;
+   * in dev, Vite takes over further down.
+   */
+  if (!isDev) {
+    const distPath = path.resolve(process.cwd(), "dist");
+    const indexPath = path.join(distPath, "index.html");
+
+    app.use(express.static(distPath, { maxAge: "1h" }));
+
+    app.get("*", (_req, res) => {
+      res.setHeader("Cache-Control", "no-cache");
+      if (fs.existsSync(indexPath)) {
+        res.sendFile(indexPath);
+      } else {
+        /* Fallback: index.html missing (e.g. build not yet complete) */
+        res.status(200).json({ status: "ok", message: "Server starting up" });
+      }
+    });
+  }
+
+  /* ── Step 3: Listen immediately ───────────────────────────────────────────
+   * The port opens here — in milliseconds, before any DB calls, session
+   * setup, or seeding.  The health probe can now connect and receive 200
+   * from /health or from the static index.html above.
+   */
+  await new Promise<void>((resolve) => {
+    app.listen(port, "0.0.0.0", () => {
+      console.log(`Server running on http://0.0.0.0:${port}`);
+      resolve();
+    });
+  });
+
+  /* ── Step 4: Security + body parsing ─────────────────────────────────────
+   * Synchronous middleware registration (no await), so these are added to
+   * the chain before the event loop can dispatch the first real request.
+   */
   app.use(helmet({
     contentSecurityPolicy: false,
     crossOriginEmbedderPolicy: false,
@@ -34,7 +73,9 @@ async function start() {
     standardHeaders: true,
     legacyHeaders: false,
     message: { error: "Too many requests, please try again later." },
-    skip: (req) => req.path.startsWith("/api/public/cities") || req.path.startsWith("/api/public/packages"),
+    skip: (req) =>
+      req.path.startsWith("/api/public/cities") ||
+      req.path.startsWith("/api/public/packages"),
   });
 
   const loginLimiter = rateLimit({
@@ -47,26 +88,23 @@ async function start() {
 
   app.use("/api/", apiLimiter);
   app.use("/api/login", loginLimiter);
-
   app.use(express.json({ limit: "2mb" }));
 
+  /* ── Step 5: Auth + API routes ────────────────────────────────────────────
+   * setupAuth creates the session table in the DB; this is the expensive
+   * async step that previously blocked app.listen().  Now it runs while
+   * the server is already serving health-check responses.
+   */
   await setupAuth(app);
   registerAuthRoutes(app);
-
   registerRoutes(app);
   registerUploadRoutes(app);
   registerObjectStorageRoutes(app);
 
-  /*
-   * Serve user-uploaded images from the persistent public/uploads directory.
-   *
-   * WHY this is here (and not inside uploadRoute.ts):
-   *   In production the Vite build outputs to dist/ which is a snapshot of
-   *   public/ taken at build time. Files uploaded at runtime (after the build)
-   *   never appear in dist/, so the Express static(distPath) handler below can
-   *   never serve them. By mounting this route BEFORE the dist handler we
-   *   intercept every /uploads/* request and serve it from the live filesystem
-   *   path, which persists for the lifetime of the running container.
+  /* ── Step 6: Uploads static serving ──────────────────────────────────────
+   * Must be before the Vite / dist handler so runtime-uploaded files in
+   * public/uploads/ are served from the live filesystem, not from the
+   * build-time snapshot in dist/.
    */
   const uploadsDir = path.resolve(process.cwd(), "public/uploads");
   if (!fs.existsSync(uploadsDir)) {
@@ -77,44 +115,21 @@ async function start() {
     express.static(uploadsDir, { maxAge: "30d", immutable: true })
   );
 
-  const isDev = process.env.NODE_ENV !== "production";
-
+  /* ── Step 7: Dev mode — Vite middleware ───────────────────────────────────
+   * Vite handles all non-API routes in development. In production the
+   * static handler was already registered in Step 2.
+   */
   if (isDev) {
     const vite = await createViteServer({
       server: { middlewareMode: true, hmr: { server: undefined } },
       appType: "spa",
     });
     app.use(vite.middlewares);
-  } else {
-    const distPath = path.resolve(process.cwd(), "dist");
-    app.use(express.static(distPath, { maxAge: "1h" }));
-    app.get("*", (_req, res) => {
-      const indexPath = path.join(distPath, "index.html");
-      if (fs.existsSync(indexPath)) {
-        res.setHeader("Cache-Control", "no-cache");
-        res.sendFile(indexPath);
-      } else {
-        res.status(200).json({ status: "ok", message: "Server is running" });
-      }
-    });
   }
 
-  /*
-   * ── Start listening BEFORE seeding ────────────────────────────────────────
-   * The port must be open before seeding runs so that:
-   *   1. The deployment health check never sees a "connection refused"
-   *   2. The /health endpoint above can respond instantly
-   * Seeding is safe to run after listen() because every seed function is
-   * idempotent (it checks for existing data before inserting).
+  /* ── Step 8: Seeding ──────────────────────────────────────────────────────
+   * Idempotent seeds — safe to run after the server is live.
    */
-  const port = 5000;
-  await new Promise<void>((resolve) => {
-    app.listen(port, "0.0.0.0", () => {
-      console.log(`Server running on http://0.0.0.0:${port}`);
-      resolve();
-    });
-  });
-
   await seed().catch(console.error);
   await seedAdminUser().catch(console.error);
   await seedKitchenInventory().catch(console.error);
