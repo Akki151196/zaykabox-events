@@ -64,6 +64,7 @@ import { ChevronLeft, ChevronRight, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SafeImage } from "@/components/SafeImage";
 import { cn } from "@/lib/utils";
+import heroFallbackImg from "@/assets/hero-catering.jpg";
 
 /* ── Public types ───────────────────────────────────────────────────────── */
 
@@ -236,6 +237,15 @@ export function HeroBanner({
                 src={slide.imageUrl}
                 alt={slide.title}
                 className="w-full h-full object-cover"
+                wrapperClassName="w-full h-full"
+                fallback={
+                  <img
+                    src={heroFallbackImg}
+                    alt=""
+                    aria-hidden="true"
+                    className="w-full h-full object-cover"
+                  />
+                }
                 /* First image is the LCP candidate — load eagerly */
                 loading={i === 0 ? "eager" : "lazy"}
               />
@@ -258,6 +268,15 @@ export function HeroBanner({
               src={slide.imageUrl}
               alt={slide.title}
               className="w-full h-full object-cover"
+              wrapperClassName="w-full h-full"
+              fallback={
+                <img
+                  src={heroFallbackImg}
+                  alt=""
+                  aria-hidden="true"
+                  className="w-full h-full object-cover"
+                />
+              }
               loading={i === 0 ? "eager" : "lazy"}
             />
             <div className="absolute inset-0 bg-gradient-to-r from-foreground/90 via-foreground/65 to-foreground/20" />
@@ -266,54 +285,57 @@ export function HeroBanner({
       )}
 
       {/* ────────────────────────────────────────────────────────────────
-          Content layer: title, subtitle, CTA per slide
-          Each slide's text panel is absolutely positioned and transitions
-          independently of the background, giving a layered parallax feel.
+          Content layer: title, subtitle, CTA for the active slide.
+
+          WHY a single in-flow panel (not absolute-positioned stacked panels):
+            Absolutely positioned children of a flex container are removed from
+            the flex flow, so `flex items-center` has no effect on them. Without
+            an explicit `top` value they sit at the container's raw border edge —
+            which means ZERO padding on mobile viewports. The in-flow approach
+            lets the parent flex container properly center the content vertically
+            on all screen sizes, and the container's built-in horizontal padding
+            is respected automatically.
+
+          Slide transitions: React re-mounts the panel each time `currentIndex`
+          changes (via `key={currentIndex}`), which restarts the animate-slide-up
+          CSS entrance animation and gives a clean text transition on every slide.
       ──────────────────────────────────────────────────────────────── */}
       <div className="container relative z-20 h-full flex items-center">
-        {slides.map((slide, i) => (
-          <div
-            key={slide.id}
-            role="group"
-            aria-roledescription="slide"
-            aria-label={`Slide ${i + 1} of ${total}: ${slide.title}`}
-            aria-hidden={i !== currentIndex}
-            className={cn(
-              "absolute max-w-2xl space-y-6 transition-all duration-500 ease-out",
-              i === currentIndex
-                ? "opacity-100 translate-y-0"
-                : "opacity-0 translate-y-5 pointer-events-none"
-            )}
+        <div
+          key={currentIndex}
+          role="group"
+          aria-roledescription="slide"
+          aria-label={`Slide ${currentIndex + 1} of ${total}: ${slides[currentIndex]?.title}`}
+          className="max-w-2xl w-full space-y-5 animate-slide-up"
+        >
+          <h1
+            className="text-4xl sm:text-5xl md:text-7xl font-display font-bold text-primary-foreground leading-tight"
+            data-testid="text-hero-title"
           >
-            <h1
-              className="text-4xl sm:text-5xl md:text-7xl font-display font-bold text-primary-foreground leading-tight"
-              data-testid="text-hero-title"
+            {slides[currentIndex]?.title}
+          </h1>
+
+          {slides[currentIndex]?.subtitle && (
+            <p
+              className="text-base sm:text-lg text-primary-foreground/85 max-w-lg"
+              data-testid="text-hero-subtitle"
             >
-              {slide.title}
-            </h1>
+              {slides[currentIndex].subtitle}
+            </p>
+          )}
 
-            {slide.subtitle && (
-              <p
-                className="text-base sm:text-lg text-primary-foreground/85 max-w-lg"
-                data-testid="text-hero-subtitle"
-              >
-                {slide.subtitle}
-              </p>
-            )}
-
-            {slide.buttonText && slide.buttonLink && (
-              <Button
-                size="lg"
-                onClick={() => handleCTA(slide)}
-                className="bg-primary text-primary-foreground hover:bg-primary/90 text-base px-8 py-6 rounded-full"
-                data-testid="button-hero-cta"
-              >
-                {slide.buttonText}
-                <ArrowRight className="ml-2 h-5 w-5" />
-              </Button>
-            )}
-          </div>
-        ))}
+          {slides[currentIndex]?.buttonText && slides[currentIndex]?.buttonLink && (
+            <Button
+              size="lg"
+              onClick={() => handleCTA(slides[currentIndex])}
+              className="bg-primary text-primary-foreground hover:bg-primary/90 text-base px-8 py-6 rounded-full"
+              data-testid="button-hero-cta"
+            >
+              {slides[currentIndex].buttonText}
+              <ArrowRight className="ml-2 h-5 w-5" />
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* ────────────────────────────────────────────────────────────────
