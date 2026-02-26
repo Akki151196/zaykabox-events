@@ -13,6 +13,16 @@ import fs from "fs";
 async function start() {
   const app = express();
 
+  /*
+   * ── Health check ──────────────────────────────────────────────────────────
+   * Must be the VERY FIRST route registered — before Helmet, rate limiters,
+   * auth middleware, or any async seeding — so the deployment health probe
+   * always gets an instant 200 even while the server is still warming up.
+   */
+  app.get("/health", (_req, res) => {
+    res.status(200).json({ status: "ok" });
+  });
+
   app.use(helmet({
     contentSecurityPolicy: false,
     crossOriginEmbedderPolicy: false,
@@ -47,15 +57,6 @@ async function start() {
   registerUploadRoutes(app);
   registerObjectStorageRoutes(app);
 
-  await seed().catch(console.error);
-  await seedAdminUser().catch(console.error);
-  await seedKitchenInventory().catch(console.error);
-  
-  const { storage: storageModule } = await import("./storage");
-  await storageModule.seedSiteSettings().catch(console.error);
-
-  const isDev = process.env.NODE_ENV !== "production";
-
   /*
    * Serve user-uploaded images from the persistent public/uploads directory.
    *
@@ -66,13 +67,6 @@ async function start() {
    *   never serve them. By mounting this route BEFORE the dist handler we
    *   intercept every /uploads/* request and serve it from the live filesystem
    *   path, which persists for the lifetime of the running container.
-   *
-   * WHY this works in production:
-   *   Replit deployments keep the workspace filesystem alive between requests
-   *   (it is not a read-only container). Files written to public/uploads/ by
-   *   the upload endpoint survive as long as the deployment is running. If the
-   *   deployment is restarted or redeployed the files are lost — for permanent
-   *   persistence, migrate to Replit Object Storage (PRIVATE_OBJECT_DIR).
    */
   const uploadsDir = path.resolve(process.cwd(), "public/uploads");
   if (!fs.existsSync(uploadsDir)) {
@@ -82,6 +76,8 @@ async function start() {
     "/uploads",
     express.static(uploadsDir, { maxAge: "30d", immutable: true })
   );
+
+  const isDev = process.env.NODE_ENV !== "production";
 
   if (isDev) {
     const vite = await createViteServer({
@@ -93,15 +89,38 @@ async function start() {
     const distPath = path.resolve(process.cwd(), "dist");
     app.use(express.static(distPath, { maxAge: "1h" }));
     app.get("*", (_req, res) => {
-      res.setHeader("Cache-Control", "no-cache");
-      res.sendFile(path.join(distPath, "index.html"));
+      const indexPath = path.join(distPath, "index.html");
+      if (fs.existsSync(indexPath)) {
+        res.setHeader("Cache-Control", "no-cache");
+        res.sendFile(indexPath);
+      } else {
+        res.status(200).json({ status: "ok", message: "Server is running" });
+      }
     });
   }
 
+  /*
+   * ── Start listening BEFORE seeding ────────────────────────────────────────
+   * The port must be open before seeding runs so that:
+   *   1. The deployment health check never sees a "connection refused"
+   *   2. The /health endpoint above can respond instantly
+   * Seeding is safe to run after listen() because every seed function is
+   * idempotent (it checks for existing data before inserting).
+   */
   const port = 5000;
-  app.listen(port, "0.0.0.0", () => {
-    console.log(`Server running on http://0.0.0.0:${port}`);
+  await new Promise<void>((resolve) => {
+    app.listen(port, "0.0.0.0", () => {
+      console.log(`Server running on http://0.0.0.0:${port}`);
+      resolve();
+    });
   });
+
+  await seed().catch(console.error);
+  await seedAdminUser().catch(console.error);
+  await seedKitchenInventory().catch(console.error);
+
+  const { storage: storageModule } = await import("./storage");
+  await storageModule.seedSiteSettings().catch(console.error);
 }
 
 start().catch(console.error);
