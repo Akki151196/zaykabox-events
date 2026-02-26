@@ -54,7 +54,7 @@ async function start() {
 
     app.use(express.static(distPath, { maxAge: "1h" }));
 
-    app.get("*", (_req, res) => {
+    app.get("/{*splat}", (_req, res) => {
       res.setHeader("Cache-Control", "no-cache");
       if (fs.existsSync(indexPath)) {
         res.sendFile(indexPath);
