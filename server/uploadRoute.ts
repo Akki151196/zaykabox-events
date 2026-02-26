@@ -57,16 +57,11 @@ const upload = multer({
 });
 
 export function registerUploadRoutes(app: Express): void {
-  /* Serve uploaded images from public/uploads/ in all environments.
-   * In dev the Vite middleware already covers public/, so this is mainly
-   * needed in production where Express is the only static file server. */
-  app.use(
-    "/uploads",
-    express.static(UPLOADS_DIR, {
-      maxAge: "30d",
-      immutable: true,
-    })
-  );
+  /*
+   * NOTE: The /uploads static route is registered in server/index.ts BEFORE
+   * the Vite / dist handler so it works in both dev and production. We do NOT
+   * register it here to avoid mounting the same path twice.
+   */
 
   /**
    * POST /api/uploads/file

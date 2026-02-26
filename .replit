@@ -7,7 +7,7 @@ integrations = ["javascript_log_in_with_replit:2.0.0", "javascript_object_storag
 channel = "stable-25_05"
 
 [deployment]
-deploymentTarget = "autoscale"
+deploymentTarget = "vm"
 build = ["npm", "run", "build"]
 publicDir = "dist"
 run = ["node", "--import", "tsx", "server/index.ts"]
