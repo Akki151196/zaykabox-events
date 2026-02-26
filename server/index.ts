@@ -35,33 +35,24 @@ async function start() {
     process.env.NODE_ENV === "development" ||
     !fs.existsSync(path.join(distPath, "index.html"));
 
-  /* ── Step 1: Health check ─────────────────────────────────────────────────
-   * Registered FIRST so it matches before any other middleware or route.
-   * The deployment health probe hits this and gets an instant 200.
-   */
   app.get("/health", (_req, res) => {
     res.status(200).json({ status: "ok" });
   });
 
-  /* ── Step 2: Production SPA static handler ────────────────────────────────
-   * Register static file serving BEFORE app.listen() so that the health
-   * check at the root path (/) gets a real 200 from the built index.html
-   * even during the async setup that follows.  Only runs in production;
-   * in dev, Vite takes over further down.
-   */
   if (!isDev) {
     const indexPath = path.join(distPath, "index.html");
+    const indexHtml = fs.existsSync(indexPath)
+      ? fs.readFileSync(indexPath, "utf-8")
+      : "<!doctype html><html><body>Starting…</body></html>";
+
+    app.get("/", (_req, res) => {
+      res.status(200).type("html").send(indexHtml);
+    });
 
     app.use(express.static(distPath, { maxAge: "1h" }));
 
     app.get("/{*splat}", (_req, res) => {
-      res.setHeader("Cache-Control", "no-cache");
-      if (fs.existsSync(indexPath)) {
-        res.sendFile(indexPath);
-      } else {
-        /* Fallback: index.html missing (e.g. build not yet complete) */
-        res.status(200).json({ status: "ok", message: "Server starting up" });
-      }
+      res.status(200).type("html").set("Cache-Control", "no-cache").send(indexHtml);
     });
   }
 

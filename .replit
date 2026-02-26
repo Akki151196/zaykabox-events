@@ -7,7 +7,7 @@ integrations = ["javascript_log_in_with_replit:2.0.0", "javascript_object_storag
 channel = "stable-25_05"
 
 [deployment]
-deploymentTarget = "vm"
+deploymentTarget = "autoscale"
 build = ["npm", "run", "build"]
 publicDir = "dist"
 run = ["npm", "run", "start"]
