@@ -334,8 +334,15 @@ class SheetsClient {
       requestBody: { values: [row] },
     });
 
-    this.invalidateCache(sheetName);
-    return this.rowToObject(headers, row, sheetName);
+    const newObj = this.rowToObject(headers, row, sheetName);
+    const cached = this.cache.get(sheetName);
+    if (cached) {
+      cached.data = [...cached.data, newObj];
+      cached.timestamp = Date.now();
+    } else {
+      this.cache.set(sheetName, { data: [newObj], timestamp: Date.now() });
+    }
+    return newObj;
   }
 
   async update(sheetName: string, id: number | string, data: Record<string, any>): Promise<Record<string, any> | undefined> {
@@ -375,8 +382,15 @@ class SheetsClient {
       requestBody: { values: [newRow] },
     });
 
-    this.invalidateCache(sheetName);
-    return this.rowToObject(rows[0], newRow, sheetName);
+    const updatedObj = this.rowToObject(rows[0], newRow, sheetName);
+    const cached = this.cache.get(sheetName);
+    if (cached) {
+      cached.data = cached.data.map(item =>
+        String(item.id) === String(id) ? updatedObj : item
+      );
+      cached.timestamp = Date.now();
+    }
+    return updatedObj;
   }
 
   async remove(sheetName: string, id: number | string): Promise<void> {
@@ -428,7 +442,11 @@ class SheetsClient {
       },
     });
 
-    this.invalidateCache(sheetName);
+    const cached = this.cache.get(sheetName);
+    if (cached) {
+      cached.data = cached.data.filter(item => String(item.id) !== String(id));
+      cached.timestamp = Date.now();
+    }
   }
 
   async removeBy(sheetName: string, field: string, value: any): Promise<void> {
