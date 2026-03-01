@@ -47,3 +47,8 @@ externalPort = 3001
 [[ports]]
 localPort = 24678
 externalPort = 3000
+
+[userenv]
+
+[userenv.shared]
+SHEETS_SPREADSHEET_ID = "12EH20R7JX1bbRcvfRr22TgNtGiV0Pjc7IryEba2ChTM"

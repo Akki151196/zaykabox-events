@@ -3,7 +3,7 @@ import fs from "fs";
 import path from "path";
 
 const CONFIG_PATH = path.resolve(process.cwd(), ".sheets-config.json");
-const CACHE_TTL = 60_000;
+const CACHE_TTL = process.env.NODE_ENV === "production" ? 5_000 : 30_000;
 
 interface CacheEntry {
   data: Record<string, any>[];
@@ -67,6 +67,9 @@ class SheetsClient {
   private initialized = false;
 
   private loadConfig(): string | null {
+    if (process.env.SHEETS_SPREADSHEET_ID) {
+      return process.env.SHEETS_SPREADSHEET_ID;
+    }
     try {
       if (fs.existsSync(CONFIG_PATH)) {
         const cfg = JSON.parse(fs.readFileSync(CONFIG_PATH, "utf-8"));
@@ -77,7 +80,10 @@ class SheetsClient {
   }
 
   private saveConfig(spreadsheetId: string) {
-    fs.writeFileSync(CONFIG_PATH, JSON.stringify({ spreadsheetId }, null, 2));
+    try {
+      fs.writeFileSync(CONFIG_PATH, JSON.stringify({ spreadsheetId }, null, 2));
+    } catch {
+    }
   }
 
   private async retryWithBackoff<T>(fn: () => Promise<T>, maxRetries = 5): Promise<T> {
