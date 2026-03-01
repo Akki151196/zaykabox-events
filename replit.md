@@ -20,8 +20,9 @@ Zayka Box is built as a full-stack application using React 18 with TypeScript an
 - **Architecture**: One Google Spreadsheet with 22 sheets (tabs), one per data entity. First row = headers, data rows below. Integer auto-incrementing IDs for most tables, UUID string IDs for Users.
 - **Caching**: In-memory cache per sheet (5s TTL in production, 30s in development). Writes use optimistic cache updates (append/update/delete modify the cached data directly) for instant read-after-write consistency. Multi-instance deployments see fresh data within the TTL window.
 - **Spreadsheet ID**: Loaded from `SHEETS_SPREADSHEET_ID` env var (preferred) or `.sheets-config.json` file.
-- **Auth sessions**: In-memory (MemoryStore). Sessions/tokens lost on server restart — users must re-login.
-- **OTP & customer tokens**: In-memory Maps (not persisted).
+- **Auth tokens**: JWT-based (HMAC-SHA256, signed with `SESSION_SECRET`). Stateless — works across multiple production instances without shared storage. Admin and customer tokens are both JWT-based.
+- **Auth sessions**: In-memory (MemoryStore). Sessions are fallback only; primary auth is via Bearer JWT tokens.
+- **OTP store**: In-memory Map (not persisted).
 - **Trade-offs**: Slightly slower reads (Sheets API ~200-500ms), rate limit ~100 req/100s, re-login after restart.
 
 ### UI/UX Decisions

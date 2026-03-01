@@ -490,26 +490,45 @@ export const storage = {
     return count;
   },
 
-  // ── Customer Tokens (in-memory) ─────────────────────────────────────────
-  _customerTokenStore: new Map<string, { token: string; phone: string; expiresAt: Date }>(),
+  // ── Customer Tokens (JWT-based, stateless) ─────────────────────────────
+  _getCustomerTokenSecret(): string {
+    if (process.env.SESSION_SECRET) return "customer_" + process.env.SESSION_SECRET;
+    if (!(globalThis as any).__customerTokenSecret) {
+      (globalThis as any).__customerTokenSecret = crypto.randomBytes(32).toString("hex");
+    }
+    return (globalThis as any).__customerTokenSecret;
+  },
 
   async createCustomerToken(phone: string): Promise<string> {
     const normalized = phone.replace(/\s/g, "");
-    const token = crypto.randomBytes(32).toString("hex");
-    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-    this._customerTokenStore.set(token, { token, phone: normalized, expiresAt });
-    return token;
+    const ttlMs = 7 * 24 * 60 * 60 * 1000;
+    const payload = JSON.stringify({ phone: normalized, exp: Date.now() + ttlMs });
+    const payloadB64 = Buffer.from(payload).toString("base64url");
+    const secret = this._getCustomerTokenSecret();
+    const sig = crypto.createHmac("sha256", secret).update(payloadB64).digest("base64url");
+    return `${payloadB64}.${sig}`;
   },
 
   async getCustomerByToken(token: string): Promise<any | null> {
-    const ct = this._customerTokenStore.get(token);
-    if (!ct || new Date() > ct.expiresAt) return null;
-    const customer = await sheetsClient.findOneBy("Customers", "phone", ct.phone);
-    return customer || null;
+    const parts = token.split(".");
+    if (parts.length !== 2) return null;
+    const [payloadB64, sig] = parts;
+    const secret = this._getCustomerTokenSecret();
+    const expectedSig = crypto.createHmac("sha256", secret).update(payloadB64).digest("base64url");
+    const sigBuf = Buffer.from(sig);
+    const expectedBuf = Buffer.from(expectedSig);
+    if (sigBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(sigBuf, expectedBuf)) return null;
+    try {
+      const payload = JSON.parse(Buffer.from(payloadB64, "base64url").toString());
+      if (Date.now() > payload.exp) return null;
+      const customer = await sheetsClient.findOneBy("Customers", "phone", payload.phone);
+      return customer || null;
+    } catch {
+      return null;
+    }
   },
 
-  async deleteCustomerToken(token: string): Promise<void> {
-    this._customerTokenStore.delete(token);
+  async deleteCustomerToken(_token: string): Promise<void> {
   },
 
   // ── Feature 1: Companies ────────────────────────────────────────────────

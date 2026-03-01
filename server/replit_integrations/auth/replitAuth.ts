@@ -4,38 +4,47 @@ import type { Express, RequestHandler } from "express";
 import bcrypt from "bcryptjs";
 import { authStorage } from "./storage";
 
-const tokenStore = new Map<string, { userId: string; expiresAt: number }>();
-
-function generateToken(): string {
-  return crypto.randomBytes(32).toString("hex");
+function getJwtSecret(): string {
+  const secret = process.env.SESSION_SECRET;
+  if (!secret && process.env.NODE_ENV === "production") {
+    throw new Error("SESSION_SECRET must be set in production for JWT auth to work across instances");
+  }
+  if (secret) return secret;
+  if (!(globalThis as any).__jwtSecret) {
+    (globalThis as any).__jwtSecret = crypto.randomBytes(32).toString("hex");
+    console.warn("SESSION_SECRET not set — generated ephemeral JWT secret (dev only)");
+  }
+  return (globalThis as any).__jwtSecret;
 }
 
-async function saveToken(token: string, userId: string, expiresAt: number): Promise<void> {
-  tokenStore.set(token, { userId, expiresAt });
+function timingSafeEqual(a: string, b: string): boolean {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
 }
 
-async function getTokenUserId(token: string): Promise<string | null> {
-  const entry = tokenStore.get(token);
-  if (!entry) return null;
-  if (Date.now() > entry.expiresAt) {
-    tokenStore.delete(token);
+function createToken(userId: string, role: string, ttlMs: number): string {
+  const payload = JSON.stringify({ userId, role, iat: Date.now(), exp: Date.now() + ttlMs });
+  const payloadB64 = Buffer.from(payload).toString("base64url");
+  const sig = crypto.createHmac("sha256", getJwtSecret()).update(payloadB64).digest("base64url");
+  return `${payloadB64}.${sig}`;
+}
+
+function verifyToken(token: string): { userId: string; role: string } | null {
+  const parts = token.split(".");
+  if (parts.length !== 2) return null;
+  const [payloadB64, sig] = parts;
+  const expectedSig = crypto.createHmac("sha256", getJwtSecret()).update(payloadB64).digest("base64url");
+  if (!timingSafeEqual(sig, expectedSig)) return null;
+  try {
+    const payload = JSON.parse(Buffer.from(payloadB64, "base64url").toString());
+    if (Date.now() > payload.exp) return null;
+    return { userId: payload.userId, role: payload.role };
+  } catch {
     return null;
   }
-  return entry.userId;
 }
-
-async function deleteToken(token: string): Promise<void> {
-  tokenStore.delete(token);
-}
-
-function cleanExpiredTokens(): void {
-  const now = Date.now();
-  for (const [key, val] of tokenStore) {
-    if (now > val.expiresAt) tokenStore.delete(key);
-  }
-}
-
-setInterval(cleanExpiredTokens, 60 * 60 * 1000);
 
 function getSessionSecret(): string {
   if (process.env.SESSION_SECRET) {
@@ -65,9 +74,9 @@ async function getUserFromRequest(req: any): Promise<any | null> {
   const authHeader = req.headers?.authorization;
   if (authHeader && authHeader.startsWith("Bearer ")) {
     const token = authHeader.slice(7);
-    const userId = await getTokenUserId(token);
-    if (userId) {
-      const user = await authStorage.getUser(userId);
+    const decoded = verifyToken(token);
+    if (decoded) {
+      const user = await authStorage.getUser(decoded.userId);
       if (user) return user;
     }
   }
@@ -105,9 +114,8 @@ export async function setupAuth(app: Express) {
       (req.session as any).userId = user.id;
       (req.session as any).role = user.role;
 
-      const token = generateToken();
       const tokenTtl = 7 * 24 * 60 * 60 * 1000;
-      await saveToken(token, user.id, Date.now() + tokenTtl);
+      const token = createToken(user.id, user.role, tokenTtl);
 
       req.session.save((err) => {
         if (err) {
@@ -123,11 +131,6 @@ export async function setupAuth(app: Express) {
   });
 
   app.post("/api/logout", async (req, res) => {
-    const authHeader = req.headers?.authorization;
-    if (authHeader && authHeader.startsWith("Bearer ")) {
-      await deleteToken(authHeader.slice(7));
-    }
-
     req.session.destroy((err) => {
       if (err) {
         console.error("Logout error:", err);
@@ -139,11 +142,6 @@ export async function setupAuth(app: Express) {
   });
 
   app.get("/api/logout", async (req, res) => {
-    const authHeader = req.headers?.authorization;
-    if (authHeader && authHeader.startsWith("Bearer ")) {
-      await deleteToken(authHeader.slice(7));
-    }
-
     req.session.destroy((err) => {
       if (err) {
         console.error("Logout error:", err);
