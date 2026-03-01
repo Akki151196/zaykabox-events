@@ -29,6 +29,7 @@ export const serviceTypes = [
     name: "ZaykaBox", 
     description: "Premium meal boxes delivered for small gatherings (10-25 guests)", 
     icon: "📦",
+    image: "/assets/service-zaykabox.jpg",
     features: ["Eco-friendly packaging", "Individual portions", "No service required"]
   },
   { 
@@ -36,6 +37,7 @@ export const serviceTypes = [
     name: "ZaykaBuffet", 
     description: "Full buffet setup with professional service for medium to large events", 
     icon: "🍽️",
+    image: "/assets/service-zaykabuffet.jpg",
     features: ["Professional setup", "Warm food service", "Complete cleanup"]
   },
   { 
@@ -43,6 +45,7 @@ export const serviceTypes = [
     name: "ZaykaLive", 
     description: "Interactive live cooking stations for a premium guest experience", 
     icon: "👨‍🍳",
+    image: "/assets/service-zaykalive.jpg",
     features: ["Live pasta/chaat counters", "Chef on-site", "Gourmet experience"]
   },
 ];
