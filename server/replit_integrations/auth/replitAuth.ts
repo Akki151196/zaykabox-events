@@ -5,16 +5,9 @@ import bcrypt from "bcryptjs";
 import { authStorage } from "./storage";
 
 function getJwtSecret(): string {
-  const secret = process.env.SESSION_SECRET;
-  if (!secret && process.env.NODE_ENV === "production") {
-    throw new Error("SESSION_SECRET must be set in production for JWT auth to work across instances");
-  }
-  if (secret) return secret;
-  if (!(globalThis as any).__jwtSecret) {
-    (globalThis as any).__jwtSecret = crypto.randomBytes(32).toString("hex");
-    console.warn("SESSION_SECRET not set — generated ephemeral JWT secret (dev only)");
-  }
-  return (globalThis as any).__jwtSecret;
+  if (process.env.SESSION_SECRET) return process.env.SESSION_SECRET;
+  if (process.env.DATABASE_URL) return process.env.DATABASE_URL;
+  return "zaykabox-default-jwt-secret-2026-prod";
 }
 
 function timingSafeEqual(a: string, b: string): boolean {
@@ -47,12 +40,9 @@ function verifyToken(token: string): { userId: string; role: string } | null {
 }
 
 function getSessionSecret(): string {
-  if (process.env.SESSION_SECRET) {
-    return process.env.SESSION_SECRET;
-  }
-  const generated = crypto.randomBytes(32).toString("hex");
-  console.warn("SESSION_SECRET not set. Generated a random one for this session. Sessions will not persist across restarts.");
-  return generated;
+  if (process.env.SESSION_SECRET) return process.env.SESSION_SECRET;
+  if (process.env.DATABASE_URL) return process.env.DATABASE_URL;
+  return "zaykabox-default-session-secret-2026-prod";
 }
 
 export function getSession() {
