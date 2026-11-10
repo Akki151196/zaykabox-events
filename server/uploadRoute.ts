@@ -1,51 +1,35 @@
 /**
  * uploadRoute.ts
  *
- * Direct file-to-disk upload endpoint for admin image management.
+ * Admin image upload endpoint backed by PostgreSQL.
  *
- * Why this approach:
- *  - Replaces the broken GCS presigned-URL flow that requires an unconfigured
- *    Object Storage bucket (`PRIVATE_OBJECT_DIR` env var not set).
- *  - Files land in public/uploads/ and are served as plain static assets — no
- *    external service, no env vars, no CORS complexity.
+ * Why the database instead of the local filesystem:
+ *  - Serverless platforms (Vercel) have a read-only, ephemeral filesystem, so
+ *    files written to public/uploads disappear and can crash the function.
+ *  - Uploaded images are small (2 MB cap) and few, so storing them in Postgres
+ *    keeps admin image management working on every host with no extra service.
  *
- * Security decisions:
+ * Security:
  *  - isAdmin middleware: only authenticated admins can upload.
  *  - MIME allowlist + extension allowlist: rejects non-image content types.
- *  - UUID filename: prevents path traversal and filename-based injection.
- *  - 2 MB hard size cap enforced by multer before the file hits disk.
- *  - Static serving uses immutable-friendly 30-day cache (filename changes on
- *    every upload so stale cache is never an issue).
+ *  - 2 MB hard size cap enforced by multer before the file is persisted.
+ *  - Files are served with an immutable cache header and their stored MIME type.
  */
 
-import express, { type Express, type Request, type Response } from "express";
+import type { Express, Request, Response } from "express";
 import multer from "multer";
 import path from "path";
-import { randomUUID } from "crypto";
-import fs from "fs";
+import { eq } from "drizzle-orm";
+import { db } from "./db";
+import { uploadedFiles } from "../shared/schema";
 import { isAdmin } from "./replit_integrations/auth";
-
-const UPLOADS_DIR = path.resolve(process.cwd(), "public/uploads");
-
-if (!fs.existsSync(UPLOADS_DIR)) {
-  fs.mkdirSync(UPLOADS_DIR, { recursive: true });
-}
 
 const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const ALLOWED_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".webp"]);
 const MAX_SIZE_BYTES = 2 * 1024 * 1024;
 
-const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => cb(null, UPLOADS_DIR),
-  filename: (_req, file, cb) => {
-    const raw = path.extname(file.originalname).toLowerCase();
-    const ext = ALLOWED_EXTENSIONS.has(raw) ? raw : ".jpg";
-    cb(null, `${randomUUID()}${ext}`);
-  },
-});
-
 const upload = multer({
-  storage,
+  storage: multer.memoryStorage(),
   limits: { fileSize: MAX_SIZE_BYTES, files: 1 },
   fileFilter: (_req, file, cb) => {
     if (ALLOWED_MIME_TYPES.has(file.mimetype)) {
@@ -57,20 +41,11 @@ const upload = multer({
 });
 
 export function registerUploadRoutes(app: Express): void {
-  /*
-   * NOTE: The /uploads static route is registered in server/index.ts BEFORE
-   * the Vite / dist handler so it works in both dev and production. We do NOT
-   * register it here to avoid mounting the same path twice.
-   */
-
   /**
    * POST /api/uploads/file
    *
    * Accepts: multipart/form-data with a single field named "file".
-   * Returns: { url: "/uploads/<uuid>.<ext>" }
-   *
-   * The returned URL is a public relative path served by this same server,
-   * safe to store in the database as an imageUrl value.
+   * Returns: { url: "/api/uploads/<id>", id }
    */
   app.post(
     "/api/uploads/file",
@@ -89,20 +64,73 @@ export function registerUploadRoutes(app: Express): void {
         next();
       });
     },
-    (req: Request, res: Response) => {
-      if (!req.file) {
-        return res.status(400).json({ error: "No file provided" });
+    async (req: Request, res: Response) => {
+      try {
+        if (!req.file) {
+          return res.status(400).json({ error: "No file provided" });
+        }
+
+        const rawExt = path.extname(req.file.originalname || "").toLowerCase();
+        const ext = ALLOWED_EXTENSIONS.has(rawExt) ? rawExt : ".jpg";
+        const baseName = path
+          .basename(req.file.originalname || "image", rawExt)
+          .replace(/[^a-zA-Z0-9_-]+/g, "-")
+          .slice(0, 80) || "image";
+
+        const [row] = await db
+          .insert(uploadedFiles)
+          .values({
+            filename: `${baseName}${ext}`,
+            mimeType: req.file.mimetype,
+            size: req.file.size,
+            data: req.file.buffer.toString("base64"),
+          })
+          .returning({ id: uploadedFiles.id });
+
+        console.log(`[upload] stored ${req.file.originalname} as file #${row.id}`);
+        res.status(201).json({ url: `/api/uploads/${row.id}`, id: row.id });
+      } catch (e: any) {
+        console.error("Upload failed:", e);
+        res.status(500).json({ error: "Upload failed. Please try again." });
       }
-      const url = `/uploads/${req.file.filename}`;
-      console.log(`[upload] saved ${req.file.originalname} → ${url}`);
-      res.status(201).json({ url });
     }
   );
 
   /**
-   * Override the broken Object Storage presigned-URL endpoint with a clear
-   * error message instead of an opaque 500, so the frontend knows to use
-   * the new /api/uploads/file endpoint instead.
+   * GET /api/uploads/:id
+   *
+   * Serves an uploaded image. The URL is stable and cacheable, so admin-managed
+   * content keeps working across deploys and cold starts.
+   */
+  app.get("/api/uploads/:id", async (req: Request, res: Response) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) {
+        return res.status(404).json({ error: "Not found" });
+      }
+
+      const [row] = await db
+        .select()
+        .from(uploadedFiles)
+        .where(eq(uploadedFiles.id, id))
+        .limit(1);
+
+      if (!row) return res.status(404).json({ error: "Not found" });
+
+      res
+        .status(200)
+        .set("Content-Type", row.mimeType)
+        .set("Cache-Control", "public, max-age=31536000, immutable")
+        .send(Buffer.from(row.data, "base64"));
+    } catch (e: any) {
+      console.error("Upload fetch failed:", e);
+      res.status(500).json({ error: "Could not load image" });
+    }
+  });
+
+  /**
+   * Legacy endpoint: object storage is not configured. Point clients at the
+   * database-backed upload route instead of returning an opaque 500.
    */
   app.post("/api/uploads/request-url", (_req: Request, res: Response) => {
     res.status(503).json({
