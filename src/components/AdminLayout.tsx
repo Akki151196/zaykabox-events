@@ -53,9 +53,16 @@ const AdminLayout = () => {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLoggingIn) return;
     try {
       await login({ username, password });
-    } catch {}
+    } catch (err: any) {
+      // Frontend/network error — surface the most useful part of the message.
+      const msg = err?.message || err?.response?.data?.message || "Login failed. Please check your credentials and network connection.";
+      console.error("Admin login error:", msg, err);
+      // Re-throw so the error stays in useAuth for display; keep a minimal swallow-free flow.
+      throw new Error(msg);
+    }
   };
 
   if (isLoading) {

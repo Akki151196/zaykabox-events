@@ -1,13 +1,30 @@
 import crypto from "crypto";
-import session from "express-session";
 import type { Express, RequestHandler } from "express";
 import bcrypt from "bcryptjs";
 import { authStorage } from "./storage";
 
+function deriveSecret(base: string): string {
+  return crypto.createHash("sha256").update(base).digest("hex").slice(0, 64);
+}
+
+function getSessionSecret(): string {
+  if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 16) {
+    return process.env.SESSION_SECRET;
+  }
+  if (process.env.DATABASE_URL) {
+    return deriveSecret(process.env.DATABASE_URL + "|session");
+  }
+  return deriveSecret("zaykabox-default-session-secret");
+}
+
 function getJwtSecret(): string {
-  if (process.env.SESSION_SECRET) return process.env.SESSION_SECRET;
-  if (process.env.DATABASE_URL) return process.env.DATABASE_URL;
-  return "zaykabox-default-jwt-secret-2026-prod";
+  if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 16) {
+    return process.env.SESSION_SECRET;
+  }
+  if (process.env.DATABASE_URL) {
+    return deriveSecret(process.env.DATABASE_URL + "|jwt");
+  }
+  return deriveSecret("zaykabox-default-jwt-secret");
 }
 
 function timingSafeEqual(a: string, b: string): boolean {
@@ -39,27 +56,6 @@ function verifyToken(token: string): { userId: string; role: string } | null {
   }
 }
 
-function getSessionSecret(): string {
-  if (process.env.SESSION_SECRET) return process.env.SESSION_SECRET;
-  if (process.env.DATABASE_URL) return process.env.DATABASE_URL;
-  return "zaykabox-default-session-secret-2026-prod";
-}
-
-export function getSession() {
-  const sessionTtl = 7 * 24 * 60 * 60 * 1000;
-  return session({
-    secret: getSessionSecret(),
-    resave: false,
-    saveUninitialized: false,
-    cookie: {
-      httpOnly: true,
-      secure: true,
-      sameSite: "none" as const,
-      maxAge: sessionTtl,
-    },
-  });
-}
-
 async function getUserFromRequest(req: any): Promise<any | null> {
   const authHeader = req.headers?.authorization;
   if (authHeader && authHeader.startsWith("Bearer ")) {
@@ -70,75 +66,47 @@ async function getUserFromRequest(req: any): Promise<any | null> {
       if (user) return user;
     }
   }
-
-  const userId = (req.session as any)?.userId;
-  if (userId) {
-    const user = await authStorage.getUser(userId);
-    if (user) return user;
-  }
-
   return null;
 }
 
 export async function setupAuth(app: Express) {
-  app.set("trust proxy", 1);
-  app.use(getSession());
-
   app.post("/api/login", async (req, res) => {
-    try {
-      const { username, password } = req.body;
-      if (!username || !password) {
-        return res.status(400).json({ message: "Username and password are required" });
-      }
-
-      const user = await authStorage.getUserByUsernameOrEmail(username);
-      if (!user || !user.password) {
-        return res.status(401).json({ message: "Invalid username or password" });
-      }
-
-      const isValid = await bcrypt.compare(password, user.password);
-      if (!isValid) {
-        return res.status(401).json({ message: "Invalid username or password" });
-      }
-
-      (req.session as any).userId = user.id;
-      (req.session as any).role = user.role;
-
-      const tokenTtl = 7 * 24 * 60 * 60 * 1000;
-      const token = createToken(user.id, user.role, tokenTtl);
-
-      req.session.save((err) => {
-        if (err) {
-          console.error("Session save error:", err);
-        }
-        const { password: _, ...safeUser } = user;
-        res.json({ ...safeUser, token });
-      });
-    } catch (error) {
-      console.error("Login error:", error);
-      res.status(500).json({ message: "Login failed" });
+    const { username, password } = req.body;
+    if (!username || !password) {
+      return res.status(400).json({ message: "Username and password are required" });
     }
+
+    let user: { id?: string; password?: string } | undefined;
+    try {
+      user = await authStorage.getUserByUsernameOrEmail(username);
+    } catch (error) {
+      console.error("Login lookup error:", error);
+      return res.status(500).json({ message: "Authentication service temporarily unavailable" });
+    }
+
+    if (!user || !user.password) {
+      console.warn("Login failed: user not found for credential:", username);
+      return res.status(401).json({ message: "Invalid username or password" });
+    }
+
+    const isValid = await bcrypt.compare(password, user.password);
+    if (!isValid) {
+      console.warn("Login failed: wrong password for user:", username);
+      return res.status(401).json({ message: "Invalid username or password" });
+    }
+
+    const tokenTtl = 7 * 24 * 60 * 60 * 1000;
+    const token = createToken(user.id, user.role, tokenTtl);
+    const { password: _, ...safeUser } = user;
+    res.json({ ...safeUser, token });
   });
 
-  app.post("/api/logout", async (req, res) => {
-    req.session.destroy((err) => {
-      if (err) {
-        console.error("Logout error:", err);
-        return res.status(500).json({ message: "Logout failed" });
-      }
-      res.clearCookie("connect.sid");
-      res.json({ message: "Logged out" });
-    });
+  app.post("/api/logout", (_req, res) => {
+    res.json({ message: "Logged out" });
   });
 
-  app.get("/api/logout", async (req, res) => {
-    req.session.destroy((err) => {
-      if (err) {
-        console.error("Logout error:", err);
-      }
-      res.clearCookie("connect.sid");
-      res.redirect("/admin");
-    });
+  app.get("/api/logout", (_req, res) => {
+    res.redirect("/admin");
   });
 }
 
@@ -162,3 +130,5 @@ export const isAdmin: RequestHandler = async (req, res, next) => {
   (req as any).user = user;
   return next();
 };
+
+export { getSessionSecret };

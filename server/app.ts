@@ -1,7 +1,9 @@
 import express from "express";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
+import { sql } from "drizzle-orm";
 import { registerRoutes } from "./routes";
+import { db } from "./db";
 import { registerUploadRoutes } from "./uploadRoute";
 import { seed, seedAdminUser, seedKitchenInventory, seedMenuCatalogue, seedGrowthData } from "./seed";
 import { setupAuth, registerAuthRoutes } from "./replit_integrations/auth";
@@ -47,6 +49,24 @@ export async function createApp(options: { serveStatic?: boolean } = {}) {
   app.use("/api/login", loginLimiter);
   app.use(express.json({ limit: "2mb" }));
 
+  app.get("/api/health", async (_req, res) => {
+    try {
+      await db.execute(sql`SELECT 1`);
+      res.json({
+        status: "ok",
+        db: "connected",
+        config: {
+          databaseUrlPresent: !!process.env.DATABASE_URL,
+          sessionSecretPresent: !!process.env.SESSION_SECRET,
+          nodeEnv: process.env.NODE_ENV || "development",
+        },
+      });
+    } catch (e) {
+      console.error("Health check DB error:", e);
+      res.status(500).json({ status: "error", db: "disconnected", error: (e as Error).message });
+    }
+  });
+
   await setupAuth(app);
   registerAuthRoutes(app);
   registerRoutes(app);
@@ -85,17 +105,26 @@ export function ensureDatabaseReady(): Promise<void> {
   if (!readyPromise) {
     readyPromise = (async () => {
       console.log("Initializing database...");
-      await pgClient.init();
+      try {
+        await pgClient.init();
+      } catch (e) {
+        console.error("Database init failed:", (e as Error).message);
+        throw e;
+      }
       console.log("Database initialized");
 
-      await seed().catch(console.error);
-      await seedAdminUser().catch(console.error);
-      await seedKitchenInventory().catch(console.error);
-      await seedMenuCatalogue().catch(console.error);
-      await seedGrowthData().catch(console.error);
-
-      const { storage: storageModule } = await import("./storage");
-      await storageModule.seedSiteSettings().catch(console.error);
+      try {
+        await seed();
+        await seedAdminUser();
+        await seedKitchenInventory();
+        await seedMenuCatalogue();
+        await seedGrowthData();
+        const { storage: storageModule } = await import("./storage");
+        await storageModule.seedSiteSettings();
+      } catch (e) {
+        console.error("Seeding failed:", (e as Error).message, e);
+        throw e;
+      }
     })();
   }
   return readyPromise;
