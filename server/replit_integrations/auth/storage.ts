@@ -1,4 +1,4 @@
-import { sheetsClient } from "../../sheetsClient";
+import { pgClient as sheetsClient } from "../../pgClient";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 

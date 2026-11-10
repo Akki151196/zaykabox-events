@@ -1,4 +1,4 @@
-import { sheetsClient } from "./sheetsClient";
+import { pgClient as sheetsClient } from "./pgClient";
 import { authStorage } from "./replit_integrations/auth/storage";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
@@ -141,7 +141,7 @@ export async function seed() {
     await sheetsClient.append("Packages", pkg);
   }
 
-  console.log("Google Sheets seeded successfully");
+  console.log("Base data seeded successfully");
 }
 
 export async function seedMenuCatalogue() {

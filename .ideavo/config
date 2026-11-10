@@ -36,6 +36,10 @@
       "command": "npm install"
     },
     {
+      "name": "Run Migrations",
+      "command": "npm run db:migrate"
+    },
+    {
       "name": "Build Project",
       "command": "npm run build"
     },

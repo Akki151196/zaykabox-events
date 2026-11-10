@@ -1,5 +1,5 @@
 import crypto from "crypto";
-import { sheetsClient } from "./sheetsClient";
+import { pgClient as sheetsClient } from "./pgClient";
 
 export const storage = {
   // ── Cities ──────────────────────────────────────────────────────────────

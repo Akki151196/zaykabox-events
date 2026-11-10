@@ -7,7 +7,7 @@ import { registerUploadRoutes } from "./uploadRoute";
 import { seed, seedAdminUser, seedKitchenInventory, seedMenuCatalogue, seedGrowthData } from "./seed";
 import { setupAuth, registerAuthRoutes } from "./replit_integrations/auth";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
-import { sheetsClient } from "./sheetsClient";
+import { pgClient } from "./pgClient";
 import path from "path";
 import fs from "fs";
 
@@ -99,9 +99,9 @@ async function start() {
     app.use(vite.middlewares);
   }
 
-  console.log("Initializing Google Sheets...");
-  await sheetsClient.init();
-  console.log("Google Sheets initialized");
+  console.log("Initializing database...");
+  await pgClient.init();
+  console.log("Database initialized");
 
   await seed().catch(console.error);
   await seedAdminUser().catch(console.error);
