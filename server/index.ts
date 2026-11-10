@@ -13,7 +13,7 @@ import fs from "fs";
 
 async function start() {
   const app = express();
-  const port = 5000;
+  const port = Number(process.env.PORT) || 5000;
 
   const distPath = path.resolve(process.cwd(), "dist");
   const isDev =
