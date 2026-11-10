@@ -4,6 +4,18 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
+      "source": "/api/:match*",
+      "destination": "/api/[...path]"
+    },
+    {
+      "source": "/health",
+      "destination": "/api/[...path]"
+    },
+    {
+      "source": "/uploads/:match*",
+      "destination": "/api/[...path]"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
