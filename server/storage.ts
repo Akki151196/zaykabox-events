@@ -641,4 +641,282 @@ export const storage = {
     }
     return this.createLiveEvent({ orderId, ...data });
   },
+
+  // ── Menu catalogue ─────────────────────────────────────────────────────
+  async getMenuCategories(activeOnly = false): Promise<any[]> {
+    const rows = await sheetsClient.getAll("MenuCategories");
+    return rows
+      .filter(r => !activeOnly || r.active === true)
+      .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0) || (a.name || "").localeCompare(b.name || ""));
+  },
+  async createMenuCategory(data: any): Promise<any> {
+    return sheetsClient.append("MenuCategories", data);
+  },
+  async updateMenuCategory(id: number, data: any): Promise<any | undefined> {
+    return sheetsClient.update("MenuCategories", id, data);
+  },
+  async deleteMenuCategory(id: number): Promise<void> {
+    await sheetsClient.remove("MenuCategories", id);
+  },
+  async getMenuItems(activeOnly = false): Promise<any[]> {
+    const rows = await sheetsClient.getAll("MenuItems");
+    return rows
+      .filter(r => !activeOnly || (r.active === true && r.available === true))
+      .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0) || (a.name || "").localeCompare(b.name || ""));
+  },
+  async createMenuItem(data: any): Promise<any> {
+    return sheetsClient.append("MenuItems", data);
+  },
+  async updateMenuItem(id: number, data: any): Promise<any | undefined> {
+    return sheetsClient.update("MenuItems", id, data);
+  },
+  async deleteMenuItem(id: number): Promise<void> {
+    await sheetsClient.remove("MenuItems", id);
+  },
+
+  // ── Tastings & credits ─────────────────────────────────────────────────
+  async getTastings(): Promise<any[]> {
+    const rows = await sheetsClient.getAll("Tastings");
+    return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  },
+  async getTastingsByPhone(phone: string): Promise<any[]> {
+    const rows = await sheetsClient.findBy("Tastings", "customerPhone", phone.replace(/\s/g, ""));
+    return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  },
+  async getTasting(id: number): Promise<any | undefined> {
+    return sheetsClient.getById("Tastings", id);
+  },
+  async createTasting(data: any): Promise<any> {
+    return sheetsClient.append("Tastings", data);
+  },
+  async updateTasting(id: number, data: any): Promise<any | undefined> {
+    return sheetsClient.update("Tastings", id, data);
+  },
+  async getTastingCredits(): Promise<any[]> {
+    const rows = await sheetsClient.getAll("TastingCredits");
+    return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  },
+  async getTastingCreditsByPhone(phone: string): Promise<any[]> {
+    return sheetsClient.findBy("TastingCredits", "customerPhone", phone.replace(/\s/g, ""));
+  },
+  async createTastingCredit(data: any): Promise<any> {
+    return sheetsClient.append("TastingCredits", data);
+  },
+  async updateTastingCredit(id: number, data: any): Promise<any | undefined> {
+    return sheetsClient.update("TastingCredits", id, data);
+  },
+
+  // ── Quotations ─────────────────────────────────────────────────────────
+  async getQuotations(): Promise<any[]> {
+    const rows = await sheetsClient.getAll("Quotations");
+    return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  },
+  async getQuotationsByPhone(phone: string): Promise<any[]> {
+    const rows = await sheetsClient.findBy("Quotations", "customerPhone", phone.replace(/\s/g, ""));
+    return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  },
+  async getQuotation(id: number): Promise<any | undefined> {
+    return sheetsClient.getById("Quotations", id);
+  },
+  async createQuotation(data: any): Promise<any> {
+    return sheetsClient.append("Quotations", data);
+  },
+  async updateQuotation(id: number, data: any): Promise<any | undefined> {
+    return sheetsClient.update("Quotations", id, data);
+  },
+
+  // ── Refunds ────────────────────────────────────────────────────────────
+  async getRefunds(): Promise<any[]> {
+    const rows = await sheetsClient.getAll("Refunds");
+    return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  },
+  async getRefundsByPhone(phone: string): Promise<any[]> {
+    return sheetsClient.findBy("Refunds", "customerPhone", phone.replace(/\s/g, ""));
+  },
+  async getRefund(id: number): Promise<any | undefined> {
+    return sheetsClient.getById("Refunds", id);
+  },
+  async createRefund(data: any): Promise<any> {
+    return sheetsClient.append("Refunds", data);
+  },
+  async updateRefund(id: number, data: any): Promise<any | undefined> {
+    return sheetsClient.update("Refunds", id, data);
+  },
+
+  // ── Coupons ────────────────────────────────────────────────────────────
+  async getCoupons(): Promise<any[]> {
+    const rows = await sheetsClient.getAll("Coupons");
+    return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  },
+  async getActiveCoupons(): Promise<any[]> {
+    const today = new Date().toISOString().slice(0, 10);
+    return (await this.getCoupons()).filter(c => c.active === true && (!c.expiresAt || c.expiresAt >= today));
+  },
+  async findCouponByCode(code: string): Promise<any | undefined> {
+    const rows = await sheetsClient.getAll("Coupons");
+    return rows.find(c => String(c.code || "").toUpperCase() === code.trim().toUpperCase());
+  },
+  async createCoupon(data: any): Promise<any> {
+    return sheetsClient.append("Coupons", { ...data, code: String(data.code || "").toUpperCase() });
+  },
+  async updateCoupon(id: number, data: any): Promise<any | undefined> {
+    return sheetsClient.update("Coupons", id, data);
+  },
+  async deleteCoupon(id: number): Promise<void> {
+    await sheetsClient.remove("Coupons", id);
+  },
+
+  // ── Reviews ────────────────────────────────────────────────────────────
+  async getReviews(approvedOnly = false): Promise<any[]> {
+    const rows = await sheetsClient.getAll("Reviews");
+    return rows
+      .filter(r => !approvedOnly || r.status === "approved")
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  },
+  async createReview(data: any): Promise<any> {
+    return sheetsClient.append("Reviews", data);
+  },
+  async updateReview(id: number, data: any): Promise<any | undefined> {
+    return sheetsClient.update("Reviews", id, data);
+  },
+  async deleteReview(id: number): Promise<void> {
+    await sheetsClient.remove("Reviews", id);
+  },
+
+  // ── Addresses ──────────────────────────────────────────────────────────
+  async getAddressesByPhone(phone: string): Promise<any[]> {
+    return sheetsClient.findBy("Addresses", "customerPhone", phone.replace(/\s/g, ""));
+  },
+  async createAddress(data: any): Promise<any> {
+    return sheetsClient.append("Addresses", data);
+  },
+  async updateAddress(id: number, data: any): Promise<any | undefined> {
+    return sheetsClient.update("Addresses", id, data);
+  },
+  async deleteAddress(id: number): Promise<void> {
+    await sheetsClient.remove("Addresses", id);
+  },
+
+  // ── Notifications ──────────────────────────────────────────────────────
+  async getNotifications(phone?: string): Promise<any[]> {
+    const rows = await sheetsClient.getAll("Notifications");
+    const filtered = phone
+      ? rows.filter(n => n.audience === "all" || n.customerPhone === phone.replace(/\s/g, ""))
+      : rows;
+    return filtered.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  },
+  async createNotification(data: any): Promise<any> {
+    return sheetsClient.append("Notifications", data);
+  },
+  async updateNotification(id: number, data: any): Promise<any | undefined> {
+    return sheetsClient.update("Notifications", id, data);
+  },
+  async deleteNotification(id: number): Promise<void> {
+    await sheetsClient.remove("Notifications", id);
+  },
+
+  // ── Support tickets ────────────────────────────────────────────────────
+  async getSupportTickets(phone?: string): Promise<any[]> {
+    const rows = phone
+      ? await sheetsClient.findBy("SupportTickets", "customerPhone", phone.replace(/\s/g, ""))
+      : await sheetsClient.getAll("SupportTickets");
+    return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  },
+  async createSupportTicket(data: any): Promise<any> {
+    return sheetsClient.append("SupportTickets", data);
+  },
+  async updateSupportTicket(id: number, data: any): Promise<any | undefined> {
+    return sheetsClient.update("SupportTickets", id, data);
+  },
+  async deleteSupportTicket(id: number): Promise<void> {
+    await sheetsClient.remove("SupportTickets", id);
+  },
+
+  // ── Event expenses / profitability ─────────────────────────────────────
+  async getEventExpenses(): Promise<any[]> {
+    const rows = await sheetsClient.getAll("EventExpenses");
+    return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  },
+  async getEventExpensesByOrder(orderId: number): Promise<any[]> {
+    return sheetsClient.findBy("EventExpenses", "orderId", orderId);
+  },
+  async createEventExpense(data: any): Promise<any> {
+    return sheetsClient.append("EventExpenses", data);
+  },
+  async updateEventExpense(id: number, data: any): Promise<any | undefined> {
+    return sheetsClient.update("EventExpenses", id, data);
+  },
+  async deleteEventExpense(id: number): Promise<void> {
+    await sheetsClient.remove("EventExpenses", id);
+  },
+  async getProfitability(): Promise<any[]> {
+    const orders = await sheetsClient.getAll("Orders");
+    const expenses = await sheetsClient.getAll("EventExpenses");
+    return orders.map(o => {
+      const eventExpenses = expenses.filter(e => String(e.orderId) === String(o.id));
+      const actualExpenses = eventExpenses.reduce((s, e) => s + (e.amount || 0), 0);
+      const estimated = (o.estimatedRawCost || 0) + (o.staffCost || 0) + (o.transportCost || 0);
+      const totalExpenses = actualExpenses || estimated;
+      const profit = (o.totalAmount || 0) - totalExpenses;
+      return {
+        orderId: o.id,
+        customerName: o.customerName,
+        eventDate: o.eventDate,
+        guestCount: o.guestCount,
+        revenue: o.totalAmount || 0,
+        estimatedExpenses: estimated,
+        actualExpenses,
+        totalExpenses,
+        profit,
+        margin: o.totalAmount ? Math.round((profit / o.totalAmount) * 100) : 0,
+        revenuePerGuest: o.guestCount ? Math.round((o.totalAmount || 0) / o.guestCount) : 0,
+        costPerGuest: o.guestCount ? Math.round(totalExpenses / o.guestCount) : 0,
+        status: o.status,
+      };
+    }).sort((a, b) => new Date(b.eventDate).getTime() - new Date(a.eventDate).getTime());
+  },
+
+  // ── Suppliers / ingredients / procurement ──────────────────────────────
+  async getSuppliers(): Promise<any[]> {
+    return (await sheetsClient.getAll("Suppliers")).sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+  },
+  async createSupplier(data: any): Promise<any> { return sheetsClient.append("Suppliers", data); },
+  async updateSupplier(id: number, data: any): Promise<any | undefined> { return sheetsClient.update("Suppliers", id, data); },
+  async deleteSupplier(id: number): Promise<void> { await sheetsClient.remove("Suppliers", id); },
+
+  async getIngredients(): Promise<any[]> {
+    return (await sheetsClient.getAll("Ingredients")).sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+  },
+  async createIngredient(data: any): Promise<any> { return sheetsClient.append("Ingredients", data); },
+  async updateIngredient(id: number, data: any): Promise<any | undefined> { return sheetsClient.update("Ingredients", id, data); },
+  async deleteIngredient(id: number): Promise<void> { await sheetsClient.remove("Ingredients", id); },
+
+  async getPurchaseOrders(): Promise<any[]> {
+    return (await sheetsClient.getAll("PurchaseOrders")).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  },
+  async createPurchaseOrder(data: any): Promise<any> { return sheetsClient.append("PurchaseOrders", data); },
+  async updatePurchaseOrder(id: number, data: any): Promise<any | undefined> { return sheetsClient.update("PurchaseOrders", id, data); },
+  async deletePurchaseOrder(id: number): Promise<void> { await sheetsClient.remove("PurchaseOrders", id); },
+
+  // ── Staff / attendance / delivery ──────────────────────────────────────
+  async getStaff(): Promise<any[]> {
+    return (await sheetsClient.getAll("Staff")).sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+  },
+  async createStaff(data: any): Promise<any> { return sheetsClient.append("Staff", data); },
+  async updateStaff(id: number, data: any): Promise<any | undefined> { return sheetsClient.update("Staff", id, data); },
+  async deleteStaff(id: number): Promise<void> { await sheetsClient.remove("Staff", id); },
+
+  async getAttendance(): Promise<any[]> {
+    return (await sheetsClient.getAll("Attendance")).sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+  },
+  async createAttendance(data: any): Promise<any> { return sheetsClient.append("Attendance", data); },
+  async updateAttendance(id: number, data: any): Promise<any | undefined> { return sheetsClient.update("Attendance", id, data); },
+  async deleteAttendance(id: number): Promise<void> { await sheetsClient.remove("Attendance", id); },
+
+  async getDeliveries(): Promise<any[]> {
+    return (await sheetsClient.getAll("Deliveries")).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  },
+  async createDelivery(data: any): Promise<any> { return sheetsClient.append("Deliveries", data); },
+  async updateDelivery(id: number, data: any): Promise<any | undefined> { return sheetsClient.update("Deliveries", id, data); },
+  async deleteDelivery(id: number): Promise<void> { await sheetsClient.remove("Deliveries", id); },
 };

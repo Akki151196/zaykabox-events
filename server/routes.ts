@@ -3,11 +3,46 @@ import { storage } from "./storage";
 import { isAdmin } from "./replit_integrations/auth";
 import { validateImageUrls } from "./imageValidation";
 import { insertTestimonialSchema, insertGalleryItemSchema, insertOrderStatusHistorySchema, insertDailyDishSchema, insertExtraMenuItemSchema, insertBannerSchema, insertPromoBannerSchema, insertSiteSettingSchema, insertComplimentaryDishSchema, insertCompanySchema, insertKitchenInventorySchema, insertKitchenOrderSchema, insertExpenseConfigSchema, insertLoyaltyAccountSchema, insertLiveEventSchema } from "../shared/schema";
+import { calculateMenuPricing, evaluateTastingCredit, applyCoupon, DEFAULT_TASTING_RULES } from "../shared/pricing";
 
 const isDev = process.env.NODE_ENV !== "production";
 function serverError(res: Response, e: any, message = "Internal server error") {
   console.error(e);
   res.status(500).json({ error: isDev ? (e?.message ?? message) : message });
+}
+
+async function getAuthedCustomer(req: Request) {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith("Bearer ")) return null;
+  return storage.getCustomerByToken(authHeader.slice(7));
+}
+
+function registerCrud(
+  app: Express,
+  base: string,
+  handlers: {
+    getAll: () => Promise<any[]>;
+    create: (data: any) => Promise<any>;
+    update: (id: number, data: any) => Promise<any | undefined>;
+    remove: (id: number) => Promise<void>;
+  }
+) {
+  app.get(base, isAdmin, async (_req, res) => {
+    try { res.json(await handlers.getAll()); } catch (e) { serverError(res, e); }
+  });
+  app.post(base, isAdmin, async (req, res) => {
+    try { res.status(201).json(await handlers.create(req.body)); } catch (e) { serverError(res, e); }
+  });
+  app.patch(`${base}/:id`, isAdmin, async (req, res) => {
+    try {
+      const row = await handlers.update(Number(req.params.id), req.body);
+      if (!row) return res.status(404).json({ error: "Not found" });
+      res.json(row);
+    } catch (e) { serverError(res, e); }
+  });
+  app.delete(`${base}/:id`, isAdmin, async (req, res) => {
+    try { await handlers.remove(Number(req.params.id)); res.status(204).end(); } catch (e) { serverError(res, e); }
+  });
 }
 
 export function registerRoutes(app: Express) {
@@ -39,6 +74,82 @@ export function registerRoutes(app: Express) {
   app.get("/api/public/gallery", async (_req: Request, res: Response) => {
     const data = await storage.getActiveGalleryItems();
     res.json(data);
+  });
+
+  // ── Public menu catalogue ───────────────────────────────────────────────
+  app.get("/api/public/menu-categories", async (_req: Request, res: Response) => {
+    try {
+      res.json(await storage.getMenuCategories(true));
+    } catch (e) { serverError(res, e); }
+  });
+
+  app.get("/api/public/menu-items", async (req: Request, res: Response) => {
+    try {
+      let items = await storage.getMenuItems(true);
+      if (req.query.categoryId) items = items.filter(i => String(i.categoryId) === String(req.query.categoryId));
+      if (req.query.diet) items = items.filter(i => i.dietType === req.query.diet);
+      res.json(items);
+    } catch (e) { serverError(res, e); }
+  });
+
+  app.get("/api/public/tasting-rules", async (_req: Request, res: Response) => {
+    res.json({
+      ...DEFAULT_TASTING_RULES,
+      notes: [
+        "Tasting must be paid in advance.",
+        "One eligible tasting credit per event.",
+        "Credit is applied after the final booking and advance payment are verified.",
+        "Taxes and delivery charges are excluded from the credit.",
+      ],
+    });
+  });
+
+  // ── AI menu assistant (deterministic, never invents prices/stock) ───────
+  app.post("/api/public/ai/menu-assistant", async (req: Request, res: Response) => {
+    try {
+      const { guestCount = 20, budget = 0, eventType = "event", diet = "any", cuisine = "" } = req.body || {};
+      const items = await storage.getMenuItems(true);
+      const categories = await storage.getMenuCategories(true);
+      const categoryById = new Map(categories.map(c => [c.id, c]));
+      const eligible = items.filter(i => diet === "any" || i.dietType === diet || (diet === "veg" && i.dietType === "jain"));
+      const perPersonBudget = budget > 0 ? Math.floor(Number(budget) / Math.max(1, Number(guestCount))) : 0;
+      const scored = eligible.map(i => {
+        const cat = categoryById.get(i.categoryId);
+        const catName = (cat?.name || "").toLowerCase();
+        let score = 0;
+        if (catName.includes("starter") || catName.includes("main")) score += 4;
+        if (catName.includes("dessert")) score += 2;
+        if (catName.includes("live")) score += eventType === "wedding" ? 3 : 1;
+        if (cuisine && String(i.description || "").toLowerCase().includes(String(cuisine).toLowerCase())) score += 3;
+        if (perPersonBudget > 0 && i.price <= perPersonBudget) score += 3;
+        return { ...i, categoryName: cat?.name || "Menu", score };
+      }).sort((a, b) => b.score - a.score || a.price - b.price);
+
+      const selected: any[] = [];
+      const usedCategories = new Set<number>();
+      for (const item of scored) {
+        if (selected.length >= 8) break;
+        if (usedCategories.has(item.categoryId) && selected.filter(s => s.categoryId === item.categoryId).length >= 2) continue;
+        selected.push(item);
+        usedCategories.add(item.categoryId);
+      }
+
+      const pricing = calculateMenuPricing(
+        selected.map(i => ({ id: i.id, name: i.name, price: i.price, pricingUnit: i.pricingUnit })),
+        { guestCount: Number(guestCount) || 10 }
+      );
+
+      res.json({
+        recommendedItems: selected.map(i => ({
+          id: i.id, name: i.name, category: i.categoryName, price: i.price,
+          pricingUnit: i.pricingUnit, dietType: i.dietType, reason: i.score > 5 ? "Popular fit for this event" : "Balanced menu option",
+        })),
+        pricing,
+        budgetStatus: budget > 0 ? (pricing.total <= Number(budget) ? "within-budget" : "over-budget") : "not-set",
+        alternativeBudgetOptions: budget > 0 ? scored.filter(i => i.price <= Math.max(1, perPersonBudget || 1)).slice(0, 5).map(i => ({ id: i.id, name: i.name, price: i.price })) : [],
+        disclaimer: "Availability and final pricing are confirmed in an approved quotation.",
+      });
+    } catch (e) { serverError(res, e); }
   });
 
   app.get("/api/public/order-tracking/:id", async (req: Request, res: Response) => {
@@ -144,6 +255,338 @@ export function registerRoutes(app: Express) {
     } catch (e: any) {
       serverError(res, e);
     }
+  });
+
+  // ── Customer account: addresses ─────────────────────────────────────────
+  app.get("/api/public/me/overview", async (req, res) => {
+    try {
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      const [addresses, orders, tastings, quotations, refunds, credits, reviews, notifications, coupons, tickets] = await Promise.all([
+        storage.getAddressesByPhone(customer.phone),
+        storage.getCustomerOrders(customer.phone),
+        storage.getTastingsByPhone(customer.phone),
+        storage.getQuotationsByPhone(customer.phone),
+        storage.getRefundsByPhone(customer.phone),
+        storage.getTastingCreditsByPhone(customer.phone),
+        storage.getReviews(),
+        storage.getNotifications(customer.phone),
+        storage.getActiveCoupons(),
+        storage.getSupportTickets(customer.phone),
+      ]);
+      res.json({
+        customer,
+        addresses,
+        orders,
+        tastings,
+        quotations,
+        refunds,
+        credits,
+        reviews: reviews.filter(r => r.customerPhone === customer.phone),
+        notifications,
+        coupons,
+        tickets,
+      });
+    } catch (e) { serverError(res, e); }
+  });
+
+  app.get("/api/public/me/addresses", async (req, res) => {
+    try {
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      res.json(await storage.getAddressesByPhone(customer.phone));
+    } catch (e) { serverError(res, e); }
+  });
+
+  app.post("/api/public/me/addresses", async (req, res) => {
+    try {
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      if (!req.body.line1) return res.status(400).json({ error: "Address line 1 is required" });
+      const address = await storage.createAddress({ ...req.body, customerPhone: customer.phone });
+      res.status(201).json(address);
+    } catch (e) { serverError(res, e); }
+  });
+
+  app.patch("/api/public/me/addresses/:id", async (req, res) => {
+    try {
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      const existing = (await storage.getAddressesByPhone(customer.phone)).find(a => String(a.id) === req.params.id);
+      if (!existing) return res.status(404).json({ error: "Address not found" });
+      res.json(await storage.updateAddress(existing.id, { ...req.body, customerPhone: customer.phone }));
+    } catch (e) { serverError(res, e); }
+  });
+
+  app.delete("/api/public/me/addresses/:id", async (req, res) => {
+    try {
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      const existing = (await storage.getAddressesByPhone(customer.phone)).find(a => String(a.id) === req.params.id);
+      if (!existing) return res.status(404).json({ error: "Address not found" });
+      await storage.deleteAddress(existing.id);
+      res.status(204).end();
+    } catch (e) { serverError(res, e); }
+  });
+
+  // ── Tastings ────────────────────────────────────────────────────────────
+  app.get("/api/public/me/tastings", async (req, res) => {
+    try {
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      res.json(await storage.getTastingsByPhone(customer.phone));
+    } catch (e) { serverError(res, e); }
+  });
+
+  app.post("/api/public/tastings", async (req, res) => {
+    try {
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      const { eventType, tentativeEventDate, guestCount, tastingDate, deliveryMode, address, dishes } = req.body;
+      if (!eventType || !tastingDate) return res.status(400).json({ error: "Event type and tasting date are required" });
+      if (!Array.isArray(dishes) || dishes.length === 0) return res.status(400).json({ error: "Select at least one dish for tasting" });
+      if (!["pickup", "delivery"].includes(deliveryMode || "pickup")) return res.status(400).json({ error: "Invalid delivery mode" });
+      if (deliveryMode === "delivery" && !address) return res.status(400).json({ error: "Delivery address is required" });
+      const fee = DEFAULT_TASTING_RULES.tastingFee;
+      const tasting = await storage.createTasting({
+        customerPhone: customer.phone,
+        customerName: req.body.customerName || customer.name || "Customer",
+        customerEmail: req.body.customerEmail || customer.email || "",
+        eventType,
+        tentativeEventDate: tentativeEventDate || "",
+        guestCount: Number(guestCount) || 10,
+        tastingDate,
+        deliveryMode: deliveryMode || "pickup",
+        address: address || "",
+        selectedDishes: dishes.map((d: any) => ({ id: d.id, name: d.name, price: d.price || 0 })),
+        tastingFee: fee,
+        paymentStatus: "pending",
+        status: "requested",
+      });
+      await storage.createNotification({
+        audience: "customer", customerPhone: customer.phone,
+        title: "Tasting request received",
+        message: `Your tasting on ${tastingDate} is pending payment of ₹${fee}.`,
+        channel: "in-app", isRead: false,
+      }).catch(() => {});
+      res.status(201).json(tasting);
+    } catch (e) { serverError(res, e); }
+  });
+
+  app.post("/api/public/tastings/:id/mock-pay", async (req, res) => {
+    try {
+      if (process.env.NODE_ENV === "production") {
+        return res.status(503).json({ error: "Payment gateway is not configured in production" });
+      }
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      const tasting = await storage.getTasting(Number(req.params.id));
+      if (!tasting || tasting.customerPhone !== customer.phone) return res.status(404).json({ error: "Tasting not found" });
+      if (tasting.paymentStatus === "paid") return res.json(tasting);
+      await storage.createPayment({
+        orderId: null,
+        amount: tasting.tastingFee,
+        method: "mock",
+        status: "completed",
+        transactionId: `tasting_${tasting.id}_${Date.now()}`,
+      }).catch(() => {});
+      const updated = await storage.updateTasting(tasting.id, { paymentStatus: "paid", status: "confirmed" });
+      await storage.createNotification({
+        audience: "customer", customerPhone: customer.phone,
+        title: "Tasting payment received",
+        message: `Your tasting on ${tasting.tastingDate} is confirmed. Our kitchen will prepare your selected dishes.`,
+        channel: "in-app", isRead: false,
+      }).catch(() => {});
+      res.json(updated);
+    } catch (e) { serverError(res, e); }
+  });
+
+  app.post("/api/public/tastings/:id/feedback", async (req, res) => {
+    try {
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      const tasting = await storage.getTasting(Number(req.params.id));
+      if (!tasting || tasting.customerPhone !== customer.phone) return res.status(404).json({ error: "Tasting not found" });
+      const rating = Number(req.body.rating);
+      if (!rating || rating < 1 || rating > 5) return res.status(400).json({ error: "Rating must be between 1 and 5" });
+      const updated = await storage.updateTasting(tasting.id, {
+        feedback: req.body.feedback || "",
+        rating,
+        status: "feedback_received",
+      });
+      res.json(updated);
+    } catch (e) { serverError(res, e); }
+  });
+
+  // ── Quotations (server-side pricing only) ───────────────────────────────
+  app.get("/api/public/me/quotations", async (req, res) => {
+    try {
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      res.json(await storage.getQuotationsByPhone(customer.phone));
+    } catch (e) { serverError(res, e); }
+  });
+
+  app.post("/api/public/quotations", async (req, res) => {
+    try {
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      const { items = [], guestCount = 10, eventDate, occasion, couponCode, notes, serviceCharge, deliveryFee } = req.body;
+      if (!Array.isArray(items) || items.length === 0) return res.status(400).json({ error: "Select at least one dish" });
+      const menuItems = await storage.getMenuItems(true);
+      const selected = items.map((sel: any) => {
+        const menuItem = menuItems.find(m => String(m.id) === String(sel.id));
+        if (!menuItem) return null;
+        return {
+          id: menuItem.id, name: menuItem.name, price: menuItem.price,
+          pricingUnit: menuItem.pricingUnit, quantity: Number(sel.quantity) || 1,
+        };
+      }).filter(Boolean) as any[];
+      if (selected.length === 0) return res.status(400).json({ error: "No valid menu items selected" });
+
+      let discount = 0;
+      if (couponCode) {
+        const coupon = await storage.findCouponByCode(couponCode);
+        const today = new Date().toISOString().slice(0, 10);
+        if (!coupon || coupon.active !== true) return res.status(400).json({ error: "Invalid coupon" });
+        if (coupon.expiresAt && coupon.expiresAt < today) return res.status(400).json({ error: "Coupon has expired" });
+        if ((coupon.usedCount || 0) >= (coupon.usageLimit || 0) && (coupon.usageLimit || 0) > 0) {
+          return res.status(400).json({ error: "Coupon usage limit reached" });
+        }
+        const provisional = calculateMenuPricing(selected, { guestCount: Number(guestCount) || 10 });
+        if (provisional.subtotal < (coupon.minOrderValue || 0)) {
+          return res.status(400).json({ error: `Minimum order value for this coupon is ₹${coupon.minOrderValue}` });
+        }
+        discount = applyCoupon(coupon.discountType, coupon.discountValue, provisional.subtotal, coupon.maxDiscount || 0);
+      }
+
+      const pricing = calculateMenuPricing(selected, {
+        guestCount: Number(guestCount) || 10,
+        serviceCharge: serviceCharge != null ? Number(serviceCharge) : undefined,
+        deliveryFee: deliveryFee != null ? Number(deliveryFee) : undefined,
+        discount,
+      });
+      const validUntil = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      const quotation = await storage.createQuotation({
+        customerPhone: customer.phone,
+        customerName: req.body.customerName || customer.name || "Customer",
+        customerEmail: req.body.customerEmail || customer.email || "",
+        eventDate: eventDate || "",
+        guestCount: Number(guestCount) || 10,
+        occasion: occasion || "",
+        items: pricing.lines,
+        subtotal: pricing.subtotal,
+        serviceCharge: pricing.serviceCharge,
+        deliveryFee: pricing.deliveryFee,
+        tax: pricing.tax,
+        discount: pricing.discount,
+        total: pricing.total,
+        advanceAmount: pricing.advanceAmount,
+        status: "requested",
+        validUntil,
+        notes: notes || "",
+      });
+      await storage.createNotification({
+        audience: "customer", customerPhone: customer.phone,
+        title: "Quotation request submitted",
+        message: `We received your quotation request. Your estimate is ₹${pricing.total.toLocaleString("en-IN")}.`,
+        channel: "in-app", isRead: false,
+      }).catch(() => {});
+      res.status(201).json(quotation);
+    } catch (e) { serverError(res, e); }
+  });
+
+  app.post("/api/public/quotations/:id/accept", async (req, res) => {
+    try {
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      const quotation = await storage.getQuotation(Number(req.params.id));
+      if (!quotation || quotation.customerPhone !== customer.phone) return res.status(404).json({ error: "Quotation not found" });
+      if (!["approved", "sent"].includes(quotation.status)) return res.status(400).json({ error: "Quotation is not ready for acceptance" });
+      res.json(await storage.updateQuotation(quotation.id, { status: "accepted" }));
+    } catch (e) { serverError(res, e); }
+  });
+
+  // ── Coupons, reviews, support, notifications ───────────────────────────
+  app.post("/api/public/coupons/validate", async (req, res) => {
+    try {
+      const { code, subtotal = 0 } = req.body || {};
+      if (!code) return res.status(400).json({ error: "Coupon code is required" });
+      const coupon = await storage.findCouponByCode(code);
+      const today = new Date().toISOString().slice(0, 10);
+      if (!coupon || coupon.active !== true) return res.status(404).json({ error: "Coupon not found" });
+      if (coupon.expiresAt && coupon.expiresAt < today) return res.status(400).json({ error: "Coupon has expired" });
+      if (Number(subtotal) < (coupon.minOrderValue || 0)) return res.status(400).json({ error: `Minimum order value is ₹${coupon.minOrderValue}` });
+      const discount = applyCoupon(coupon.discountType, coupon.discountValue, Number(subtotal), coupon.maxDiscount || 0);
+      res.json({ valid: true, coupon, discount });
+    } catch (e) { serverError(res, e); }
+  });
+
+  app.post("/api/public/reviews", async (req, res) => {
+    try {
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      const rating = Number(req.body.rating) || 5;
+      if (rating < 1 || rating > 5) return res.status(400).json({ error: "Rating must be between 1 and 5" });
+      const review = await storage.createReview({
+        customerPhone: customer.phone,
+        customerName: req.body.customerName || customer.name || "Customer",
+        orderId: req.body.orderId || null,
+        rating,
+        foodRating: Number(req.body.foodRating) || rating,
+        serviceRating: Number(req.body.serviceRating) || rating,
+        comment: req.body.comment || "",
+        status: "pending",
+      });
+      res.status(201).json(review);
+    } catch (e) { serverError(res, e); }
+  });
+
+  app.get("/api/public/reviews", async (_req, res) => {
+    try { res.json(await storage.getReviews(true)); } catch (e) { serverError(res, e); }
+  });
+
+  app.get("/api/public/me/notifications", async (req, res) => {
+    try {
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      res.json(await storage.getNotifications(customer.phone));
+    } catch (e) { serverError(res, e); }
+  });
+
+  app.patch("/api/public/me/notifications/:id/read", async (req, res) => {
+    try {
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      const all = await storage.getNotifications(customer.phone);
+      const existing = all.find(n => String(n.id) === req.params.id);
+      if (!existing) return res.status(404).json({ error: "Notification not found" });
+      res.json(await storage.updateNotification(existing.id, { isRead: true }));
+    } catch (e) { serverError(res, e); }
+  });
+
+  app.get("/api/public/me/support-tickets", async (req, res) => {
+    try {
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      res.json(await storage.getSupportTickets(customer.phone));
+    } catch (e) { serverError(res, e); }
+  });
+
+  app.post("/api/public/support-tickets", async (req, res) => {
+    try {
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      if (!req.body.subject || !req.body.message) return res.status(400).json({ error: "Subject and message are required" });
+      res.status(201).json(await storage.createSupportTicket({
+        customerPhone: customer.phone,
+        orderId: req.body.orderId || null,
+        subject: req.body.subject,
+        message: req.body.message,
+        priority: req.body.priority || "normal",
+        status: "open",
+      }));
+    } catch (e) { serverError(res, e); }
   });
 
   app.post("/api/public/customer-lookup", async (req: Request, res: Response) => {
@@ -757,5 +1200,251 @@ export function registerRoutes(app: Express) {
       if (!le) return res.status(404).json({ error: "Not found" });
       res.json(le);
     } catch (e: any) { res.status(400).json({ error: e.message }); }
+  });
+
+  // ── Menu catalogue admin ───────────────────────────────────────────────
+  registerCrud(app, "/api/menu-categories", {
+    getAll: () => storage.getMenuCategories(false),
+    create: async (data) => {
+      if (!data.name) throw new Error("Category name is required");
+      return storage.createMenuCategory({
+        ...data,
+        slug: data.slug || String(data.name).toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+        active: data.active ?? true,
+      });
+    },
+    update: (id, data) => storage.updateMenuCategory(id, data),
+    remove: (id) => storage.deleteMenuCategory(id),
+  });
+
+  registerCrud(app, "/api/menu-items", {
+    getAll: () => storage.getMenuItems(false),
+    create: async (data) => {
+      if (!data.name) throw new Error("Dish name is required");
+      if (Number(data.price) < 0) throw new Error("Price cannot be negative");
+      return storage.createMenuItem({
+        ...data,
+        price: Number(data.price) || 0,
+        available: data.available ?? true,
+        active: data.active ?? true,
+      });
+    },
+    update: (id, data) => storage.updateMenuItem(id, data),
+    remove: (id) => storage.deleteMenuItem(id),
+  });
+
+  // ── Tastings admin ────────────────────────────────────────────────────
+  app.get("/api/tastings", isAdmin, async (_req, res) => {
+    try { res.json(await storage.getTastings()); } catch (e) { serverError(res, e); }
+  });
+  app.patch("/api/tastings/:id", isAdmin, async (req, res) => {
+    try {
+      const tasting = await storage.getTasting(Number(req.params.id));
+      if (!tasting) return res.status(404).json({ error: "Not found" });
+      const updated = await storage.updateTasting(tasting.id, req.body);
+      res.json(updated);
+    } catch (e) { serverError(res, e); }
+  });
+  app.post("/api/tastings/:id/credit", isAdmin, async (req, res) => {
+    try {
+      const tasting = await storage.getTasting(Number(req.params.id));
+      if (!tasting) return res.status(404).json({ error: "Not found" });
+      const bookingTotal = Number(req.body.bookingTotal) || 0;
+      const decision = evaluateTastingCredit(
+        DEFAULT_TASTING_RULES,
+        bookingTotal,
+        req.body.bookingConfirmed === true,
+        req.body.advancePaid === true
+      );
+      if (!decision.eligible) return res.status(400).json({ error: decision.reason, decision });
+      const updated = await storage.updateTasting(tasting.id, {
+        creditEligible: true,
+        creditAmount: decision.amount,
+        creditExpiry: decision.expiresAt,
+        status: "credited",
+      });
+      const credit = await storage.createTastingCredit({
+        customerPhone: tasting.customerPhone,
+        tastingId: tasting.id,
+        amount: decision.amount,
+        status: "available",
+        expiresAt: decision.expiresAt,
+        usedOrderId: null,
+      });
+      await storage.createNotification({
+        audience: "customer", customerPhone: tasting.customerPhone,
+        title: "Tasting credit approved",
+        message: `₹${decision.amount} tasting credit is available until ${decision.expiresAt}.`,
+        channel: "in-app", isRead: false,
+      }).catch(() => {});
+      res.json({ tasting: updated, credit, decision });
+    } catch (e) { serverError(res, e); }
+  });
+  registerCrud(app, "/api/tasting-credits", {
+    getAll: () => storage.getTastingCredits(),
+    create: (data) => storage.createTastingCredit(data),
+    update: (id, data) => storage.updateTastingCredit(id, data),
+    remove: async () => { throw new Error("Tasting credits are retained for audit"); },
+  });
+
+  // ── Quotations admin ──────────────────────────────────────────────────
+  app.get("/api/quotations", isAdmin, async (_req, res) => {
+    try { res.json(await storage.getQuotations()); } catch (e) { serverError(res, e); }
+  });
+  app.post("/api/quotations", isAdmin, async (req, res) => {
+    try {
+      const q = await storage.createQuotation(req.body);
+      res.status(201).json(q);
+    } catch (e) { serverError(res, e); }
+  });
+  app.patch("/api/quotations/:id", isAdmin, async (req, res) => {
+    try {
+      const existing = await storage.getQuotation(Number(req.params.id));
+      if (!existing) return res.status(404).json({ error: "Not found" });
+      let update = { ...req.body };
+      if (Array.isArray(req.body.items) && req.body.items.length > 0) {
+        const guestCount = Number(req.body.guestCount || existing.guestCount || 10);
+        const pricing = calculateMenuPricing(req.body.items, {
+          guestCount,
+          serviceCharge: Number(req.body.serviceCharge ?? existing.serviceCharge ?? 0),
+          deliveryFee: Number(req.body.deliveryFee ?? existing.deliveryFee ?? 0),
+          discount: Number(req.body.discount ?? existing.discount ?? 0),
+        });
+        update = {
+          ...update,
+          items: pricing.lines,
+          subtotal: pricing.subtotal,
+          tax: pricing.tax,
+          total: pricing.total,
+          advanceAmount: pricing.advanceAmount,
+          guestCount,
+        };
+      }
+      const q = await storage.updateQuotation(existing.id, update);
+      if (req.body.status && req.body.status !== existing.status) {
+        await storage.createNotification({
+          audience: "customer", customerPhone: existing.customerPhone,
+          title: `Quotation ${req.body.status}`,
+          message: `Your quotation #${existing.id} is now ${req.body.status}.`,
+          channel: "in-app", isRead: false,
+        }).catch(() => {});
+      }
+      res.json(q);
+    } catch (e) { serverError(res, e); }
+  });
+  app.delete("/api/quotations/:id", isAdmin, async (req, res) => {
+    try { await storage.updateQuotation(Number(req.params.id), { status: "cancelled" }); res.status(204).end(); }
+    catch (e) { serverError(res, e); }
+  });
+
+  // ── Refunds admin (verified provider reference required) ──────────────
+  app.get("/api/refunds", isAdmin, async (_req, res) => {
+    try { res.json(await storage.getRefunds()); } catch (e) { serverError(res, e); }
+  });
+  app.post("/api/refunds", isAdmin, async (req, res) => {
+    try {
+      const amount = Number(req.body.amount);
+      if (!amount || amount <= 0) return res.status(400).json({ error: "Refund amount must be positive" });
+      if ((req.body.status === "completed") && !req.body.providerRef) {
+        return res.status(400).json({ error: "Provider reference is required before marking a refund completed" });
+      }
+      const refund = await storage.createRefund({
+        ...req.body,
+        amount,
+        status: req.body.status || "requested",
+        refundType: req.body.refundType || "cash",
+      });
+      res.status(201).json(refund);
+    } catch (e) { serverError(res, e); }
+  });
+  app.patch("/api/refunds/:id", isAdmin, async (req, res) => {
+    try {
+      const existing = await storage.getRefund(Number(req.params.id));
+      if (!existing) return res.status(404).json({ error: "Not found" });
+      const nextStatus = req.body.status;
+      if (nextStatus === "completed" && !req.body.providerRef && !existing.providerRef) {
+        return res.status(400).json({ error: "Provider reference is required before marking a refund completed" });
+      }
+      const refund = await storage.updateRefund(existing.id, req.body);
+      res.json(refund);
+    } catch (e) { serverError(res, e); }
+  });
+  app.delete("/api/refunds/:id", isAdmin, async (req, res) => {
+    try { await storage.updateRefund(Number(req.params.id), { status: "cancelled" }); res.status(204).end(); }
+    catch (e) { serverError(res, e); }
+  });
+
+  // ── Coupons / reviews / expenses / operations ─────────────────────────
+  registerCrud(app, "/api/coupons", {
+    getAll: () => storage.getCoupons(),
+    create: (data) => storage.createCoupon(data),
+    update: (id, data) => storage.updateCoupon(id, data),
+    remove: (id) => storage.deleteCoupon(id),
+  });
+  registerCrud(app, "/api/reviews", {
+    getAll: () => storage.getReviews(false),
+    create: (data) => storage.createReview({ ...data, status: data.status || "pending" }),
+    update: (id, data) => storage.updateReview(id, data),
+    remove: (id) => storage.deleteReview(id),
+  });
+  registerCrud(app, "/api/event-expenses", {
+    getAll: () => storage.getEventExpenses(),
+    create: (data) => storage.createEventExpense(data),
+    update: (id, data) => storage.updateEventExpense(id, data),
+    remove: (id) => storage.deleteEventExpense(id),
+  });
+  registerCrud(app, "/api/suppliers", {
+    getAll: () => storage.getSuppliers(),
+    create: (data) => storage.createSupplier(data),
+    update: (id, data) => storage.updateSupplier(id, data),
+    remove: (id) => storage.deleteSupplier(id),
+  });
+  registerCrud(app, "/api/ingredients", {
+    getAll: () => storage.getIngredients(),
+    create: (data) => storage.createIngredient(data),
+    update: (id, data) => storage.updateIngredient(id, data),
+    remove: (id) => storage.deleteIngredient(id),
+  });
+  registerCrud(app, "/api/purchase-orders", {
+    getAll: () => storage.getPurchaseOrders(),
+    create: (data) => storage.createPurchaseOrder({
+      ...data,
+      total: Number(data.total) || (Number(data.quantity) || 0) * (Number(data.unitCost) || 0),
+    }),
+    update: (id, data) => storage.updatePurchaseOrder(id, data),
+    remove: (id) => storage.deletePurchaseOrder(id),
+  });
+  registerCrud(app, "/api/staff", {
+    getAll: () => storage.getStaff(),
+    create: (data) => storage.createStaff(data),
+    update: (id, data) => storage.updateStaff(id, data),
+    remove: (id) => storage.deleteStaff(id),
+  });
+  registerCrud(app, "/api/attendance", {
+    getAll: () => storage.getAttendance(),
+    create: (data) => storage.createAttendance(data),
+    update: (id, data) => storage.updateAttendance(id, data),
+    remove: (id) => storage.deleteAttendance(id),
+  });
+  registerCrud(app, "/api/deliveries", {
+    getAll: () => storage.getDeliveries(),
+    create: (data) => storage.createDelivery(data),
+    update: (id, data) => storage.updateDelivery(id, data),
+    remove: (id) => storage.deleteDelivery(id),
+  });
+  registerCrud(app, "/api/notifications", {
+    getAll: () => storage.getNotifications(),
+    create: (data) => storage.createNotification(data),
+    update: (id, data) => storage.updateNotification(id, data),
+    remove: (id) => storage.deleteNotification(id),
+  });
+  registerCrud(app, "/api/support-tickets", {
+    getAll: () => storage.getSupportTickets(),
+    create: (data) => storage.createSupportTicket(data),
+    update: (id, data) => storage.updateSupportTicket(id, data),
+    remove: (id) => storage.deleteSupportTicket(id),
+  });
+  app.get("/api/profitability", isAdmin, async (_req, res) => {
+    try { res.json(await storage.getProfitability()); } catch (e) { serverError(res, e); }
   });
 }

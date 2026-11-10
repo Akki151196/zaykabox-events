@@ -35,6 +35,18 @@ import AdminKitchen from "./pages/admin/AdminKitchen";
 import AdminExpenses from "./pages/admin/AdminExpenses";
 import AdminLoyalty from "./pages/admin/AdminLoyalty";
 import AdminLiveEvents from "./pages/admin/AdminLiveEvents";
+import AdminMenuCatalogue from "./pages/admin/AdminMenuCatalogue";
+import AdminTastings from "./pages/admin/AdminTastings";
+import AdminQuotations from "./pages/admin/AdminQuotations";
+import AdminRefunds from "./pages/admin/AdminRefunds";
+import AdminCoupons from "./pages/admin/AdminCoupons";
+import AdminReviews from "./pages/admin/AdminReviews";
+import AdminNotifications from "./pages/admin/AdminNotifications";
+import AdminProfitability from "./pages/admin/AdminProfitability";
+import AdminOperations from "./pages/admin/AdminOperations";
+import MenuBuilder from "./pages/MenuBuilder";
+import TastingBooking from "./pages/TastingBooking";
+import CustomerDashboard from "./pages/CustomerDashboard";
 import MyOrders from "./pages/MyOrders";
 import WhatsAppButton from "@/components/WhatsAppButton";
 import { getAuthToken } from "@/hooks/use-auth";
@@ -127,6 +139,15 @@ const AppContent = () => {
           <Route path="expenses" element={<AdminExpenses />} />
           <Route path="loyalty" element={<AdminLoyalty />} />
           <Route path="live-events" element={<AdminLiveEvents />} />
+          <Route path="menu-catalogue" element={<AdminMenuCatalogue />} />
+          <Route path="tastings" element={<AdminTastings />} />
+          <Route path="quotations" element={<AdminQuotations />} />
+          <Route path="refunds" element={<AdminRefunds />} />
+          <Route path="coupons" element={<AdminCoupons />} />
+          <Route path="reviews" element={<AdminReviews />} />
+          <Route path="notifications" element={<AdminNotifications />} />
+          <Route path="profitability" element={<AdminProfitability />} />
+          <Route path="operations" element={<AdminOperations />} />
         </Route>
       </Routes>
     );
@@ -141,6 +162,9 @@ const AppContent = () => {
         <Route path="/packages" element={<Packages />} />
         <Route path="/packages/:id" element={<PackageDetail />} />
         <Route path="/checkout" element={<Checkout />} />
+        <Route path="/menu-builder" element={<MenuBuilder />} />
+        <Route path="/tasting" element={<TastingBooking />} />
+        <Route path="/account" element={<ProtectedRoute><CustomerDashboard /></ProtectedRoute>} />
         <Route path="/my-orders" element={<ProtectedRoute><MyOrders /></ProtectedRoute>} />
         <Route path="/track-order" element={<ProtectedRoute><OrderTracking /></ProtectedRoute>} />
         <Route path="*" element={<NotFound />} />

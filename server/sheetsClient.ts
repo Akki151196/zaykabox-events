@@ -33,15 +33,35 @@ const SHEET_COLUMNS: Record<string, string[]> = {
   LoyaltyAccounts: ["id", "customerId", "pointsBalance", "tier", "referralCode", "totalOrders", "totalSpend", "createdAt", "updatedAt"],
   LiveEvents: ["id", "orderId", "currentStatus", "catererLocation", "photos", "guestFeedback", "guestRating", "updatedAt"],
   Users: ["id", "username", "password", "email", "firstName", "lastName", "profileImageUrl", "role", "createdAt", "updatedAt"],
+  MenuCategories: ["id", "name", "slug", "description", "sortOrder", "active", "createdAt"],
+  MenuItems: ["id", "categoryId", "name", "description", "ingredients", "allergens", "dietType", "price", "pricingUnit", "minQuantity", "recommendedPerGuest", "imageUrl", "available", "active", "sortOrder", "createdAt"],
+  Tastings: ["id", "customerPhone", "customerName", "customerEmail", "eventType", "tentativeEventDate", "guestCount", "tastingDate", "deliveryMode", "address", "selectedDishes", "tastingFee", "paymentStatus", "status", "feedback", "rating", "creditEligible", "creditAmount", "creditExpiry", "createdAt"],
+  TastingCredits: ["id", "customerPhone", "tastingId", "amount", "status", "expiresAt", "usedOrderId", "createdAt"],
+  Quotations: ["id", "customerPhone", "customerName", "customerEmail", "eventDate", "guestCount", "occasion", "items", "subtotal", "serviceCharge", "deliveryFee", "tax", "discount", "total", "advanceAmount", "status", "validUntil", "notes", "createdAt"],
+  Refunds: ["id", "orderId", "paymentId", "customerPhone", "amount", "refundType", "status", "providerRef", "reason", "createdAt"],
+  Coupons: ["id", "code", "description", "discountType", "discountValue", "minOrderValue", "maxDiscount", "usageLimit", "usedCount", "active", "expiresAt", "createdAt"],
+  Reviews: ["id", "customerPhone", "customerName", "orderId", "rating", "foodRating", "serviceRating", "comment", "status", "createdAt"],
+  Addresses: ["id", "customerPhone", "label", "line1", "line2", "city", "pincode", "isDefault", "createdAt"],
+  Notifications: ["id", "audience", "customerPhone", "title", "message", "channel", "isRead", "createdAt"],
+  SupportTickets: ["id", "customerPhone", "orderId", "subject", "message", "priority", "status", "createdAt"],
+  EventExpenses: ["id", "orderId", "category", "description", "amount", "vendor", "receiptUrl", "status", "createdAt"],
+  Suppliers: ["id", "name", "contactName", "phone", "email", "category", "active", "createdAt"],
+  Ingredients: ["id", "name", "unit", "stockQuantity", "reorderLevel", "costPerUnit", "supplierId", "active", "createdAt"],
+  PurchaseOrders: ["id", "supplierId", "ingredientId", "quantity", "unitCost", "total", "status", "expectedDate", "notes", "createdAt"],
+  Staff: ["id", "name", "phone", "role", "dailyRate", "active", "createdAt"],
+  Attendance: ["id", "staffId", "date", "status", "checkIn", "checkOut", "notes", "createdAt"],
+  Deliveries: ["id", "orderId", "staffId", "status", "scheduledAt", "deliveredAt", "otp", "proofUrl", "notes", "createdAt"],
 };
 
 const JSON_COLUMNS = new Set([
   "menuItems", "addOns", "selectedAddOns", "customMenuItems",
   "occasion", "catererLocation", "photos",
+  "selectedDishes", "items",
 ]);
 
 const BOOLEAN_COLUMNS = new Set([
   "active", "isVeg", "includesDecoration", "isActive",
+  "available", "creditEligible", "isDefault", "isRead",
 ]);
 
 const STRING_ID_SHEETS = new Set(["Users"]);
@@ -58,6 +78,14 @@ const INT_COLUMNS = new Set([
   "currentSpend", "alertThreshold",
   "pointsBalance", "totalOrders", "totalSpend",
   "guestRating", "price",
+  "categoryId", "minQuantity", "recommendedPerGuest",
+  "tastingFee", "creditAmount", "tastingId", "usedOrderId",
+  "subtotal", "serviceCharge", "tax", "discount", "advanceAmount",
+  "paymentId", "foodRating", "serviceRating",
+  "minOrderValue", "maxDiscount", "usageLimit", "usedCount",
+  "stockQuantity", "reorderLevel", "costPerUnit", "supplierId",
+  "ingredientId", "quantity", "unitCost", "total", "dailyRate",
+  "staffId",
 ]);
 
 class SheetsClient {

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useLocation, Outlet } from "react-router-dom";
-import { Package, MapPin, ShoppingCart, CreditCard, LayoutDashboard, LogOut, Loader2, ShieldAlert, MessageSquare, ImageIcon, PanelLeftClose, PanelLeft, UtensilsCrossed, Megaphone, Ticket, Users, UserCircle, Eye, EyeOff, Gift, Building2, ChefHat, Wallet, Trophy, Radio } from "lucide-react";
+import { Package, MapPin, ShoppingCart, CreditCard, LayoutDashboard, LogOut, Loader2, ShieldAlert, MessageSquare, ImageIcon, PanelLeftClose, PanelLeft, UtensilsCrossed, Megaphone, Ticket, Users, UserCircle, Eye, EyeOff, Gift, Building2, ChefHat, Wallet, Trophy, Radio, BookOpen, FileText, RotateCcw, Star, Bell, TrendingUp, Boxes } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,15 @@ const navItems = [
   { href: "/admin/locations", label: "Locations", icon: MapPin },
   { href: "/admin/payments", label: "Payments", icon: CreditCard },
   { href: "/admin/extra-menu", label: "Extra Menu", icon: UtensilsCrossed },
+  { href: "/admin/menu-catalogue", label: "Menu Catalogue", icon: BookOpen },
+  { href: "/admin/tastings", label: "Tastings", icon: ChefHat },
+  { href: "/admin/quotations", label: "Quotations", icon: FileText },
+  { href: "/admin/refunds", label: "Refunds", icon: RotateCcw },
+  { href: "/admin/coupons", label: "Coupons", icon: Ticket },
+  { href: "/admin/reviews", label: "Reviews", icon: Star },
+  { href: "/admin/notifications", label: "Notifications", icon: Bell },
+  { href: "/admin/operations", label: "Operations", icon: Boxes },
+  { href: "/admin/profitability", label: "Profitability", icon: TrendingUp },
   { href: "/admin/testimonials", label: "Testimonials", icon: MessageSquare },
   { href: "/admin/gallery", label: "Gallery", icon: ImageIcon },
   { href: "/admin/banners", label: "Hero Banners", icon: Megaphone },

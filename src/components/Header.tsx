@@ -49,11 +49,14 @@ const Header = () => {
   const publicLinks = [
     { to: "/", label: "Home", match: (p: string) => p === "/" },
     { to: "/packages", label: "Packages", match: (p: string) => p.startsWith("/packages") },
+    { to: "/menu-builder", label: "Menu Builder", match: (p: string) => p === "/menu-builder" },
+    { to: "/tasting", label: "Book Tasting", match: (p: string) => p === "/tasting" },
   ];
 
   const protectedLinks = [
     { to: "/my-orders", label: "My Orders", match: (p: string) => p === "/my-orders" },
     { to: "/track-order", label: "Track Order", match: (p: string) => p === "/track-order" },
+    { to: "/account", label: "My Account", match: (p: string) => p === "/account" },
   ];
 
   return (
@@ -148,7 +151,7 @@ const Header = () => {
 
       <div
         className={`md:hidden overflow-hidden transition-all duration-300 ease-in-out ${
-          mobileMenuOpen ? "max-h-80 border-t" : "max-h-0"
+          mobileMenuOpen ? "max-h-[28rem] border-t" : "max-h-0"
         }`}
         data-testid="mobile-menu"
       >

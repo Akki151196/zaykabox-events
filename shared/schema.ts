@@ -265,6 +265,253 @@ export const liveEvents = pgTable("live_events", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
+// ── Menu catalogue ────────────────────────────────────────────────────────
+export const menuCategories = pgTable("menu_categories", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 120 }).notNull(),
+  slug: varchar("slug", { length: 120 }).notNull(),
+  description: text("description"),
+  sortOrder: integer("sort_order").notNull().default(0),
+  active: boolean("active").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const menuItems = pgTable("menu_items", {
+  id: serial("id").primaryKey(),
+  categoryId: integer("category_id").references(() => menuCategories.id),
+  name: varchar("name", { length: 200 }).notNull(),
+  description: text("description"),
+  ingredients: text("ingredients"),
+  allergens: text("allergens"),
+  dietType: varchar("diet_type", { length: 20 }).notNull().default("veg"),
+  price: integer("price").notNull().default(0),
+  pricingUnit: varchar("pricing_unit", { length: 20 }).notNull().default("per-person"),
+  minQuantity: integer("min_quantity").notNull().default(1),
+  recommendedPerGuest: integer("recommended_per_guest").notNull().default(1),
+  imageUrl: text("image_url"),
+  available: boolean("available").notNull().default(true),
+  active: boolean("active").notNull().default(true),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// ── Taste-first booking ───────────────────────────────────────────────────
+export const tastings = pgTable("tastings", {
+  id: serial("id").primaryKey(),
+  customerPhone: varchar("customer_phone", { length: 20 }).notNull(),
+  customerName: varchar("customer_name", { length: 200 }).notNull(),
+  customerEmail: varchar("customer_email", { length: 200 }),
+  eventType: varchar("event_type", { length: 100 }).notNull(),
+  tentativeEventDate: varchar("tentative_event_date", { length: 20 }),
+  guestCount: integer("guest_count").notNull().default(10),
+  tastingDate: varchar("tasting_date", { length: 20 }).notNull(),
+  deliveryMode: varchar("delivery_mode", { length: 20 }).notNull().default("pickup"),
+  address: text("address"),
+  selectedDishes: jsonb("selected_dishes").notNull().default([]),
+  tastingFee: integer("tasting_fee").notNull().default(499),
+  paymentStatus: varchar("payment_status", { length: 20 }).notNull().default("pending"),
+  status: varchar("status", { length: 30 }).notNull().default("requested"),
+  feedback: text("feedback"),
+  rating: integer("rating"),
+  creditEligible: boolean("credit_eligible").notNull().default(false),
+  creditAmount: integer("credit_amount").notNull().default(0),
+  creditExpiry: varchar("credit_expiry", { length: 20 }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const tastingCredits = pgTable("tasting_credits", {
+  id: serial("id").primaryKey(),
+  customerPhone: varchar("customer_phone", { length: 20 }).notNull(),
+  tastingId: integer("tasting_id").references(() => tastings.id),
+  amount: integer("amount").notNull().default(0),
+  status: varchar("status", { length: 30 }).notNull().default("pending"),
+  expiresAt: varchar("expires_at", { length: 20 }),
+  usedOrderId: integer("used_order_id"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// ── Quotations ────────────────────────────────────────────────────────────
+export const quotations = pgTable("quotations", {
+  id: serial("id").primaryKey(),
+  customerPhone: varchar("customer_phone", { length: 20 }).notNull(),
+  customerName: varchar("customer_name", { length: 200 }).notNull(),
+  customerEmail: varchar("customer_email", { length: 200 }),
+  eventDate: varchar("event_date", { length: 20 }),
+  guestCount: integer("guest_count").notNull().default(10),
+  occasion: varchar("occasion", { length: 100 }),
+  items: jsonb("items").notNull().default([]),
+  subtotal: integer("subtotal").notNull().default(0),
+  serviceCharge: integer("service_charge").notNull().default(0),
+  deliveryFee: integer("delivery_fee").notNull().default(0),
+  tax: integer("tax").notNull().default(0),
+  discount: integer("discount").notNull().default(0),
+  total: integer("total").notNull().default(0),
+  advanceAmount: integer("advance_amount").notNull().default(0),
+  status: varchar("status", { length: 30 }).notNull().default("requested"),
+  validUntil: varchar("valid_until", { length: 20 }),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const refunds = pgTable("refunds", {
+  id: serial("id").primaryKey(),
+  orderId: integer("order_id"),
+  paymentId: integer("payment_id"),
+  customerPhone: varchar("customer_phone", { length: 20 }),
+  amount: integer("amount").notNull().default(0),
+  refundType: varchar("refund_type", { length: 20 }).notNull().default("cash"),
+  status: varchar("status", { length: 30 }).notNull().default("requested"),
+  providerRef: varchar("provider_ref", { length: 200 }),
+  reason: text("reason"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// ── Growth and communications ─────────────────────────────────────────────
+export const coupons = pgTable("coupons", {
+  id: serial("id").primaryKey(),
+  code: varchar("code", { length: 50 }).notNull(),
+  description: text("description"),
+  discountType: varchar("discount_type", { length: 20 }).notNull().default("percent"),
+  discountValue: integer("discount_value").notNull().default(0),
+  minOrderValue: integer("min_order_value").notNull().default(0),
+  maxDiscount: integer("max_discount").notNull().default(0),
+  usageLimit: integer("usage_limit").notNull().default(0),
+  usedCount: integer("used_count").notNull().default(0),
+  active: boolean("active").notNull().default(true),
+  expiresAt: varchar("expires_at", { length: 20 }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const reviews = pgTable("reviews", {
+  id: serial("id").primaryKey(),
+  customerPhone: varchar("customer_phone", { length: 20 }),
+  customerName: varchar("customer_name", { length: 200 }),
+  orderId: integer("order_id"),
+  rating: integer("rating").notNull().default(5),
+  foodRating: integer("food_rating").notNull().default(5),
+  serviceRating: integer("service_rating").notNull().default(5),
+  comment: text("comment"),
+  status: varchar("status", { length: 20 }).notNull().default("pending"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const addresses = pgTable("addresses", {
+  id: serial("id").primaryKey(),
+  customerPhone: varchar("customer_phone", { length: 20 }).notNull(),
+  label: varchar("label", { length: 50 }).notNull().default("Home"),
+  line1: text("line1").notNull(),
+  line2: text("line2"),
+  city: varchar("city", { length: 100 }),
+  pincode: varchar("pincode", { length: 10 }),
+  isDefault: boolean("is_default").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const notifications = pgTable("notifications", {
+  id: serial("id").primaryKey(),
+  audience: varchar("audience", { length: 20 }).notNull().default("customer"),
+  customerPhone: varchar("customer_phone", { length: 20 }),
+  title: varchar("title", { length: 200 }).notNull(),
+  message: text("message").notNull(),
+  channel: varchar("channel", { length: 20 }).notNull().default("in-app"),
+  isRead: boolean("is_read").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const supportTickets = pgTable("support_tickets", {
+  id: serial("id").primaryKey(),
+  customerPhone: varchar("customer_phone", { length: 20 }),
+  orderId: integer("order_id"),
+  subject: varchar("subject", { length: 200 }).notNull(),
+  message: text("message").notNull(),
+  priority: varchar("priority", { length: 20 }).notNull().default("normal"),
+  status: varchar("status", { length: 20 }).notNull().default("open"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// ── Operations and profitability ──────────────────────────────────────────
+export const eventExpenses = pgTable("event_expenses", {
+  id: serial("id").primaryKey(),
+  orderId: integer("order_id"),
+  category: varchar("category", { length: 50 }).notNull().default("other"),
+  description: text("description"),
+  amount: integer("amount").notNull().default(0),
+  vendor: varchar("vendor", { length: 200 }),
+  receiptUrl: text("receipt_url"),
+  status: varchar("status", { length: 20 }).notNull().default("pending"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const suppliers = pgTable("suppliers", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 200 }).notNull(),
+  contactName: varchar("contact_name", { length: 200 }),
+  phone: varchar("phone", { length: 20 }),
+  email: varchar("email", { length: 200 }),
+  category: varchar("category", { length: 100 }),
+  active: boolean("active").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const ingredients = pgTable("ingredients", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 200 }).notNull(),
+  unit: varchar("unit", { length: 20 }).notNull().default("kg"),
+  stockQuantity: integer("stock_quantity").notNull().default(0),
+  reorderLevel: integer("reorder_level").notNull().default(0),
+  costPerUnit: integer("cost_per_unit").notNull().default(0),
+  supplierId: integer("supplier_id").references(() => suppliers.id),
+  active: boolean("active").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const purchaseOrders = pgTable("purchase_orders", {
+  id: serial("id").primaryKey(),
+  supplierId: integer("supplier_id").references(() => suppliers.id),
+  ingredientId: integer("ingredient_id").references(() => ingredients.id),
+  quantity: integer("quantity").notNull().default(0),
+  unitCost: integer("unit_cost").notNull().default(0),
+  total: integer("total").notNull().default(0),
+  status: varchar("status", { length: 20 }).notNull().default("draft"),
+  expectedDate: varchar("expected_date", { length: 20 }),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const staff = pgTable("staff", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 200 }).notNull(),
+  phone: varchar("phone", { length: 20 }),
+  role: varchar("role", { length: 50 }).notNull().default("server"),
+  dailyRate: integer("daily_rate").notNull().default(0),
+  active: boolean("active").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const attendance = pgTable("attendance", {
+  id: serial("id").primaryKey(),
+  staffId: integer("staff_id").references(() => staff.id),
+  date: varchar("date", { length: 20 }).notNull(),
+  status: varchar("status", { length: 20 }).notNull().default("present"),
+  checkIn: varchar("check_in", { length: 10 }),
+  checkOut: varchar("check_out", { length: 10 }),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const deliveries = pgTable("deliveries", {
+  id: serial("id").primaryKey(),
+  orderId: integer("order_id"),
+  staffId: integer("staff_id").references(() => staff.id),
+  status: varchar("status", { length: 30 }).notNull().default("assigned"),
+  scheduledAt: varchar("scheduled_at", { length: 30 }),
+  deliveredAt: varchar("delivered_at", { length: 30 }),
+  otp: varchar("otp", { length: 10 }),
+  proofUrl: text("proof_url"),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
 export type SiteSetting = typeof siteSettings.$inferSelect;
 export type InsertSiteSetting = typeof siteSettings.$inferInsert;
 export const insertSiteSettingSchema = createInsertSchema(siteSettings).omit({ id: true });
@@ -335,5 +582,77 @@ export const insertLoyaltyAccountSchema = createInsertSchema(loyaltyAccounts).om
 export type LiveEvent = typeof liveEvents.$inferSelect;
 export type InsertLiveEvent = typeof liveEvents.$inferInsert;
 export const insertLiveEventSchema = createInsertSchema(liveEvents).omit({ id: true, updatedAt: true });
+
+export type MenuCategory = typeof menuCategories.$inferSelect;
+export type InsertMenuCategory = typeof menuCategories.$inferInsert;
+export const insertMenuCategorySchema = createInsertSchema(menuCategories).omit({ id: true, createdAt: true });
+
+export type MenuItem = typeof menuItems.$inferSelect;
+export type InsertMenuItem = typeof menuItems.$inferInsert;
+export const insertMenuItemSchema = createInsertSchema(menuItems).omit({ id: true, createdAt: true });
+
+export type Tasting = typeof tastings.$inferSelect;
+export type InsertTasting = typeof tastings.$inferInsert;
+export const insertTastingSchema = createInsertSchema(tastings).omit({ id: true, createdAt: true });
+
+export type TastingCredit = typeof tastingCredits.$inferSelect;
+export type InsertTastingCredit = typeof tastingCredits.$inferInsert;
+export const insertTastingCreditSchema = createInsertSchema(tastingCredits).omit({ id: true, createdAt: true });
+
+export type Quotation = typeof quotations.$inferSelect;
+export type InsertQuotation = typeof quotations.$inferInsert;
+export const insertQuotationSchema = createInsertSchema(quotations).omit({ id: true, createdAt: true });
+
+export type Refund = typeof refunds.$inferSelect;
+export type InsertRefund = typeof refunds.$inferInsert;
+export const insertRefundSchema = createInsertSchema(refunds).omit({ id: true, createdAt: true });
+
+export type Coupon = typeof coupons.$inferSelect;
+export type InsertCoupon = typeof coupons.$inferInsert;
+export const insertCouponSchema = createInsertSchema(coupons).omit({ id: true, createdAt: true });
+
+export type Review = typeof reviews.$inferSelect;
+export type InsertReview = typeof reviews.$inferInsert;
+export const insertReviewSchema = createInsertSchema(reviews).omit({ id: true, createdAt: true });
+
+export type Address = typeof addresses.$inferSelect;
+export type InsertAddress = typeof addresses.$inferInsert;
+export const insertAddressSchema = createInsertSchema(addresses).omit({ id: true, createdAt: true });
+
+export type Notification = typeof notifications.$inferSelect;
+export type InsertNotification = typeof notifications.$inferInsert;
+export const insertNotificationSchema = createInsertSchema(notifications).omit({ id: true, createdAt: true });
+
+export type SupportTicket = typeof supportTickets.$inferSelect;
+export type InsertSupportTicket = typeof supportTickets.$inferInsert;
+export const insertSupportTicketSchema = createInsertSchema(supportTickets).omit({ id: true, createdAt: true });
+
+export type EventExpense = typeof eventExpenses.$inferSelect;
+export type InsertEventExpense = typeof eventExpenses.$inferInsert;
+export const insertEventExpenseSchema = createInsertSchema(eventExpenses).omit({ id: true, createdAt: true });
+
+export type Supplier = typeof suppliers.$inferSelect;
+export type InsertSupplier = typeof suppliers.$inferInsert;
+export const insertSupplierSchema = createInsertSchema(suppliers).omit({ id: true, createdAt: true });
+
+export type Ingredient = typeof ingredients.$inferSelect;
+export type InsertIngredient = typeof ingredients.$inferInsert;
+export const insertIngredientSchema = createInsertSchema(ingredients).omit({ id: true, createdAt: true });
+
+export type PurchaseOrder = typeof purchaseOrders.$inferSelect;
+export type InsertPurchaseOrder = typeof purchaseOrders.$inferInsert;
+export const insertPurchaseOrderSchema = createInsertSchema(purchaseOrders).omit({ id: true, createdAt: true });
+
+export type Staff = typeof staff.$inferSelect;
+export type InsertStaff = typeof staff.$inferInsert;
+export const insertStaffSchema = createInsertSchema(staff).omit({ id: true, createdAt: true });
+
+export type Attendance = typeof attendance.$inferSelect;
+export type InsertAttendance = typeof attendance.$inferInsert;
+export const insertAttendanceSchema = createInsertSchema(attendance).omit({ id: true, createdAt: true });
+
+export type Delivery = typeof deliveries.$inferSelect;
+export type InsertDelivery = typeof deliveries.$inferInsert;
+export const insertDeliverySchema = createInsertSchema(deliveries).omit({ id: true, createdAt: true });
 
 export * from "./models/auth";

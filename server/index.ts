@@ -4,7 +4,7 @@ import rateLimit from "express-rate-limit";
 import { createServer as createViteServer } from "vite";
 import { registerRoutes } from "./routes";
 import { registerUploadRoutes } from "./uploadRoute";
-import { seed, seedAdminUser, seedKitchenInventory } from "./seed";
+import { seed, seedAdminUser, seedKitchenInventory, seedMenuCatalogue, seedGrowthData } from "./seed";
 import { setupAuth, registerAuthRoutes } from "./replit_integrations/auth";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { sheetsClient } from "./sheetsClient";
@@ -106,6 +106,8 @@ async function start() {
   await seed().catch(console.error);
   await seedAdminUser().catch(console.error);
   await seedKitchenInventory().catch(console.error);
+  await seedMenuCatalogue().catch(console.error);
+  await seedGrowthData().catch(console.error);
 
   const { storage: storageModule } = await import("./storage");
   await storageModule.seedSiteSettings().catch(console.error);

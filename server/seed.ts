@@ -144,6 +144,150 @@ export async function seed() {
   console.log("Google Sheets seeded successfully");
 }
 
+export async function seedMenuCatalogue() {
+  const existing = await sheetsClient.getAll("MenuCategories");
+  if (existing.length > 0) return;
+
+  const categories = [
+    { name: "Welcome Drinks", slug: "welcome-drinks", description: "Refreshing welcome beverages", sortOrder: 1 },
+    { name: "Soups", slug: "soups", description: "Warm and comforting soups", sortOrder: 2 },
+    { name: "Veg Starters", slug: "veg-starters", description: "Vegetarian appetisers", sortOrder: 3 },
+    { name: "Non-Veg Starters", slug: "non-veg-starters", description: "Meat and seafood appetisers", sortOrder: 4 },
+    { name: "Chaat", slug: "chaat", description: "Indian street-style chaat", sortOrder: 5 },
+    { name: "Main Course Veg", slug: "main-course-veg", description: "Vegetarian main dishes", sortOrder: 6 },
+    { name: "Main Course Non-Veg", slug: "main-course-non-veg", description: "Non-vegetarian main dishes", sortOrder: 7 },
+    { name: "Dal", slug: "dal", description: "Slow-cooked lentils", sortOrder: 8 },
+    { name: "Rice", slug: "rice", description: "Rice preparations", sortOrder: 9 },
+    { name: "Biryani", slug: "biryani", description: "Aromatic biryani", sortOrder: 10 },
+    { name: "Indian Breads", slug: "indian-breads", description: "Freshly baked breads", sortOrder: 11 },
+    { name: "Salads", slug: "salads", description: "Fresh salads and raita", sortOrder: 12 },
+    { name: "Desserts", slug: "desserts", description: "Indian sweets and desserts", sortOrder: 13 },
+    { name: "Live Counters", slug: "live-counters", description: "Chef-attended live stations", sortOrder: 14 },
+    { name: "Add-ons", slug: "add-ons", description: "Celebration extras and services", sortOrder: 15 },
+  ];
+
+  const inserted: Record<string, number> = {};
+  for (const cat of categories) {
+    const row = await sheetsClient.append("MenuCategories", { ...cat, active: true });
+    inserted[cat.slug] = row.id;
+  }
+
+  const dishes: any[] = [
+    ["welcome-drinks", "Masala Lemonade", 49, "veg", "Fresh lime, mint and roasted cumin"],
+    ["welcome-drinks", "Rose Falooda", 89, "veg", "Rose syrup, basil seeds and vermicelli"],
+    ["welcome-drinks", "Cold Coffee", 79, "veg", "Creamy chilled coffee"],
+    ["soups", "Tomato Shorba", 69, "veg", "Slow-roasted tomato soup with herbs"],
+    ["soups", "Sweet Corn Soup", 79, "veg", "Sweet corn and vegetable broth"],
+    ["soups", "Chicken Clear Soup", 99, "nonveg", "Light chicken broth with pepper"],
+    ["veg-starters", "Paneer Tikka", 189, "veg", "Char-grilled cottage cheese with spices"],
+    ["veg-starters", "Hara Bhara Kebab", 149, "veg", "Spinach, peas and potato patties"],
+    ["veg-starters", "Crispy Corn", 139, "veg", "Golden fried corn with pepper and herbs"],
+    ["non-veg-starters", "Chicken Tikka", 229, "nonveg", "Yogurt-marinated tandoori chicken"],
+    ["non-veg-starters", "Chicken Lollipop", 249, "nonveg", "Spiced chicken winglets"],
+    ["non-veg-starters", "Fish Amritsari", 269, "nonveg", "Gram-flour fried fish with ajwain"],
+    ["chaat", "Pani Puri Counter", 799, "veg", "Live pani puri station (per counter)"],
+    ["chaat", "Dahi Bhalla", 119, "veg", "Lentil dumplings with yogurt and chutney"],
+    ["chaat", "Sev Puri", 109, "veg", "Crisp puris with potato, chutney and sev"],
+    ["main-course-veg", "Shahi Paneer", 219, "veg", "Paneer in rich tomato-cashew gravy"],
+    ["main-course-veg", "Paneer Butter Masala", 229, "veg", "Creamy tomato butter gravy"],
+    ["main-course-veg", "Kadhai Veg", 189, "veg", "Seasonal vegetables with kadhai masala"],
+    ["main-course-non-veg", "Butter Chicken", 289, "nonveg", "Tandoori chicken in silky tomato gravy"],
+    ["main-course-non-veg", "Kadhai Chicken", 269, "nonveg", "Chicken cooked with peppers and spices"],
+    ["main-course-non-veg", "Mutton Rogan Josh", 349, "nonveg", "Kashmiri-style slow-cooked mutton"],
+    ["dal", "Dal Makhani", 179, "veg", "Black lentils simmered overnight"],
+    ["dal", "Dal Tadka", 149, "veg", "Yellow lentils with ghee tempering"],
+    ["rice", "Jeera Rice", 129, "veg", "Basmati rice with cumin"],
+    ["rice", "Veg Pulao", 159, "veg", "Fragrant rice with vegetables"],
+    ["biryani", "Veg Dum Biryani", 249, "veg", "Layered basmati biryani with vegetables"],
+    ["biryani", "Chicken Dum Biryani", 319, "nonveg", "Hyderabadi-style chicken biryani"],
+    ["indian-breads", "Butter Naan", 39, "veg", "Tandoori naan brushed with butter"],
+    ["indian-breads", "Garlic Naan", 49, "veg", "Naan topped with garlic and coriander"],
+    ["indian-breads", "Tandoori Roti", 25, "veg", "Whole-wheat tandoori roti"],
+    ["salads", "Green Salad", 59, "veg", "Fresh cucumber, tomato and onion"],
+    ["salads", "Boondi Raita", 69, "veg", "Yogurt with crisp gram-flour pearls"],
+    ["desserts", "Gulab Jamun", 79, "veg", "Warm milk dumplings in sugar syrup"],
+    ["desserts", "Rasmalai", 99, "veg", "Cottage cheese discs in saffron milk"],
+    ["desserts", "Chocolate Brownie", 89, "veg", "Fudgy brownie with chocolate sauce"],
+    ["live-counters", "Chaat Counter", 1499, "veg", "Chef-attended chaat station (per counter)"],
+    ["live-counters", "Dosa Counter", 1799, "veg", "Live dosa station (per counter)"],
+    ["live-counters", "Pasta Counter", 1899, "veg", "Live pasta station (per counter)"],
+    ["live-counters", "Mocktail Counter", 1599, "veg", "Live mocktail bar (per counter)"],
+    ["add-ons", "Celebration Cake 2kg", 1499, "veg", "Custom celebration cake (per cake)"],
+    ["add-ons", "Crockery & Cutlery", 39, "veg", "Premium disposable crockery (per guest)"],
+    ["add-ons", "Event Decoration", 8999, "veg", "Themed decoration setup (per event)"],
+  ];
+
+  const unitForSlug = (slug: string) => {
+    if (slug === "live-counters") return "per-counter";
+    if (slug === "add-ons") return "fixed";
+    if (slug === "indian-breads") return "per-plate";
+    return "per-person";
+  };
+
+  for (let i = 0; i < dishes.length; i++) {
+    const [slug, name, price, dietType, description] = dishes[i];
+    await sheetsClient.append("MenuItems", {
+      categoryId: inserted[slug],
+      name,
+      description,
+      ingredients: "",
+      allergens: dietType === "nonveg" ? "May contain dairy" : "May contain dairy, gluten",
+      dietType,
+      price,
+      pricingUnit: unitForSlug(slug),
+      minQuantity: 1,
+      recommendedPerGuest: 1,
+      imageUrl: "",
+      available: true,
+      active: true,
+      sortOrder: i + 1,
+    });
+  }
+  console.log("Menu catalogue seeded successfully");
+}
+
+export async function seedGrowthData() {
+  const existingCoupons = await sheetsClient.getAll("Coupons");
+  if (existingCoupons.length === 0) {
+    await sheetsClient.append("Coupons", {
+      code: "WELCOME10", description: "10% off your first event booking",
+      discountType: "percent", discountValue: 10, minOrderValue: 5000,
+      maxDiscount: 1000, usageLimit: 500, usedCount: 0, active: true,
+      expiresAt: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+    });
+    await sheetsClient.append("Coupons", {
+      code: "TASTE500", description: "₹500 off after a completed tasting",
+      discountType: "fixed", discountValue: 500, minOrderValue: 10000,
+      maxDiscount: 500, usageLimit: 500, usedCount: 0, active: true,
+      expiresAt: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+    });
+  }
+
+  const existingSuppliers = await sheetsClient.getAll("Suppliers");
+  if (existingSuppliers.length === 0) {
+    const supplier = await sheetsClient.append("Suppliers", {
+      name: "Mumbai Fresh Produce", contactName: "Imran Shaikh",
+      phone: "9820012345", email: "orders@mumbaifresh.in",
+      category: "Vegetables", active: true,
+    });
+    await sheetsClient.append("Ingredients", {
+      name: "Paneer", unit: "kg", stockQuantity: 40, reorderLevel: 10,
+      costPerUnit: 320, supplierId: supplier.id, active: true,
+    });
+    await sheetsClient.append("Ingredients", {
+      name: "Basmati Rice", unit: "kg", stockQuantity: 80, reorderLevel: 20,
+      costPerUnit: 110, supplierId: supplier.id, active: true,
+    });
+  }
+
+  const existingStaff = await sheetsClient.getAll("Staff");
+  if (existingStaff.length === 0) {
+    await sheetsClient.append("Staff", { name: "Ramesh Yadav", phone: "9820023456", role: "kitchen", dailyRate: 900, active: true });
+    await sheetsClient.append("Staff", { name: "Suresh Patil", phone: "9820034567", role: "delivery", dailyRate: 750, active: true });
+    await sheetsClient.append("Staff", { name: "Anita More", phone: "9820045678", role: "coordinator", dailyRate: 1000, active: true });
+  }
+}
+
 export async function seedKitchenInventory() {
   const existingKitchen = await sheetsClient.getAll("KitchenInventory");
   if (existingKitchen.length > 0) return;
