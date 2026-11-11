@@ -684,19 +684,91 @@ export function registerRoutes(app: Express) {
 
   app.post("/api/orders", async (req: Request, res: Response) => {
     try {
-      if (!req.body.guestCount || req.body.guestCount < 10) {
+      const guestCount = Number(req.body.guestCount);
+      if (!guestCount || guestCount < 10) {
         return res.status(400).json({ error: "Minimum 10 guests required" });
       }
       if (!req.body.packageId) {
         return res.status(400).json({ error: "Package selection is required" });
       }
-      const order = await storage.createOrder(req.body);
-      if (req.body.customerPhone && req.body.customerName) {
+
+      // Never trust client-submitted prices. Rebuild the total from the package
+      // and catalogue records, exactly like the public package page does.
+      const pkg = await storage.getPackage(Number(req.body.packageId));
+      if (!pkg || pkg.active === false) {
+        return res.status(404).json({ error: "Package not found" });
+      }
+      if (guestCount < (pkg.minGuests || 10) || guestCount > (pkg.maxGuests || 500)) {
+        return res.status(400).json({
+          error: `Guest count must be between ${pkg.minGuests || 10} and ${pkg.maxGuests || 500}`,
+        });
+      }
+
+      const effectivePrice = pkg.priceSlab1 && pkg.priceSlab2
+        ? (guestCount <= 25 ? pkg.priceSlab1 : pkg.priceSlab2)
+        : pkg.pricePerPerson;
+
+      const requestedAddOns = Array.isArray(req.body.selectedAddOns)
+        ? req.body.selectedAddOns.map(String)
+        : [];
+      const packageAddOns = Array.isArray(pkg.addOns) ? pkg.addOns : [];
+      const addOnTotal = packageAddOns
+        .filter((a: any) => requestedAddOns.includes(String(a.name || a.id)))
+        .reduce((sum: number, a: any) => sum + Number(a.price || a.pricePerPerson || 0) * guestCount, 0);
+
+      const requestedCustomItems = Array.isArray(req.body.customMenuItems) ? req.body.customMenuItems : [];
+      const [extraItems, catalogueItems] = await Promise.all([
+        storage.getActiveExtraMenuItems(),
+        storage.getMenuItems(true),
+      ]);
+      const pricedCustomItems = requestedCustomItems.map((item: any) => {
+        const rawId = String(item?.id ?? "");
+        const extra = extraItems.find((e: any) => String(e.id) === rawId.replace(/^ex/, ""));
+        const catalogue = catalogueItems.find((m: any) => String(m.id) === rawId.replace(/^ex/, ""));
+        const source = extra || catalogue;
+        if (!source) throw new Error(`Menu item ${rawId || "(unknown)"} is no longer available`);
+        return {
+          id: rawId,
+          name: source.name,
+          category: source.category || null,
+          isVeg: source.isVeg ?? null,
+          pricePerPerson: Number(source.pricePerPerson ?? source.price ?? 0),
+        };
+      });
+      const customItemsTotal = pricedCustomItems.reduce(
+        (sum: number, item: any) => sum + item.pricePerPerson * guestCount,
+        0
+      );
+
+      const subtotal = effectivePrice * guestCount + addOnTotal + customItemsTotal;
+      const gst = Math.ceil(subtotal * 0.05);
+      const totalAmount = subtotal + gst + Number(pkg.serviceFee || 0) + Number(pkg.deliveryFee || 0);
+
+      const order = await storage.createOrder({
+        packageId: pkg.id,
+        cityId: pkg.cityId,
+        customerName: req.body.customerName,
+        customerEmail: req.body.customerEmail || "",
+        customerPhone: req.body.customerPhone,
+        eventDate: req.body.eventDate,
+        guestCount,
+        occasion: req.body.occasion || null,
+        serviceType: req.body.serviceType || pkg.serviceType || null,
+        specialRequests: req.body.specialRequests || null,
+        selectedAddOns: requestedAddOns,
+        customMenuItems: pricedCustomItems,
+        selectedComplimentaryDishId: req.body.selectedComplimentaryDishId || null,
+        totalAmount,
+        status: "pending",
+        trackingStatus: "confirmed",
+      });
+
+      if (order.customerPhone && order.customerName) {
         try {
           await storage.getOrCreateCustomer(
-            req.body.customerPhone,
-            req.body.customerName,
-            req.body.customerEmail || undefined
+            order.customerPhone,
+            order.customerName,
+            order.customerEmail || undefined
           );
         } catch (e) {
           console.error("Failed to upsert customer record:", e);

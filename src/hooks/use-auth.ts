@@ -30,6 +30,22 @@ function setAuthToken(token: string | null) {
   } catch {}
 }
 
+async function readJson(response: Response): Promise<any> {
+  const contentType = response.headers.get("content-type") || "";
+  const text = await response.text();
+  if (!contentType.includes("application/json")) {
+    throw new Error(
+      `The admin API is not reachable (HTTP ${response.status}). ` +
+        "Make sure the latest version is deployed with the serverless API."
+    );
+  }
+  try {
+    return text ? JSON.parse(text) : {};
+  } catch {
+    throw new Error("The server returned an invalid response.");
+  }
+}
+
 async function fetchUser(): Promise<SafeUser | null> {
   const headers: Record<string, string> = {};
   const token = getAuthToken();
@@ -48,10 +64,11 @@ async function fetchUser(): Promise<SafeUser | null> {
   }
 
   if (!response.ok) {
-    throw new Error(`${response.status}: ${response.statusText}`);
+    const data = await readJson(response).catch(() => ({}));
+    throw new Error(data.message || data.error || `Could not load session (HTTP ${response.status})`);
   }
 
-  return response.json();
+  return readJson(response);
 }
 
 async function loginFn(credentials: { username: string; password: string }): Promise<SafeUser> {
@@ -62,12 +79,11 @@ async function loginFn(credentials: { username: string; password: string }): Pro
     body: JSON.stringify(credentials),
   });
 
-  if (!response.ok) {
-    const data = await response.json().catch(() => ({ message: "Login failed" }));
-    throw new Error(data.message || "Login failed");
-  }
+  const data = await readJson(response);
 
-  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || data.error || `Login failed (HTTP ${response.status})`);
+  }
   if (data.token) {
     setAuthToken(data.token);
   }

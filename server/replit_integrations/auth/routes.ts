@@ -27,7 +27,7 @@ export function registerAuthRoutes(app: Express): void {
 
   app.post("/api/admin/users", isAdmin, async (req, res) => {
     try {
-      const { username, password, email, firstName, lastName, role } = req.body;
+      const { username, password, email, firstName, lastName, role } = req.body || {};
       if (!username || !password) {
         return res.status(400).json({ message: "Username and password are required" });
       }
@@ -35,16 +35,17 @@ export function registerAuthRoutes(app: Express): void {
         return res.status(400).json({ message: "Password must be at least 6 characters" });
       }
 
-      const existing = await authStorage.getUserByUsername(username);
+      const normalizedUsername = String(username).trim();
+      const existing = await authStorage.getUserByUsername(normalizedUsername);
       if (existing) {
         return res.status(400).json({ message: "Username already taken" });
       }
 
       const hashedPassword = await bcrypt.hash(password, 10);
       const user = await authStorage.upsertUser({
-        username,
+        username: normalizedUsername,
         password: hashedPassword,
-        email: email || null,
+        email: email ? String(email).trim().toLowerCase() : null,
         firstName: firstName || null,
         lastName: lastName || null,
         role: role || "user",

@@ -12,9 +12,20 @@ import * as schema from "../shared/schema";
  * By explicitly specifying ssl here we override the URL parameter and silence
  * the warning without weakening security on Replit's private network.
  */
+const connectionString = process.env.DATABASE_URL;
+
+if (!connectionString) {
+  console.error(
+    "DATABASE_URL is not set. Add it to your environment (locally in .env, on Vercel under Settings -> Environment Variables)."
+  );
+}
+
 const pool = new pg.Pool({
-  connectionString: process.env.DATABASE_URL,
+  connectionString,
   ssl: { rejectUnauthorized: false },
+  max: 5,
+  idleTimeoutMillis: 30_000,
+  connectionTimeoutMillis: 15_000,
 });
 
 pool.on("error", (err) => {

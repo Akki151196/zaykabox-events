@@ -63,9 +63,12 @@ class AuthStorage implements IAuthStorage {
   }
 
   async getUserByUsernameOrEmail(credential: string): Promise<User | undefined> {
+    const needle = String(credential || "").trim().toLowerCase();
     const rows = await sheetsClient.getAll("Users");
     const row = rows.find(
-      r => r.username === credential || r.email === credential
+      r =>
+        String(r.username || "").trim().toLowerCase() === needle ||
+        String(r.email || "").trim().toLowerCase() === needle
     );
     return row ? rowToUser(row) : undefined;
   }

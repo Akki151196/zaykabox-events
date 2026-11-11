@@ -7,7 +7,6 @@ import { db } from "./db";
 import { registerUploadRoutes } from "./uploadRoute";
 import { seed, seedAdminUser, seedKitchenInventory, seedMenuCatalogue, seedGrowthData } from "./seed";
 import { setupAuth, registerAuthRoutes } from "./replit_integrations/auth";
-import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { pgClient } from "./pgClient";
 import path from "path";
 import fs from "fs";
@@ -15,6 +14,9 @@ import fs from "fs";
 export async function createApp(options: { serveStatic?: boolean } = {}) {
   const { serveStatic = false } = options;
   const app = express();
+  // Vercel/Replit sit behind a proxy. Without this every visitor shares ONE rate-limit bucket
+  // (the proxy's IP), so after 10 login hits in 15 min nobody can log in.
+  app.set("trust proxy", 1);
   const distPath = path.resolve(process.cwd(), "dist");
 
   app.get("/health", (_req, res) => {
@@ -31,7 +33,7 @@ export async function createApp(options: { serveStatic?: boolean } = {}) {
     max: 200,
     standardHeaders: true,
     legacyHeaders: false,
-    message: { error: "Too many requests, please try again later." },
+    message: { message: "Too many requests, please try again later.", error: "Too many requests, please try again later." },
     skip: (req) =>
       req.path.startsWith("/api/public/cities") ||
       req.path.startsWith("/api/public/packages"),
@@ -42,7 +44,7 @@ export async function createApp(options: { serveStatic?: boolean } = {}) {
     max: 10,
     standardHeaders: true,
     legacyHeaders: false,
-    message: { error: "Too many login attempts, please try again in 15 minutes." },
+    message: { message: "Too many login attempts, please try again in 15 minutes.", error: "Too many login attempts, please try again in 15 minutes." },
   });
 
   app.use("/api/", apiLimiter);
@@ -71,7 +73,6 @@ export async function createApp(options: { serveStatic?: boolean } = {}) {
   registerAuthRoutes(app);
   registerRoutes(app);
   registerUploadRoutes(app);
-  registerObjectStorageRoutes(app);
 
   const uploadsDir = path.resolve(process.cwd(), "public/uploads");
   try {
@@ -109,6 +110,7 @@ export function ensureDatabaseReady(): Promise<void> {
         await pgClient.init();
       } catch (e) {
         console.error("Database init failed:", (e as Error).message);
+        readyPromise = null;
         throw e;
       }
       console.log("Database initialized");
@@ -123,6 +125,7 @@ export function ensureDatabaseReady(): Promise<void> {
         await storageModule.seedSiteSettings();
       } catch (e) {
         console.error("Seeding failed:", (e as Error).message, e);
+        readyPromise = null; // allow a retry on the next cold start instead of caching the failure
         throw e;
       }
     })();

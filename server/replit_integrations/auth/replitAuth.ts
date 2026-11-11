@@ -71,7 +71,7 @@ async function getUserFromRequest(req: any): Promise<any | null> {
 
 export async function setupAuth(app: Express) {
   app.post("/api/login", async (req, res) => {
-    const { username, password } = req.body;
+    const { username, password } = req.body || {};
     if (!username || !password) {
       return res.status(400).json({ message: "Username and password are required" });
     }
@@ -89,6 +89,12 @@ export async function setupAuth(app: Express) {
       return res.status(401).json({ message: "Invalid username or password" });
     }
 
+    // Users inserted by hand into Neon often hold a plain-text password. bcrypt can never match that.
+    if (!/^\$2[aby]\$/.test(user.password)) {
+      console.warn("Login failed: stored password for", username, "is NOT a bcrypt hash. Run scripts/reset-admin.ts");
+      return res.status(401).json({ message: "Invalid username or password" });
+    }
+
     const isValid = await bcrypt.compare(password, user.password);
     if (!isValid) {
       console.warn("Login failed: wrong password for user:", username);
@@ -96,7 +102,7 @@ export async function setupAuth(app: Express) {
     }
 
     const tokenTtl = 7 * 24 * 60 * 60 * 1000;
-    const token = createToken(user.id, user.role, tokenTtl);
+    const token = createToken(user.id!, (user as any).role, tokenTtl);
     const { password: _, ...safeUser } = user;
     res.json({ ...safeUser, token });
   });
