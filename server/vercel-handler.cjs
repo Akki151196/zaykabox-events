@@ -4127,20 +4127,25 @@ async function createApp(options = {}) {
   app.use("/api/login", loginLimiter);
   app.use(import_express.default.json({ limit: "2mb" }));
   app.get("/api/health", async (_req, res) => {
+    const config = {
+      databaseUrlPresent: !!process.env.DATABASE_URL,
+      sessionSecretPresent: !!process.env.SESSION_SECRET,
+      nodeEnv: process.env.NODE_ENV || "development"
+    };
     try {
       await db.execute(import_drizzle_orm4.sql`SELECT 1`);
-      res.json({
-        status: "ok",
-        db: "connected",
-        config: {
-          databaseUrlPresent: !!process.env.DATABASE_URL,
-          sessionSecretPresent: !!process.env.SESSION_SECRET,
-          nodeEnv: process.env.NODE_ENV || "development"
-        }
-      });
+      res.json({ status: "ok", db: "connected", config });
     } catch (e) {
       console.error("Health check DB error:", e);
-      res.status(500).json({ status: "error", db: "disconnected", error: e.message });
+      const scrub = (s) => String(s ?? "").replace(/postgres(ql)?:\/\/\S+/gi, "[redacted-connection-string]").slice(0, 400);
+      res.status(500).json({
+        status: "error",
+        db: "disconnected",
+        config,
+        error: scrub(e?.message || e),
+        code: e?.code || e?.cause?.code || null,
+        detail: scrub(e?.cause?.message || "")
+      });
     }
   });
   await setupAuth(app);

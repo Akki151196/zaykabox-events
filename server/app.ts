@@ -52,20 +52,29 @@ export async function createApp(options: { serveStatic?: boolean } = {}) {
   app.use(express.json({ limit: "2mb" }));
 
   app.get("/api/health", async (_req, res) => {
+    const config = {
+      databaseUrlPresent: !!process.env.DATABASE_URL,
+      sessionSecretPresent: !!process.env.SESSION_SECRET,
+      nodeEnv: process.env.NODE_ENV || "development",
+    };
     try {
       await db.execute(sql`SELECT 1`);
-      res.json({
-        status: "ok",
-        db: "connected",
-        config: {
-          databaseUrlPresent: !!process.env.DATABASE_URL,
-          sessionSecretPresent: !!process.env.SESSION_SECRET,
-          nodeEnv: process.env.NODE_ENV || "development",
-        },
-      });
-    } catch (e) {
+      res.json({ status: "ok", db: "connected", config });
+    } catch (e: any) {
       console.error("Health check DB error:", e);
-      res.status(500).json({ status: "error", db: "disconnected", error: (e as Error).message });
+      // Redact anything that looks like a connection string; never echo credentials.
+      const scrub = (s: unknown) =>
+        String(s ?? "")
+          .replace(/postgres(ql)?:\/\/\S+/gi, "[redacted-connection-string]")
+          .slice(0, 400);
+      res.status(500).json({
+        status: "error",
+        db: "disconnected",
+        config,
+        error: scrub(e?.message || e),
+        code: e?.code || e?.cause?.code || null,
+        detail: scrub(e?.cause?.message || ""),
+      });
     }
   });
 
