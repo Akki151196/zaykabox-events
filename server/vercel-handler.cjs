@@ -662,20 +662,54 @@ var init_schema = __esm({
 });
 
 // server/env.ts
-function getDatabaseUrl() {
-  for (const name of DATABASE_URL_VARS) {
-    const value = process.env[name];
-    if (value && value.trim()) return value.trim();
+function looksLikePostgres(value) {
+  return /^postgres(ql)?:\/\//i.test(value);
+}
+function normalizeConnectionString(raw) {
+  if (!raw) return void 0;
+  let value = raw.trim();
+  if (!value) return void 0;
+  value = value.replace(/^export\s+/i, "");
+  const assignment = value.match(/^[A-Za-z_][A-Za-z0-9_]*\s*=\s*(.+)$/s);
+  if (assignment) value = assignment[1].trim();
+  const scheme = value.search(/postgres(ql)?:\/\//i);
+  if (scheme > 0) value = value.slice(scheme);
+  if (/^(['"]).*\1$/s.test(value)) value = value.slice(1, -1).trim();
+  return value || void 0;
+}
+function findPostgresEnvValue() {
+  for (const [name, value] of Object.entries(process.env)) {
+    if (!value) continue;
+    const normalized = normalizeConnectionString(value);
+    if (!normalized || !looksLikePostgres(normalized)) continue;
+    if (/DATABASE|POSTGRES|NEON|PG|DB/i.test(name)) return normalized;
   }
   return void 0;
 }
+function getDatabaseUrl() {
+  for (const name of DATABASE_URL_VARS) {
+    const value = normalizeConnectionString(process.env[name]);
+    if (value && looksLikePostgres(value)) return value;
+  }
+  return findPostgresEnvValue();
+}
+function databaseEnvNames() {
+  return Object.entries(process.env).filter(([name, value]) => {
+    if (!value) return false;
+    if (/DATABASE|POSTGRES|NEON/i.test(name)) return true;
+    return /DATABASE|POSTGRES|NEON|PG|DB/i.test(name) && looksLikePostgres(normalizeConnectionString(value) || "");
+  }).map(([name]) => name).sort();
+}
 function databaseUrlVarsPresent() {
-  return Object.fromEntries(DATABASE_URL_VARS.map((name) => [name, !!process.env[name]]));
+  const result = {};
+  for (const name of DATABASE_URL_VARS) result[name] = !!process.env[name];
+  return result;
 }
 function envSnapshot() {
   return {
     databaseUrlPresent: !!getDatabaseUrl(),
     databaseUrlVars: databaseUrlVarsPresent(),
+    databaseEnvNames: databaseEnvNames(),
     sessionSecretPresent: !!process.env.SESSION_SECRET,
     nodeEnv: process.env.NODE_ENV || "development",
     // "production" vs "preview" tells us which Vercel environment this function
@@ -693,7 +727,11 @@ var init_env = __esm({
       "POSTGRES_URL",
       "POSTGRES_PRISMA_URL",
       "NEON_DATABASE_URL",
-      "PG_CONNECTION_STRING"
+      "PG_CONNECTION_STRING",
+      "DATABASE_URI",
+      "POSTGRES_DATABASE_URL",
+      "NEON_URL",
+      "DB_URL"
     ];
   }
 });
