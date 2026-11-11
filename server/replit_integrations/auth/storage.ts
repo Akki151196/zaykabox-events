@@ -33,6 +33,7 @@ export interface IAuthStorage {
   upsertUser(user: UpsertUser): Promise<User>;
   getAllUsers(): Promise<User[]>;
   updateUserRole(id: string, role: string): Promise<User | undefined>;
+  updateUserPassword(id: string, passwordHash: string): Promise<User | undefined>;
   deleteUser(id: string): Promise<void>;
 }
 
@@ -102,6 +103,14 @@ class AuthStorage implements IAuthStorage {
   async updateUserRole(id: string, role: string): Promise<User | undefined> {
     const updated = await sheetsClient.update("Users", id, {
       role,
+      updatedAt: new Date().toISOString(),
+    });
+    return updated ? rowToUser(updated) : undefined;
+  }
+
+  async updateUserPassword(id: string, passwordHash: string): Promise<User | undefined> {
+    const updated = await sheetsClient.update("Users", id, {
+      password: passwordHash,
       updatedAt: new Date().toISOString(),
     });
     return updated ? rowToUser(updated) : undefined;

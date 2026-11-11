@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Plus, Pencil, Radio, MapPin, Star, MessageSquare } from "lucide-react";
-import type { LiveEvent } from "../../../../shared/schema";
+import type { LiveEvent } from "../../../shared/schema";
 
 const liveStatuses = [
   { value: "scheduled", label: "Scheduled", color: "secondary" },

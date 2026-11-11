@@ -9,7 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Plus, Pencil, Trash2, Building2, Phone, Mail, Users, IndianRupee } from "lucide-react";
-import type { Company } from "../../../../shared/schema";
+import type { Company } from "../../../shared/schema";
 
 const emptyForm = {
   name: "",

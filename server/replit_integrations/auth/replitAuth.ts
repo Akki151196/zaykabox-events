@@ -89,13 +89,25 @@ export async function setupAuth(app: Express) {
       return res.status(401).json({ message: "Invalid username or password" });
     }
 
-    // Users inserted by hand into Neon often hold a plain-text password. bcrypt can never match that.
-    if (!/^\$2[aby]\$/.test(user.password)) {
-      console.warn("Login failed: stored password for", username, "is NOT a bcrypt hash. Run scripts/reset-admin.ts");
-      return res.status(401).json({ message: "Invalid username or password" });
+    // Users inserted by hand into Neon can hold a plain-text password. bcrypt can
+    // never match that, so compare in constant time and upgrade the row to a hash.
+    let isValid: boolean;
+    if (/^\$2[aby]\$/.test(user.password)) {
+      isValid = await bcrypt.compare(password, user.password);
+    } else {
+      const stored = Buffer.from(String(user.password));
+      const supplied = Buffer.from(String(password));
+      isValid = stored.length === supplied.length && crypto.timingSafeEqual(stored, supplied);
+      if (isValid) {
+        try {
+          await authStorage.updateUserPassword(user.id!, await bcrypt.hash(password, 10));
+          console.warn("Upgraded legacy plain-text password to bcrypt for user:", username);
+        } catch (e) {
+          console.warn("Password upgrade failed for user:", username, (e as Error).message);
+        }
+      }
     }
 
-    const isValid = await bcrypt.compare(password, user.password);
     if (!isValid) {
       console.warn("Login failed: wrong password for user:", username);
       return res.status(401).json({ message: "Invalid username or password" });

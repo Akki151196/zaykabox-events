@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Trophy, Star, Award, Users, TrendingUp, Pencil } from "lucide-react";
-import type { LoyaltyAccount } from "../../../../shared/schema";
+import type { LoyaltyAccount } from "../../../shared/schema";
 
 const tierColors: Record<string, string> = {
   Silver: "bg-gray-100 text-gray-700 border-gray-300",

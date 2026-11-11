@@ -1,0 +1,4243 @@
+var __create = Object.create;
+var __defProp = Object.defineProperty;
+var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+var __getOwnPropNames = Object.getOwnPropertyNames;
+var __getProtoOf = Object.getPrototypeOf;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __esm = (fn, res) => function __init() {
+  return fn && (res = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res;
+};
+var __export = (target, all) => {
+  for (var name in all)
+    __defProp(target, name, { get: all[name], enumerable: true });
+};
+var __copyProps = (to, from, except, desc) => {
+  if (from && typeof from === "object" || typeof from === "function") {
+    for (let key of __getOwnPropNames(from))
+      if (!__hasOwnProp.call(to, key) && key !== except)
+        __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+  }
+  return to;
+};
+var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
+  // If the importer is in node compatibility mode or this is not an ESM
+  // file that has been converted to a CommonJS file using a Babel-
+  // compatible transform (i.e. "__esModule" has not been set), then set
+  // "default" to the CommonJS "module.exports" for node compatibility.
+  isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
+  mod
+));
+var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+
+// shared/models/auth.ts
+var import_drizzle_orm, import_pg_core, sessions, users, authTokens;
+var init_auth = __esm({
+  "shared/models/auth.ts"() {
+    import_drizzle_orm = require("drizzle-orm");
+    import_pg_core = require("drizzle-orm/pg-core");
+    sessions = (0, import_pg_core.pgTable)(
+      "sessions",
+      {
+        sid: (0, import_pg_core.varchar)("sid").primaryKey(),
+        sess: (0, import_pg_core.jsonb)("sess").notNull(),
+        expire: (0, import_pg_core.timestamp)("expire").notNull()
+      },
+      (table) => [(0, import_pg_core.index)("IDX_session_expire").on(table.expire)]
+    );
+    users = (0, import_pg_core.pgTable)("users", {
+      id: (0, import_pg_core.varchar)("id").primaryKey().default(import_drizzle_orm.sql`gen_random_uuid()`),
+      username: (0, import_pg_core.varchar)("username", { length: 50 }).unique(),
+      password: (0, import_pg_core.varchar)("password", { length: 255 }),
+      email: (0, import_pg_core.varchar)("email").unique(),
+      firstName: (0, import_pg_core.varchar)("first_name"),
+      lastName: (0, import_pg_core.varchar)("last_name"),
+      profileImageUrl: (0, import_pg_core.varchar)("profile_image_url"),
+      role: (0, import_pg_core.varchar)("role", { length: 20 }).default("user").notNull(),
+      createdAt: (0, import_pg_core.timestamp)("created_at").defaultNow(),
+      updatedAt: (0, import_pg_core.timestamp)("updated_at").defaultNow()
+    });
+    authTokens = (0, import_pg_core.pgTable)("auth_tokens", {
+      token: (0, import_pg_core.varchar)("token", { length: 128 }).primaryKey(),
+      userId: (0, import_pg_core.varchar)("user_id").notNull(),
+      expiresAt: (0, import_pg_core.bigint)("expires_at", { mode: "number" }).notNull()
+    });
+  }
+});
+
+// shared/schema.ts
+var schema_exports = {};
+__export(schema_exports, {
+  addresses: () => addresses,
+  attendance: () => attendance,
+  authTokens: () => authTokens,
+  banners: () => banners,
+  cities: () => cities,
+  companies: () => companies,
+  complimentaryDishes: () => complimentaryDishes,
+  coupons: () => coupons,
+  customerTokens: () => customerTokens,
+  customers: () => customers,
+  dailyDish: () => dailyDish,
+  deliveries: () => deliveries,
+  eventExpenses: () => eventExpenses,
+  expenseConfig: () => expenseConfig,
+  extraMenuItems: () => extraMenuItems,
+  galleryItems: () => galleryItems,
+  ingredients: () => ingredients,
+  insertAddressSchema: () => insertAddressSchema,
+  insertAttendanceSchema: () => insertAttendanceSchema,
+  insertBannerSchema: () => insertBannerSchema,
+  insertCompanySchema: () => insertCompanySchema,
+  insertComplimentaryDishSchema: () => insertComplimentaryDishSchema,
+  insertCouponSchema: () => insertCouponSchema,
+  insertCustomerSchema: () => insertCustomerSchema,
+  insertDailyDishSchema: () => insertDailyDishSchema,
+  insertDeliverySchema: () => insertDeliverySchema,
+  insertEventExpenseSchema: () => insertEventExpenseSchema,
+  insertExpenseConfigSchema: () => insertExpenseConfigSchema,
+  insertExtraMenuItemSchema: () => insertExtraMenuItemSchema,
+  insertGalleryItemSchema: () => insertGalleryItemSchema,
+  insertIngredientSchema: () => insertIngredientSchema,
+  insertKitchenInventorySchema: () => insertKitchenInventorySchema,
+  insertKitchenOrderSchema: () => insertKitchenOrderSchema,
+  insertLiveEventSchema: () => insertLiveEventSchema,
+  insertLoyaltyAccountSchema: () => insertLoyaltyAccountSchema,
+  insertMenuCategorySchema: () => insertMenuCategorySchema,
+  insertMenuItemSchema: () => insertMenuItemSchema,
+  insertNotificationSchema: () => insertNotificationSchema,
+  insertOrderStatusHistorySchema: () => insertOrderStatusHistorySchema,
+  insertPackageComplimentaryDishSchema: () => insertPackageComplimentaryDishSchema,
+  insertPromoBannerSchema: () => insertPromoBannerSchema,
+  insertPurchaseOrderSchema: () => insertPurchaseOrderSchema,
+  insertQuotationSchema: () => insertQuotationSchema,
+  insertRefundSchema: () => insertRefundSchema,
+  insertReviewSchema: () => insertReviewSchema,
+  insertSiteSettingSchema: () => insertSiteSettingSchema,
+  insertStaffSchema: () => insertStaffSchema,
+  insertSupplierSchema: () => insertSupplierSchema,
+  insertSupportTicketSchema: () => insertSupportTicketSchema,
+  insertTastingCreditSchema: () => insertTastingCreditSchema,
+  insertTastingSchema: () => insertTastingSchema,
+  insertTestimonialSchema: () => insertTestimonialSchema,
+  insertUploadedFileSchema: () => insertUploadedFileSchema,
+  kitchenInventory: () => kitchenInventory,
+  kitchenOrders: () => kitchenOrders,
+  liveEvents: () => liveEvents,
+  loyaltyAccounts: () => loyaltyAccounts,
+  menuCategories: () => menuCategories,
+  menuItems: () => menuItems,
+  notifications: () => notifications,
+  orderStatusHistory: () => orderStatusHistory,
+  orders: () => orders,
+  otpVerifications: () => otpVerifications,
+  packageComplimentaryDishes: () => packageComplimentaryDishes,
+  packages: () => packages,
+  payments: () => payments,
+  promoBanners: () => promoBanners,
+  purchaseOrders: () => purchaseOrders,
+  quotations: () => quotations,
+  refunds: () => refunds,
+  reviews: () => reviews,
+  sessions: () => sessions,
+  siteSettings: () => siteSettings,
+  staff: () => staff,
+  suppliers: () => suppliers,
+  supportTickets: () => supportTickets,
+  tastingCredits: () => tastingCredits,
+  tastings: () => tastings,
+  testimonials: () => testimonials,
+  uploadedFiles: () => uploadedFiles,
+  users: () => users
+});
+var import_pg_core2, import_drizzle_zod, cities, packages, complimentaryDishes, packageComplimentaryDishes, orders, payments, testimonials, galleryItems, orderStatusHistory, extraMenuItems, banners, promoBanners, dailyDish, siteSettings, otpVerifications, customerTokens, customers, companies, kitchenInventory, kitchenOrders, expenseConfig, loyaltyAccounts, liveEvents, menuCategories, menuItems, tastings, tastingCredits, quotations, refunds, coupons, reviews, addresses, notifications, supportTickets, eventExpenses, suppliers, ingredients, purchaseOrders, staff, attendance, deliveries, uploadedFiles, insertUploadedFileSchema, insertSiteSettingSchema, insertTestimonialSchema, insertGalleryItemSchema, insertOrderStatusHistorySchema, insertDailyDishSchema, insertExtraMenuItemSchema, insertBannerSchema, insertPromoBannerSchema, insertComplimentaryDishSchema, insertPackageComplimentaryDishSchema, insertCustomerSchema, insertCompanySchema, insertKitchenInventorySchema, insertKitchenOrderSchema, insertExpenseConfigSchema, insertLoyaltyAccountSchema, insertLiveEventSchema, insertMenuCategorySchema, insertMenuItemSchema, insertTastingSchema, insertTastingCreditSchema, insertQuotationSchema, insertRefundSchema, insertCouponSchema, insertReviewSchema, insertAddressSchema, insertNotificationSchema, insertSupportTicketSchema, insertEventExpenseSchema, insertSupplierSchema, insertIngredientSchema, insertPurchaseOrderSchema, insertStaffSchema, insertAttendanceSchema, insertDeliverySchema;
+var init_schema = __esm({
+  "shared/schema.ts"() {
+    import_pg_core2 = require("drizzle-orm/pg-core");
+    import_drizzle_zod = require("drizzle-zod");
+    init_auth();
+    cities = (0, import_pg_core2.pgTable)("cities", {
+      id: (0, import_pg_core2.serial)("id").primaryKey(),
+      name: (0, import_pg_core2.varchar)("name", { length: 100 }).notNull(),
+      slug: (0, import_pg_core2.varchar)("slug", { length: 100 }).notNull().unique(),
+      active: (0, import_pg_core2.boolean)("active").notNull().default(true)
+    });
+    packages = (0, import_pg_core2.pgTable)("packages", {
+      id: (0, import_pg_core2.serial)("id").primaryKey(),
+      name: (0, import_pg_core2.varchar)("name", { length: 200 }).notNull(),
+      description: (0, import_pg_core2.text)("description").notNull(),
+      image: (0, import_pg_core2.text)("image"),
+      cityId: (0, import_pg_core2.integer)("city_id").references(() => cities.id),
+      serviceType: (0, import_pg_core2.varchar)("service_type", { length: 50 }).notNull(),
+      tier: (0, import_pg_core2.varchar)("tier", { length: 30 }).notNull().default("silver"),
+      pricePerPerson: (0, import_pg_core2.integer)("price_per_person").notNull(),
+      minGuests: (0, import_pg_core2.integer)("min_guests").notNull().default(10),
+      maxGuests: (0, import_pg_core2.integer)("max_guests").notNull().default(500),
+      isVeg: (0, import_pg_core2.boolean)("is_veg").notNull().default(true),
+      occasion: (0, import_pg_core2.text)("occasion").array().notNull().default([]),
+      menuItems: (0, import_pg_core2.jsonb)("menu_items").notNull().default([]),
+      addOns: (0, import_pg_core2.jsonb)("add_ons").notNull().default([]),
+      staffCount: (0, import_pg_core2.integer)("staff_count").notNull().default(0),
+      includesDecoration: (0, import_pg_core2.boolean)("includes_decoration").notNull().default(false),
+      priceSlab1: (0, import_pg_core2.integer)("price_slab_1"),
+      priceSlab2: (0, import_pg_core2.integer)("price_slab_2"),
+      serviceFee: (0, import_pg_core2.integer)("service_fee").notNull().default(0),
+      deliveryFee: (0, import_pg_core2.integer)("delivery_fee").notNull().default(0),
+      piecesInBox: (0, import_pg_core2.integer)("pieces_in_box"),
+      active: (0, import_pg_core2.boolean)("active").notNull().default(true),
+      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    });
+    complimentaryDishes = (0, import_pg_core2.pgTable)("complimentary_dishes", {
+      id: (0, import_pg_core2.serial)("id").primaryKey(),
+      name: (0, import_pg_core2.varchar)("name", { length: 200 }).notNull(),
+      description: (0, import_pg_core2.text)("description").notNull().default(""),
+      imageUrl: (0, import_pg_core2.text)("image_url"),
+      isActive: (0, import_pg_core2.boolean)("is_active").notNull().default(true),
+      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    });
+    packageComplimentaryDishes = (0, import_pg_core2.pgTable)("package_complimentary_dishes", {
+      id: (0, import_pg_core2.serial)("id").primaryKey(),
+      packageId: (0, import_pg_core2.integer)("package_id").references(() => packages.id).notNull(),
+      complimentaryDishId: (0, import_pg_core2.integer)("complimentary_dish_id").references(() => complimentaryDishes.id).notNull()
+    });
+    orders = (0, import_pg_core2.pgTable)("orders", {
+      id: (0, import_pg_core2.serial)("id").primaryKey(),
+      packageId: (0, import_pg_core2.integer)("package_id").references(() => packages.id),
+      cityId: (0, import_pg_core2.integer)("city_id").references(() => cities.id),
+      customerName: (0, import_pg_core2.varchar)("customer_name", { length: 200 }).notNull(),
+      customerEmail: (0, import_pg_core2.varchar)("customer_email", { length: 200 }).notNull(),
+      customerPhone: (0, import_pg_core2.varchar)("customer_phone", { length: 20 }).notNull(),
+      eventDate: (0, import_pg_core2.varchar)("event_date", { length: 20 }).notNull(),
+      guestCount: (0, import_pg_core2.integer)("guest_count").notNull(),
+      occasion: (0, import_pg_core2.varchar)("occasion", { length: 100 }),
+      serviceType: (0, import_pg_core2.varchar)("service_type", { length: 50 }),
+      specialRequests: (0, import_pg_core2.text)("special_requests"),
+      selectedAddOns: (0, import_pg_core2.jsonb)("selected_add_ons").notNull().default([]),
+      customMenuItems: (0, import_pg_core2.jsonb)("custom_menu_items").notNull().default([]),
+      selectedComplimentaryDishId: (0, import_pg_core2.integer)("selected_complimentary_dish_id").references(() => complimentaryDishes.id),
+      totalAmount: (0, import_pg_core2.integer)("total_amount").notNull(),
+      estimatedRawCost: (0, import_pg_core2.integer)("estimated_raw_cost").default(0),
+      staffCost: (0, import_pg_core2.integer)("staff_cost").default(0),
+      transportCost: (0, import_pg_core2.integer)("transport_cost").default(0),
+      status: (0, import_pg_core2.varchar)("status", { length: 30 }).notNull().default("pending"),
+      trackingStatus: (0, import_pg_core2.varchar)("tracking_status", { length: 30 }).notNull().default("confirmed"),
+      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    });
+    payments = (0, import_pg_core2.pgTable)("payments", {
+      id: (0, import_pg_core2.serial)("id").primaryKey(),
+      orderId: (0, import_pg_core2.integer)("order_id").references(() => orders.id),
+      amount: (0, import_pg_core2.integer)("amount").notNull(),
+      method: (0, import_pg_core2.varchar)("method", { length: 50 }).notNull().default("online"),
+      status: (0, import_pg_core2.varchar)("status", { length: 30 }).notNull().default("pending"),
+      transactionId: (0, import_pg_core2.varchar)("transaction_id", { length: 200 }),
+      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    });
+    testimonials = (0, import_pg_core2.pgTable)("testimonials", {
+      id: (0, import_pg_core2.serial)("id").primaryKey(),
+      clientName: (0, import_pg_core2.varchar)("client_name", { length: 200 }).notNull(),
+      clientImage: (0, import_pg_core2.text)("client_image"),
+      eventType: (0, import_pg_core2.varchar)("event_type", { length: 50 }).notNull(),
+      rating: (0, import_pg_core2.integer)("rating").notNull().default(5),
+      quote: (0, import_pg_core2.text)("quote").notNull(),
+      videoUrl: (0, import_pg_core2.text)("video_url"),
+      active: (0, import_pg_core2.boolean)("active").notNull().default(true),
+      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    });
+    galleryItems = (0, import_pg_core2.pgTable)("gallery_items", {
+      id: (0, import_pg_core2.serial)("id").primaryKey(),
+      imageUrl: (0, import_pg_core2.text)("image_url").notNull(),
+      caption: (0, import_pg_core2.varchar)("caption", { length: 300 }),
+      eventType: (0, import_pg_core2.varchar)("event_type", { length: 50 }).notNull(),
+      active: (0, import_pg_core2.boolean)("active").notNull().default(true),
+      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    });
+    orderStatusHistory = (0, import_pg_core2.pgTable)("order_status_history", {
+      id: (0, import_pg_core2.serial)("id").primaryKey(),
+      orderId: (0, import_pg_core2.integer)("order_id").references(() => orders.id).notNull(),
+      status: (0, import_pg_core2.varchar)("status", { length: 30 }).notNull(),
+      note: (0, import_pg_core2.text)("note"),
+      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    });
+    extraMenuItems = (0, import_pg_core2.pgTable)("extra_menu_items", {
+      id: (0, import_pg_core2.serial)("id").primaryKey(),
+      name: (0, import_pg_core2.varchar)("name", { length: 200 }).notNull(),
+      category: (0, import_pg_core2.varchar)("category", { length: 100 }).notNull(),
+      isVeg: (0, import_pg_core2.boolean)("is_veg").notNull().default(true),
+      pricePerPerson: (0, import_pg_core2.integer)("price_per_person").notNull(),
+      active: (0, import_pg_core2.boolean)("active").notNull().default(true),
+      sortOrder: (0, import_pg_core2.integer)("sort_order").notNull().default(0)
+    });
+    banners = (0, import_pg_core2.pgTable)("banners", {
+      id: (0, import_pg_core2.serial)("id").primaryKey(),
+      title: (0, import_pg_core2.varchar)("title", { length: 300 }).notNull(),
+      subtitle: (0, import_pg_core2.text)("subtitle"),
+      imageUrl: (0, import_pg_core2.text)("image_url").notNull(),
+      buttonText: (0, import_pg_core2.varchar)("button_text", { length: 100 }),
+      buttonLink: (0, import_pg_core2.varchar)("button_link", { length: 300 }),
+      active: (0, import_pg_core2.boolean)("active").notNull().default(true),
+      sortOrder: (0, import_pg_core2.integer)("sort_order").notNull().default(0),
+      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    });
+    promoBanners = (0, import_pg_core2.pgTable)("promo_banners", {
+      id: (0, import_pg_core2.serial)("id").primaryKey(),
+      title: (0, import_pg_core2.varchar)("title", { length: 300 }).notNull(),
+      imageUrl: (0, import_pg_core2.text)("image_url").notNull(),
+      linkUrl: (0, import_pg_core2.text)("link_url"),
+      position: (0, import_pg_core2.varchar)("position", { length: 50 }).notNull().default("after-trust-badges"),
+      active: (0, import_pg_core2.boolean)("active").notNull().default(true),
+      sortOrder: (0, import_pg_core2.integer)("sort_order").notNull().default(0),
+      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    });
+    dailyDish = (0, import_pg_core2.pgTable)("daily_dish", {
+      id: (0, import_pg_core2.serial)("id").primaryKey(),
+      name: (0, import_pg_core2.varchar)("name", { length: 200 }).notNull(),
+      description: (0, import_pg_core2.text)("description").notNull(),
+      image: (0, import_pg_core2.text)("image"),
+      isVeg: (0, import_pg_core2.boolean)("is_veg").notNull().default(true),
+      updatedAt: (0, import_pg_core2.timestamp)("updated_at").notNull().defaultNow()
+    });
+    siteSettings = (0, import_pg_core2.pgTable)("site_settings", {
+      id: (0, import_pg_core2.serial)("id").primaryKey(),
+      key: (0, import_pg_core2.varchar)("key", { length: 100 }).notNull().unique(),
+      value: (0, import_pg_core2.text)("value").notNull(),
+      label: (0, import_pg_core2.varchar)("label", { length: 200 }).notNull()
+    });
+    otpVerifications = (0, import_pg_core2.pgTable)("otp_verifications", {
+      id: (0, import_pg_core2.serial)("id").primaryKey(),
+      phone: (0, import_pg_core2.varchar)("phone", { length: 20 }).notNull(),
+      otpCode: (0, import_pg_core2.varchar)("otp_code", { length: 6 }).notNull(),
+      expiresAt: (0, import_pg_core2.timestamp)("expires_at").notNull(),
+      isVerified: (0, import_pg_core2.boolean)("is_verified").notNull().default(false),
+      attempts: (0, import_pg_core2.integer)("attempts").notNull().default(0),
+      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    });
+    customerTokens = (0, import_pg_core2.pgTable)("customer_tokens", {
+      id: (0, import_pg_core2.serial)("id").primaryKey(),
+      token: (0, import_pg_core2.varchar)("token", { length: 128 }).notNull().unique(),
+      phone: (0, import_pg_core2.varchar)("phone", { length: 20 }).notNull(),
+      expiresAt: (0, import_pg_core2.timestamp)("expires_at").notNull(),
+      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    });
+    customers = (0, import_pg_core2.pgTable)("customers", {
+      id: (0, import_pg_core2.serial)("id").primaryKey(),
+      name: (0, import_pg_core2.varchar)("name", { length: 200 }).notNull(),
+      phone: (0, import_pg_core2.varchar)("phone", { length: 20 }).notNull().unique(),
+      email: (0, import_pg_core2.varchar)("email", { length: 200 }),
+      address: (0, import_pg_core2.text)("address"),
+      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    });
+    companies = (0, import_pg_core2.pgTable)("companies", {
+      id: (0, import_pg_core2.serial)("id").primaryKey(),
+      name: (0, import_pg_core2.varchar)("name", { length: 255 }).notNull(),
+      contactName: (0, import_pg_core2.varchar)("contact_name", { length: 200 }),
+      contactPhone: (0, import_pg_core2.varchar)("contact_phone", { length: 20 }),
+      contactEmail: (0, import_pg_core2.varchar)("contact_email", { length: 200 }),
+      monthlyBudget: (0, import_pg_core2.integer)("monthly_budget").default(0),
+      employeeCount: (0, import_pg_core2.integer)("employee_count"),
+      satisfactionAvg: (0, import_pg_core2.integer)("satisfaction_avg").default(0),
+      notes: (0, import_pg_core2.text)("notes"),
+      active: (0, import_pg_core2.boolean)("active").notNull().default(true),
+      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    });
+    kitchenInventory = (0, import_pg_core2.pgTable)("kitchen_inventory", {
+      id: (0, import_pg_core2.serial)("id").primaryKey(),
+      itemName: (0, import_pg_core2.varchar)("item_name", { length: 255 }).notNull(),
+      quantityAvailable: (0, import_pg_core2.integer)("quantity_available").notNull().default(0),
+      pricePerPerson: (0, import_pg_core2.integer)("price_per_person").notNull().default(0),
+      cuisineType: (0, import_pg_core2.varchar)("cuisine_type", { length: 50 }),
+      prepTimeMinutes: (0, import_pg_core2.integer)("prep_time_minutes").default(30),
+      isVeg: (0, import_pg_core2.boolean)("is_veg").notNull().default(true),
+      active: (0, import_pg_core2.boolean)("active").notNull().default(true),
+      updatedAt: (0, import_pg_core2.timestamp)("updated_at").notNull().defaultNow()
+    });
+    kitchenOrders = (0, import_pg_core2.pgTable)("kitchen_orders", {
+      id: (0, import_pg_core2.serial)("id").primaryKey(),
+      orderId: (0, import_pg_core2.integer)("order_id").references(() => orders.id),
+      status: (0, import_pg_core2.varchar)("status", { length: 50 }).notNull().default("pending"),
+      prepStart: (0, import_pg_core2.timestamp)("prep_start"),
+      deliveryTime: (0, import_pg_core2.timestamp)("delivery_time"),
+      qualityScore: (0, import_pg_core2.integer)("quality_score"),
+      notes: (0, import_pg_core2.text)("notes"),
+      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow(),
+      updatedAt: (0, import_pg_core2.timestamp)("updated_at").notNull().defaultNow()
+    });
+    expenseConfig = (0, import_pg_core2.pgTable)("expense_config", {
+      id: (0, import_pg_core2.serial)("id").primaryKey(),
+      companyId: (0, import_pg_core2.integer)("company_id").references(() => companies.id),
+      department: (0, import_pg_core2.varchar)("department", { length: 100 }).notNull(),
+      monthlyBudget: (0, import_pg_core2.integer)("monthly_budget").notNull().default(0),
+      currentSpend: (0, import_pg_core2.integer)("current_spend").notNull().default(0),
+      alertThreshold: (0, import_pg_core2.integer)("alert_threshold").notNull().default(80),
+      updatedAt: (0, import_pg_core2.timestamp)("updated_at").notNull().defaultNow()
+    });
+    loyaltyAccounts = (0, import_pg_core2.pgTable)("loyalty_accounts", {
+      id: (0, import_pg_core2.serial)("id").primaryKey(),
+      customerId: (0, import_pg_core2.integer)("customer_id").references(() => customers.id).unique(),
+      pointsBalance: (0, import_pg_core2.integer)("points_balance").notNull().default(0),
+      tier: (0, import_pg_core2.varchar)("tier", { length: 20 }).notNull().default("Silver"),
+      referralCode: (0, import_pg_core2.varchar)("referral_code", { length: 20 }).unique(),
+      totalOrders: (0, import_pg_core2.integer)("total_orders").notNull().default(0),
+      totalSpend: (0, import_pg_core2.integer)("total_spend").notNull().default(0),
+      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow(),
+      updatedAt: (0, import_pg_core2.timestamp)("updated_at").notNull().defaultNow()
+    });
+    liveEvents = (0, import_pg_core2.pgTable)("live_events", {
+      id: (0, import_pg_core2.serial)("id").primaryKey(),
+      orderId: (0, import_pg_core2.integer)("order_id").references(() => orders.id).unique(),
+      currentStatus: (0, import_pg_core2.varchar)("current_status", { length: 50 }).notNull().default("scheduled"),
+      catererLocation: (0, import_pg_core2.jsonb)("caterer_location"),
+      photos: (0, import_pg_core2.jsonb)("photos").default([]),
+      guestFeedback: (0, import_pg_core2.text)("guest_feedback"),
+      guestRating: (0, import_pg_core2.integer)("guest_rating"),
+      updatedAt: (0, import_pg_core2.timestamp)("updated_at").notNull().defaultNow()
+    });
+    menuCategories = (0, import_pg_core2.pgTable)("menu_categories", {
+      id: (0, import_pg_core2.serial)("id").primaryKey(),
+      name: (0, import_pg_core2.varchar)("name", { length: 120 }).notNull(),
+      slug: (0, import_pg_core2.varchar)("slug", { length: 120 }).notNull(),
+      description: (0, import_pg_core2.text)("description"),
+      sortOrder: (0, import_pg_core2.integer)("sort_order").notNull().default(0),
+      active: (0, import_pg_core2.boolean)("active").notNull().default(true),
+      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    });
+    menuItems = (0, import_pg_core2.pgTable)("menu_items", {
+      id: (0, import_pg_core2.serial)("id").primaryKey(),
+      categoryId: (0, import_pg_core2.integer)("category_id").references(() => menuCategories.id),
+      name: (0, import_pg_core2.varchar)("name", { length: 200 }).notNull(),
+      description: (0, import_pg_core2.text)("description"),
+      ingredients: (0, import_pg_core2.text)("ingredients"),
+      allergens: (0, import_pg_core2.text)("allergens"),
+      dietType: (0, import_pg_core2.varchar)("diet_type", { length: 20 }).notNull().default("veg"),
+      price: (0, import_pg_core2.integer)("price").notNull().default(0),
+      pricingUnit: (0, import_pg_core2.varchar)("pricing_unit", { length: 20 }).notNull().default("per-person"),
+      minQuantity: (0, import_pg_core2.integer)("min_quantity").notNull().default(1),
+      recommendedPerGuest: (0, import_pg_core2.integer)("recommended_per_guest").notNull().default(1),
+      imageUrl: (0, import_pg_core2.text)("image_url"),
+      available: (0, import_pg_core2.boolean)("available").notNull().default(true),
+      active: (0, import_pg_core2.boolean)("active").notNull().default(true),
+      sortOrder: (0, import_pg_core2.integer)("sort_order").notNull().default(0),
+      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    });
+    tastings = (0, import_pg_core2.pgTable)("tastings", {
+      id: (0, import_pg_core2.serial)("id").primaryKey(),
+      customerPhone: (0, import_pg_core2.varchar)("customer_phone", { length: 20 }).notNull(),
+      customerName: (0, import_pg_core2.varchar)("customer_name", { length: 200 }).notNull(),
+      customerEmail: (0, import_pg_core2.varchar)("customer_email", { length: 200 }),
+      eventType: (0, import_pg_core2.varchar)("event_type", { length: 100 }).notNull(),
+      tentativeEventDate: (0, import_pg_core2.varchar)("tentative_event_date", { length: 20 }),
+      guestCount: (0, import_pg_core2.integer)("guest_count").notNull().default(10),
+      tastingDate: (0, import_pg_core2.varchar)("tasting_date", { length: 20 }).notNull(),
+      deliveryMode: (0, import_pg_core2.varchar)("delivery_mode", { length: 20 }).notNull().default("pickup"),
+      address: (0, import_pg_core2.text)("address"),
+      selectedDishes: (0, import_pg_core2.jsonb)("selected_dishes").notNull().default([]),
+      tastingFee: (0, import_pg_core2.integer)("tasting_fee").notNull().default(499),
+      paymentStatus: (0, import_pg_core2.varchar)("payment_status", { length: 20 }).notNull().default("pending"),
+      status: (0, import_pg_core2.varchar)("status", { length: 30 }).notNull().default("requested"),
+      feedback: (0, import_pg_core2.text)("feedback"),
+      rating: (0, import_pg_core2.integer)("rating"),
+      creditEligible: (0, import_pg_core2.boolean)("credit_eligible").notNull().default(false),
+      creditAmount: (0, import_pg_core2.integer)("credit_amount").notNull().default(0),
+      creditExpiry: (0, import_pg_core2.varchar)("credit_expiry", { length: 20 }),
+      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    });
+    tastingCredits = (0, import_pg_core2.pgTable)("tasting_credits", {
+      id: (0, import_pg_core2.serial)("id").primaryKey(),
+      customerPhone: (0, import_pg_core2.varchar)("customer_phone", { length: 20 }).notNull(),
+      tastingId: (0, import_pg_core2.integer)("tasting_id").references(() => tastings.id),
+      amount: (0, import_pg_core2.integer)("amount").notNull().default(0),
+      status: (0, import_pg_core2.varchar)("status", { length: 30 }).notNull().default("pending"),
+      expiresAt: (0, import_pg_core2.varchar)("expires_at", { length: 20 }),
+      usedOrderId: (0, import_pg_core2.integer)("used_order_id"),
+      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    });
+    quotations = (0, import_pg_core2.pgTable)("quotations", {
+      id: (0, import_pg_core2.serial)("id").primaryKey(),
+      customerPhone: (0, import_pg_core2.varchar)("customer_phone", { length: 20 }).notNull(),
+      customerName: (0, import_pg_core2.varchar)("customer_name", { length: 200 }).notNull(),
+      customerEmail: (0, import_pg_core2.varchar)("customer_email", { length: 200 }),
+      eventDate: (0, import_pg_core2.varchar)("event_date", { length: 20 }),
+      guestCount: (0, import_pg_core2.integer)("guest_count").notNull().default(10),
+      occasion: (0, import_pg_core2.varchar)("occasion", { length: 100 }),
+      items: (0, import_pg_core2.jsonb)("items").notNull().default([]),
+      subtotal: (0, import_pg_core2.integer)("subtotal").notNull().default(0),
+      serviceCharge: (0, import_pg_core2.integer)("service_charge").notNull().default(0),
+      deliveryFee: (0, import_pg_core2.integer)("delivery_fee").notNull().default(0),
+      tax: (0, import_pg_core2.integer)("tax").notNull().default(0),
+      discount: (0, import_pg_core2.integer)("discount").notNull().default(0),
+      total: (0, import_pg_core2.integer)("total").notNull().default(0),
+      advanceAmount: (0, import_pg_core2.integer)("advance_amount").notNull().default(0),
+      status: (0, import_pg_core2.varchar)("status", { length: 30 }).notNull().default("requested"),
+      validUntil: (0, import_pg_core2.varchar)("valid_until", { length: 20 }),
+      notes: (0, import_pg_core2.text)("notes"),
+      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    });
+    refunds = (0, import_pg_core2.pgTable)("refunds", {
+      id: (0, import_pg_core2.serial)("id").primaryKey(),
+      orderId: (0, import_pg_core2.integer)("order_id"),
+      paymentId: (0, import_pg_core2.integer)("payment_id"),
+      customerPhone: (0, import_pg_core2.varchar)("customer_phone", { length: 20 }),
+      amount: (0, import_pg_core2.integer)("amount").notNull().default(0),
+      refundType: (0, import_pg_core2.varchar)("refund_type", { length: 20 }).notNull().default("cash"),
+      status: (0, import_pg_core2.varchar)("status", { length: 30 }).notNull().default("requested"),
+      providerRef: (0, import_pg_core2.varchar)("provider_ref", { length: 200 }),
+      reason: (0, import_pg_core2.text)("reason"),
+      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    });
+    coupons = (0, import_pg_core2.pgTable)("coupons", {
+      id: (0, import_pg_core2.serial)("id").primaryKey(),
+      code: (0, import_pg_core2.varchar)("code", { length: 50 }).notNull(),
+      description: (0, import_pg_core2.text)("description"),
+      discountType: (0, import_pg_core2.varchar)("discount_type", { length: 20 }).notNull().default("percent"),
+      discountValue: (0, import_pg_core2.integer)("discount_value").notNull().default(0),
+      minOrderValue: (0, import_pg_core2.integer)("min_order_value").notNull().default(0),
+      maxDiscount: (0, import_pg_core2.integer)("max_discount").notNull().default(0),
+      usageLimit: (0, import_pg_core2.integer)("usage_limit").notNull().default(0),
+      usedCount: (0, import_pg_core2.integer)("used_count").notNull().default(0),
+      active: (0, import_pg_core2.boolean)("active").notNull().default(true),
+      expiresAt: (0, import_pg_core2.varchar)("expires_at", { length: 20 }),
+      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    });
+    reviews = (0, import_pg_core2.pgTable)("reviews", {
+      id: (0, import_pg_core2.serial)("id").primaryKey(),
+      customerPhone: (0, import_pg_core2.varchar)("customer_phone", { length: 20 }),
+      customerName: (0, import_pg_core2.varchar)("customer_name", { length: 200 }),
+      orderId: (0, import_pg_core2.integer)("order_id"),
+      rating: (0, import_pg_core2.integer)("rating").notNull().default(5),
+      foodRating: (0, import_pg_core2.integer)("food_rating").notNull().default(5),
+      serviceRating: (0, import_pg_core2.integer)("service_rating").notNull().default(5),
+      comment: (0, import_pg_core2.text)("comment"),
+      status: (0, import_pg_core2.varchar)("status", { length: 20 }).notNull().default("pending"),
+      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    });
+    addresses = (0, import_pg_core2.pgTable)("addresses", {
+      id: (0, import_pg_core2.serial)("id").primaryKey(),
+      customerPhone: (0, import_pg_core2.varchar)("customer_phone", { length: 20 }).notNull(),
+      label: (0, import_pg_core2.varchar)("label", { length: 50 }).notNull().default("Home"),
+      line1: (0, import_pg_core2.text)("line1").notNull(),
+      line2: (0, import_pg_core2.text)("line2"),
+      city: (0, import_pg_core2.varchar)("city", { length: 100 }),
+      pincode: (0, import_pg_core2.varchar)("pincode", { length: 10 }),
+      isDefault: (0, import_pg_core2.boolean)("is_default").notNull().default(false),
+      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    });
+    notifications = (0, import_pg_core2.pgTable)("notifications", {
+      id: (0, import_pg_core2.serial)("id").primaryKey(),
+      audience: (0, import_pg_core2.varchar)("audience", { length: 20 }).notNull().default("customer"),
+      customerPhone: (0, import_pg_core2.varchar)("customer_phone", { length: 20 }),
+      title: (0, import_pg_core2.varchar)("title", { length: 200 }).notNull(),
+      message: (0, import_pg_core2.text)("message").notNull(),
+      channel: (0, import_pg_core2.varchar)("channel", { length: 20 }).notNull().default("in-app"),
+      isRead: (0, import_pg_core2.boolean)("is_read").notNull().default(false),
+      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    });
+    supportTickets = (0, import_pg_core2.pgTable)("support_tickets", {
+      id: (0, import_pg_core2.serial)("id").primaryKey(),
+      customerPhone: (0, import_pg_core2.varchar)("customer_phone", { length: 20 }),
+      orderId: (0, import_pg_core2.integer)("order_id"),
+      subject: (0, import_pg_core2.varchar)("subject", { length: 200 }).notNull(),
+      message: (0, import_pg_core2.text)("message").notNull(),
+      priority: (0, import_pg_core2.varchar)("priority", { length: 20 }).notNull().default("normal"),
+      status: (0, import_pg_core2.varchar)("status", { length: 20 }).notNull().default("open"),
+      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    });
+    eventExpenses = (0, import_pg_core2.pgTable)("event_expenses", {
+      id: (0, import_pg_core2.serial)("id").primaryKey(),
+      orderId: (0, import_pg_core2.integer)("order_id"),
+      category: (0, import_pg_core2.varchar)("category", { length: 50 }).notNull().default("other"),
+      description: (0, import_pg_core2.text)("description"),
+      amount: (0, import_pg_core2.integer)("amount").notNull().default(0),
+      vendor: (0, import_pg_core2.varchar)("vendor", { length: 200 }),
+      receiptUrl: (0, import_pg_core2.text)("receipt_url"),
+      status: (0, import_pg_core2.varchar)("status", { length: 20 }).notNull().default("pending"),
+      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    });
+    suppliers = (0, import_pg_core2.pgTable)("suppliers", {
+      id: (0, import_pg_core2.serial)("id").primaryKey(),
+      name: (0, import_pg_core2.varchar)("name", { length: 200 }).notNull(),
+      contactName: (0, import_pg_core2.varchar)("contact_name", { length: 200 }),
+      phone: (0, import_pg_core2.varchar)("phone", { length: 20 }),
+      email: (0, import_pg_core2.varchar)("email", { length: 200 }),
+      category: (0, import_pg_core2.varchar)("category", { length: 100 }),
+      active: (0, import_pg_core2.boolean)("active").notNull().default(true),
+      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    });
+    ingredients = (0, import_pg_core2.pgTable)("ingredients", {
+      id: (0, import_pg_core2.serial)("id").primaryKey(),
+      name: (0, import_pg_core2.varchar)("name", { length: 200 }).notNull(),
+      unit: (0, import_pg_core2.varchar)("unit", { length: 20 }).notNull().default("kg"),
+      stockQuantity: (0, import_pg_core2.integer)("stock_quantity").notNull().default(0),
+      reorderLevel: (0, import_pg_core2.integer)("reorder_level").notNull().default(0),
+      costPerUnit: (0, import_pg_core2.integer)("cost_per_unit").notNull().default(0),
+      supplierId: (0, import_pg_core2.integer)("supplier_id").references(() => suppliers.id),
+      active: (0, import_pg_core2.boolean)("active").notNull().default(true),
+      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    });
+    purchaseOrders = (0, import_pg_core2.pgTable)("purchase_orders", {
+      id: (0, import_pg_core2.serial)("id").primaryKey(),
+      supplierId: (0, import_pg_core2.integer)("supplier_id").references(() => suppliers.id),
+      ingredientId: (0, import_pg_core2.integer)("ingredient_id").references(() => ingredients.id),
+      quantity: (0, import_pg_core2.integer)("quantity").notNull().default(0),
+      unitCost: (0, import_pg_core2.integer)("unit_cost").notNull().default(0),
+      total: (0, import_pg_core2.integer)("total").notNull().default(0),
+      status: (0, import_pg_core2.varchar)("status", { length: 20 }).notNull().default("draft"),
+      expectedDate: (0, import_pg_core2.varchar)("expected_date", { length: 20 }),
+      notes: (0, import_pg_core2.text)("notes"),
+      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    });
+    staff = (0, import_pg_core2.pgTable)("staff", {
+      id: (0, import_pg_core2.serial)("id").primaryKey(),
+      name: (0, import_pg_core2.varchar)("name", { length: 200 }).notNull(),
+      phone: (0, import_pg_core2.varchar)("phone", { length: 20 }),
+      role: (0, import_pg_core2.varchar)("role", { length: 50 }).notNull().default("server"),
+      dailyRate: (0, import_pg_core2.integer)("daily_rate").notNull().default(0),
+      active: (0, import_pg_core2.boolean)("active").notNull().default(true),
+      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    });
+    attendance = (0, import_pg_core2.pgTable)("attendance", {
+      id: (0, import_pg_core2.serial)("id").primaryKey(),
+      staffId: (0, import_pg_core2.integer)("staff_id").references(() => staff.id),
+      date: (0, import_pg_core2.varchar)("date", { length: 20 }).notNull(),
+      status: (0, import_pg_core2.varchar)("status", { length: 20 }).notNull().default("present"),
+      checkIn: (0, import_pg_core2.varchar)("check_in", { length: 10 }),
+      checkOut: (0, import_pg_core2.varchar)("check_out", { length: 10 }),
+      notes: (0, import_pg_core2.text)("notes"),
+      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    });
+    deliveries = (0, import_pg_core2.pgTable)("deliveries", {
+      id: (0, import_pg_core2.serial)("id").primaryKey(),
+      orderId: (0, import_pg_core2.integer)("order_id"),
+      staffId: (0, import_pg_core2.integer)("staff_id").references(() => staff.id),
+      status: (0, import_pg_core2.varchar)("status", { length: 30 }).notNull().default("assigned"),
+      scheduledAt: (0, import_pg_core2.varchar)("scheduled_at", { length: 30 }),
+      deliveredAt: (0, import_pg_core2.varchar)("delivered_at", { length: 30 }),
+      otp: (0, import_pg_core2.varchar)("otp", { length: 10 }),
+      proofUrl: (0, import_pg_core2.text)("proof_url"),
+      notes: (0, import_pg_core2.text)("notes"),
+      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    });
+    uploadedFiles = (0, import_pg_core2.pgTable)("uploaded_files", {
+      id: (0, import_pg_core2.serial)("id").primaryKey(),
+      filename: (0, import_pg_core2.varchar)("filename", { length: 255 }).notNull(),
+      mimeType: (0, import_pg_core2.varchar)("mime_type", { length: 100 }).notNull(),
+      size: (0, import_pg_core2.integer)("size").notNull().default(0),
+      data: (0, import_pg_core2.text)("data").notNull(),
+      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    });
+    insertUploadedFileSchema = (0, import_drizzle_zod.createInsertSchema)(uploadedFiles).omit({ id: true, createdAt: true });
+    insertSiteSettingSchema = (0, import_drizzle_zod.createInsertSchema)(siteSettings).omit({ id: true });
+    insertTestimonialSchema = (0, import_drizzle_zod.createInsertSchema)(testimonials).omit({ id: true, createdAt: true });
+    insertGalleryItemSchema = (0, import_drizzle_zod.createInsertSchema)(galleryItems).omit({ id: true, createdAt: true });
+    insertOrderStatusHistorySchema = (0, import_drizzle_zod.createInsertSchema)(orderStatusHistory).omit({ id: true, createdAt: true });
+    insertDailyDishSchema = (0, import_drizzle_zod.createInsertSchema)(dailyDish).omit({ id: true, updatedAt: true });
+    insertExtraMenuItemSchema = (0, import_drizzle_zod.createInsertSchema)(extraMenuItems).omit({ id: true });
+    insertBannerSchema = (0, import_drizzle_zod.createInsertSchema)(banners).omit({ id: true, createdAt: true });
+    insertPromoBannerSchema = (0, import_drizzle_zod.createInsertSchema)(promoBanners).omit({ id: true, createdAt: true });
+    insertComplimentaryDishSchema = (0, import_drizzle_zod.createInsertSchema)(complimentaryDishes).omit({ id: true, createdAt: true });
+    insertPackageComplimentaryDishSchema = (0, import_drizzle_zod.createInsertSchema)(packageComplimentaryDishes).omit({ id: true });
+    insertCustomerSchema = (0, import_drizzle_zod.createInsertSchema)(customers).omit({ id: true, createdAt: true });
+    insertCompanySchema = (0, import_drizzle_zod.createInsertSchema)(companies).omit({ id: true, createdAt: true });
+    insertKitchenInventorySchema = (0, import_drizzle_zod.createInsertSchema)(kitchenInventory).omit({ id: true, updatedAt: true });
+    insertKitchenOrderSchema = (0, import_drizzle_zod.createInsertSchema)(kitchenOrders).omit({ id: true, createdAt: true, updatedAt: true });
+    insertExpenseConfigSchema = (0, import_drizzle_zod.createInsertSchema)(expenseConfig).omit({ id: true, updatedAt: true });
+    insertLoyaltyAccountSchema = (0, import_drizzle_zod.createInsertSchema)(loyaltyAccounts).omit({ id: true, createdAt: true, updatedAt: true });
+    insertLiveEventSchema = (0, import_drizzle_zod.createInsertSchema)(liveEvents).omit({ id: true, updatedAt: true });
+    insertMenuCategorySchema = (0, import_drizzle_zod.createInsertSchema)(menuCategories).omit({ id: true, createdAt: true });
+    insertMenuItemSchema = (0, import_drizzle_zod.createInsertSchema)(menuItems).omit({ id: true, createdAt: true });
+    insertTastingSchema = (0, import_drizzle_zod.createInsertSchema)(tastings).omit({ id: true, createdAt: true });
+    insertTastingCreditSchema = (0, import_drizzle_zod.createInsertSchema)(tastingCredits).omit({ id: true, createdAt: true });
+    insertQuotationSchema = (0, import_drizzle_zod.createInsertSchema)(quotations).omit({ id: true, createdAt: true });
+    insertRefundSchema = (0, import_drizzle_zod.createInsertSchema)(refunds).omit({ id: true, createdAt: true });
+    insertCouponSchema = (0, import_drizzle_zod.createInsertSchema)(coupons).omit({ id: true, createdAt: true });
+    insertReviewSchema = (0, import_drizzle_zod.createInsertSchema)(reviews).omit({ id: true, createdAt: true });
+    insertAddressSchema = (0, import_drizzle_zod.createInsertSchema)(addresses).omit({ id: true, createdAt: true });
+    insertNotificationSchema = (0, import_drizzle_zod.createInsertSchema)(notifications).omit({ id: true, createdAt: true });
+    insertSupportTicketSchema = (0, import_drizzle_zod.createInsertSchema)(supportTickets).omit({ id: true, createdAt: true });
+    insertEventExpenseSchema = (0, import_drizzle_zod.createInsertSchema)(eventExpenses).omit({ id: true, createdAt: true });
+    insertSupplierSchema = (0, import_drizzle_zod.createInsertSchema)(suppliers).omit({ id: true, createdAt: true });
+    insertIngredientSchema = (0, import_drizzle_zod.createInsertSchema)(ingredients).omit({ id: true, createdAt: true });
+    insertPurchaseOrderSchema = (0, import_drizzle_zod.createInsertSchema)(purchaseOrders).omit({ id: true, createdAt: true });
+    insertStaffSchema = (0, import_drizzle_zod.createInsertSchema)(staff).omit({ id: true, createdAt: true });
+    insertAttendanceSchema = (0, import_drizzle_zod.createInsertSchema)(attendance).omit({ id: true, createdAt: true });
+    insertDeliverySchema = (0, import_drizzle_zod.createInsertSchema)(deliveries).omit({ id: true, createdAt: true });
+  }
+});
+
+// server/db.ts
+var import_config, import_node_postgres, import_pg, connectionString, pool, db;
+var init_db = __esm({
+  "server/db.ts"() {
+    import_config = require("dotenv/config");
+    import_node_postgres = require("drizzle-orm/node-postgres");
+    import_pg = __toESM(require("pg"), 1);
+    init_schema();
+    connectionString = process.env.DATABASE_URL;
+    if (!connectionString) {
+      console.error(
+        "DATABASE_URL is not set. Add it to your environment (locally in .env, on Vercel under Settings -> Environment Variables)."
+      );
+    }
+    pool = new import_pg.default.Pool({
+      connectionString,
+      ssl: { rejectUnauthorized: false },
+      max: 5,
+      idleTimeoutMillis: 3e4,
+      connectionTimeoutMillis: 15e3
+    });
+    pool.on("error", (err) => {
+      console.error("Unexpected database pool error:", err.message);
+    });
+    db = (0, import_node_postgres.drizzle)(pool, { schema: schema_exports });
+  }
+});
+
+// server/pgClient.ts
+function toTableName(sheetName) {
+  return sheetName.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
+}
+function getTable(sheetName) {
+  const table = registry.get(toTableName(sheetName));
+  if (!table) throw new Error(`Unknown sheet: ${sheetName}`);
+  return table;
+}
+function getColumns(table) {
+  return (0, import_drizzle_orm2.getTableColumns)(table);
+}
+function coerceValue(column, value) {
+  if (value === void 0 || value === null) return value;
+  switch (column.dataType) {
+    case "number":
+      return typeof value === "number" ? value : Number(value);
+    case "bigint":
+      return typeof value === "number" ? value : Number(value);
+    case "boolean":
+      return typeof value === "boolean" ? value : value === "true" || value === 1 || value === "1";
+    case "date":
+      return value instanceof Date ? value : new Date(value);
+    case "json":
+      if (typeof value === "string") {
+        const trimmed = value.trim();
+        if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+          try {
+            return JSON.parse(trimmed);
+          } catch {
+            return value;
+          }
+        }
+      }
+      return value;
+    default:
+      return value;
+  }
+}
+function keyFor(columns, field) {
+  if (columns[field]) return field;
+  return Object.keys(columns).find((key) => columns[key].name === field);
+}
+var import_config2, import_drizzle_orm2, registry, PgClient, pgClient;
+var init_pgClient = __esm({
+  "server/pgClient.ts"() {
+    import_config2 = require("dotenv/config");
+    import_drizzle_orm2 = require("drizzle-orm");
+    init_schema();
+    init_auth();
+    init_db();
+    registry = /* @__PURE__ */ new Map();
+    for (const value of [...Object.values(schema_exports), users]) {
+      if ((0, import_drizzle_orm2.isTable)(value)) {
+        registry.set((0, import_drizzle_orm2.getTableName)(value), value);
+      }
+    }
+    PgClient = class {
+      ready = false;
+      async init() {
+        if (this.ready) return;
+        await db.execute(import_drizzle_orm2.sql`select 1`);
+        this.ready = true;
+      }
+      invalidateCache(_sheetName) {
+      }
+      async getAll(sheetName) {
+        await this.init();
+        const table = getTable(sheetName);
+        const idColumn = getColumns(table).id;
+        const rows = idColumn ? await db.select().from(table).orderBy((0, import_drizzle_orm2.asc)(idColumn)) : await db.select().from(table);
+        return rows;
+      }
+      async getById(sheetName, id) {
+        const table = getTable(sheetName);
+        const idColumn = getColumns(table).id;
+        if (!idColumn) return void 0;
+        const [row] = await db.select().from(table).where((0, import_drizzle_orm2.eq)(idColumn, coerceValue(idColumn, id))).limit(1);
+        return row;
+      }
+      async findBy(sheetName, field, value) {
+        const table = getTable(sheetName);
+        const columns = getColumns(table);
+        const key = keyFor(columns, field);
+        if (!key) return [];
+        const column = columns[key];
+        return await db.select().from(table).where((0, import_drizzle_orm2.eq)(column, coerceValue(column, value)));
+      }
+      async findOneBy(sheetName, field, value) {
+        const results = await this.findBy(sheetName, field, value);
+        return results[0];
+      }
+      async append(sheetName, data, autoId = true) {
+        await this.init();
+        const table = getTable(sheetName);
+        const columns = getColumns(table);
+        const values = {};
+        for (const [key, column] of Object.entries(columns)) {
+          if (key === "id" && autoId && data.id == null) continue;
+          if (data[key] !== void 0) values[key] = coerceValue(column, data[key]);
+        }
+        if (values.createdAt === void 0 && columns.createdAt && data.createdAt === void 0) {
+          values.createdAt = /* @__PURE__ */ new Date();
+        }
+        const [row] = await db.insert(table).values(values).returning();
+        return row;
+      }
+      async update(sheetName, id, data) {
+        await this.init();
+        const table = getTable(sheetName);
+        const columns = getColumns(table);
+        const idColumn = columns.id;
+        if (!idColumn) return void 0;
+        const values = {};
+        for (const [key, column] of Object.entries(columns)) {
+          if (key === "id") continue;
+          if (data[key] !== void 0) values[key] = coerceValue(column, data[key]);
+        }
+        if (Object.keys(values).length === 0) {
+          return this.getById(sheetName, id);
+        }
+        const [row] = await db.update(table).set(values).where((0, import_drizzle_orm2.eq)(idColumn, coerceValue(idColumn, id))).returning();
+        return row;
+      }
+      async remove(sheetName, id) {
+        await this.init();
+        const table = getTable(sheetName);
+        const idColumn = getColumns(table).id;
+        if (!idColumn) return;
+        await db.delete(table).where((0, import_drizzle_orm2.eq)(idColumn, coerceValue(idColumn, id)));
+      }
+      async removeBy(sheetName, field, value) {
+        await this.init();
+        const table = getTable(sheetName);
+        const columns = getColumns(table);
+        const key = keyFor(columns, field);
+        if (!key) return;
+        const column = columns[key];
+        await db.delete(table).where((0, import_drizzle_orm2.eq)(column, coerceValue(column, value)));
+      }
+    };
+    pgClient = new PgClient();
+  }
+});
+
+// server/storage.ts
+var storage_exports = {};
+__export(storage_exports, {
+  storage: () => storage
+});
+var import_crypto, storage;
+var init_storage = __esm({
+  "server/storage.ts"() {
+    import_crypto = __toESM(require("crypto"), 1);
+    init_pgClient();
+    storage = {
+      // ── Cities ──────────────────────────────────────────────────────────────
+      async getCities() {
+        return pgClient.getAll("Cities");
+      },
+      async getActiveCities() {
+        const rows = await pgClient.getAll("Cities");
+        return rows.filter((r) => r.active === true);
+      },
+      async getCity(id) {
+        return pgClient.getById("Cities", id);
+      },
+      async createCity(data) {
+        return pgClient.append("Cities", data);
+      },
+      async updateCity(id, data) {
+        return pgClient.update("Cities", id, data);
+      },
+      async deleteCity(id) {
+        await pgClient.remove("Cities", id);
+      },
+      // ── Packages ────────────────────────────────────────────────────────────
+      async getPackages() {
+        return pgClient.getAll("Packages");
+      },
+      async getActivePackages() {
+        const allActive = (await pgClient.getAll("Packages")).filter((p) => p.active === true);
+        const activeCities = (await pgClient.getAll("Cities")).filter((c) => c.active === true);
+        const activeCityIds = new Set(activeCities.map((c) => c.id));
+        return allActive.filter((p) => !p.cityId || activeCityIds.has(p.cityId));
+      },
+      async getPackage(id) {
+        return pgClient.getById("Packages", id);
+      },
+      async createPackage(data) {
+        return pgClient.append("Packages", data);
+      },
+      async updatePackage(id, data) {
+        return pgClient.update("Packages", id, data);
+      },
+      async deletePackage(id) {
+        await pgClient.remove("Packages", id);
+      },
+      // ── Orders ──────────────────────────────────────────────────────────────
+      async getOrders() {
+        const rows = await pgClient.getAll("Orders");
+        return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      },
+      async getOrder(id) {
+        return pgClient.getById("Orders", id);
+      },
+      async createOrder(data) {
+        const order = await pgClient.append("Orders", data);
+        await pgClient.append("OrderStatusHistory", {
+          orderId: order.id,
+          status: "confirmed",
+          note: "Order placed by customer"
+        });
+        return order;
+      },
+      async updateOrder(id, data) {
+        return pgClient.update("Orders", id, data);
+      },
+      // ── Payments ────────────────────────────────────────────────────────────
+      async getPayments() {
+        const rows = await pgClient.getAll("Payments");
+        return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      },
+      async getPayment(id) {
+        return pgClient.getById("Payments", id);
+      },
+      async createPayment(data) {
+        return pgClient.append("Payments", data);
+      },
+      async updatePayment(id, data) {
+        return pgClient.update("Payments", id, data);
+      },
+      // ── Testimonials ────────────────────────────────────────────────────────
+      async getTestimonials() {
+        const rows = await pgClient.getAll("Testimonials");
+        return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      },
+      async getActiveTestimonials() {
+        const rows = await pgClient.getAll("Testimonials");
+        return rows.filter((r) => r.active === true).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      },
+      async createTestimonial(data) {
+        return pgClient.append("Testimonials", data);
+      },
+      async updateTestimonial(id, data) {
+        return pgClient.update("Testimonials", id, data);
+      },
+      async deleteTestimonial(id) {
+        await pgClient.remove("Testimonials", id);
+      },
+      // ── Gallery Items ───────────────────────────────────────────────────────
+      async getGalleryItems() {
+        const rows = await pgClient.getAll("GalleryItems");
+        return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      },
+      async getActiveGalleryItems() {
+        const rows = await pgClient.getAll("GalleryItems");
+        return rows.filter((r) => r.active === true).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      },
+      async createGalleryItem(data) {
+        return pgClient.append("GalleryItems", data);
+      },
+      async updateGalleryItem(id, data) {
+        return pgClient.update("GalleryItems", id, data);
+      },
+      async deleteGalleryItem(id) {
+        await pgClient.remove("GalleryItems", id);
+      },
+      // ── Order Status History ────────────────────────────────────────────────
+      async getOrderStatusHistory(orderId) {
+        const rows = await pgClient.findBy("OrderStatusHistory", "orderId", orderId);
+        return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      },
+      async addOrderStatusEntry(data) {
+        return pgClient.append("OrderStatusHistory", data);
+      },
+      // ── Stats ───────────────────────────────────────────────────────────────
+      async getStats() {
+        const allOrders = await pgClient.getAll("Orders");
+        const allPackages = await pgClient.getAll("Packages");
+        const allCities = await pgClient.getAll("Cities");
+        const allPayments = await pgClient.getAll("Payments");
+        const totalRevenue = allOrders.reduce((sum, o) => sum + (o.totalAmount || 0), 0);
+        const completedPayments = allPayments.filter((p) => p.status === "completed");
+        const collectedRevenue = completedPayments.reduce((sum, p) => sum + (p.amount || 0), 0);
+        const statusBreakdown = {};
+        allOrders.forEach((o) => {
+          statusBreakdown[o.status] = (statusBreakdown[o.status] || 0) + 1;
+        });
+        const packageOrderCounts = {};
+        allOrders.forEach((o) => {
+          if (o.packageId) packageOrderCounts[o.packageId] = (packageOrderCounts[o.packageId] || 0) + 1;
+        });
+        const popularPackages = allPackages.map((p) => ({ ...p, orderCount: packageOrderCounts[p.id] || 0 })).sort((a, b) => b.orderCount - a.orderCount).slice(0, 5);
+        const monthlyRevenue = {};
+        allOrders.forEach((o) => {
+          if (o.createdAt) {
+            const month = new Date(o.createdAt).toISOString().slice(0, 7);
+            monthlyRevenue[month] = (monthlyRevenue[month] || 0) + (o.totalAmount || 0);
+          }
+        });
+        const recentOrders = [...allOrders].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 5);
+        const now = /* @__PURE__ */ new Date();
+        const overdueOrders = allOrders.filter((o) => {
+          if (o.status === "delivered" || o.status === "cancelled") return false;
+          const eventDate = new Date(o.eventDate);
+          return eventDate < now && o.status !== "delivered";
+        });
+        const totalCosts = allOrders.reduce((sum, o) => sum + (o.estimatedRawCost || 0) + (o.staffCost || 0) + (o.transportCost || 0), 0);
+        const totalProfit = totalRevenue - totalCosts;
+        const avgBookingValue = allOrders.length > 0 ? Math.round(totalRevenue / allOrders.length) : 0;
+        const tierBreakdown = {};
+        allPackages.forEach((p) => {
+          tierBreakdown[p.tier] = (tierBreakdown[p.tier] || 0) + 1;
+        });
+        const profitByPackage = allPackages.map((p) => {
+          const pkgOrders = allOrders.filter((o) => o.packageId === p.id);
+          const rev = pkgOrders.reduce((s, o) => s + (o.totalAmount || 0), 0);
+          const cost = pkgOrders.reduce((s, o) => s + (o.estimatedRawCost || 0) + (o.staffCost || 0) + (o.transportCost || 0), 0);
+          return { id: p.id, name: p.name, tier: p.tier, revenue: rev, cost, profit: rev - cost, orders: pkgOrders.length };
+        }).filter((p) => p.orders > 0).sort((a, b) => b.profit - a.profit);
+        return {
+          totalOrders: allOrders.length,
+          totalPackages: allPackages.length,
+          totalLocations: allCities.length,
+          totalPayments: allPayments.length,
+          totalRevenue,
+          collectedRevenue,
+          pendingRevenue: totalRevenue - collectedRevenue,
+          statusBreakdown,
+          popularPackages,
+          monthlyRevenue,
+          recentOrders,
+          overdueOrders: overdueOrders.length,
+          overdueOrdersList: overdueOrders,
+          totalCosts,
+          totalProfit,
+          profitMargin: totalRevenue > 0 ? Math.round(totalProfit / totalRevenue * 100) : 0,
+          avgBookingValue,
+          tierBreakdown,
+          profitByPackage
+        };
+      },
+      // ── Daily Dish ──────────────────────────────────────────────────────────
+      async getDailyDish() {
+        const rows = await pgClient.getAll("DailyDish");
+        if (rows.length === 0) return void 0;
+        return rows.sort((a, b) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime())[0];
+      },
+      async upsertDailyDish(data) {
+        const existing = await this.getDailyDish();
+        if (existing) {
+          return pgClient.update("DailyDish", existing.id, { ...data, updatedAt: (/* @__PURE__ */ new Date()).toISOString() });
+        }
+        return pgClient.append("DailyDish", { ...data, updatedAt: (/* @__PURE__ */ new Date()).toISOString() });
+      },
+      // ── Extra Menu Items ────────────────────────────────────────────────────
+      async getExtraMenuItems() {
+        const rows = await pgClient.getAll("ExtraMenuItems");
+        return rows.sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0) || (a.id || 0) - (b.id || 0));
+      },
+      async getActiveExtraMenuItems() {
+        const rows = await pgClient.getAll("ExtraMenuItems");
+        return rows.filter((r) => r.active === true).sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0) || (a.id || 0) - (b.id || 0));
+      },
+      async createExtraMenuItem(data) {
+        return pgClient.append("ExtraMenuItems", data);
+      },
+      async updateExtraMenuItem(id, data) {
+        return pgClient.update("ExtraMenuItems", id, data);
+      },
+      async deleteExtraMenuItem(id) {
+        await pgClient.remove("ExtraMenuItems", id);
+      },
+      // ── Banners ─────────────────────────────────────────────────────────────
+      async getBanners() {
+        const rows = await pgClient.getAll("Banners");
+        return rows.sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0) || new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      },
+      async getActiveBanners() {
+        const rows = await pgClient.getAll("Banners");
+        return rows.filter((r) => r.active === true).sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0) || new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      },
+      async createBanner(data) {
+        return pgClient.append("Banners", data);
+      },
+      async updateBanner(id, data) {
+        return pgClient.update("Banners", id, data);
+      },
+      async deleteBanner(id) {
+        await pgClient.remove("Banners", id);
+      },
+      // ── Promo Banners ───────────────────────────────────────────────────────
+      async getPromoBanners() {
+        const rows = await pgClient.getAll("PromoBanners");
+        return rows.sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0) || new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      },
+      async getActivePromoBanners() {
+        const rows = await pgClient.getAll("PromoBanners");
+        return rows.filter((r) => r.active === true).sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
+      },
+      async createPromoBanner(data) {
+        return pgClient.append("PromoBanners", data);
+      },
+      async updatePromoBanner(id, data) {
+        return pgClient.update("PromoBanners", id, data);
+      },
+      async deletePromoBanner(id) {
+        await pgClient.remove("PromoBanners", id);
+      },
+      // ── Site Settings ───────────────────────────────────────────────────────
+      async getSiteSettings() {
+        return pgClient.getAll("SiteSettings");
+      },
+      async updateSiteSetting(key, value) {
+        const rows = await pgClient.getAll("SiteSettings");
+        const existing = rows.find((r) => r.key === key);
+        if (existing) {
+          return pgClient.update("SiteSettings", existing.id, { value });
+        }
+        const label = key.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+        return pgClient.append("SiteSettings", { key, value, label });
+      },
+      async seedSiteSettings() {
+        const existing = await pgClient.getAll("SiteSettings");
+        if (existing.length === 0) {
+          const defaults = [
+            { key: "events_served", value: "500+", label: "Events Served" },
+            { key: "cities_count", value: "50+", label: "Cities" },
+            { key: "happy_guests", value: "10,000+", label: "Happy Guests" },
+            { key: "average_rating", value: "4.9", label: "Average Rating" },
+            { key: "whatsapp_number", value: "919876543210", label: "WhatsApp Number" }
+          ];
+          for (const s of defaults) {
+            await pgClient.append("SiteSettings", s);
+          }
+        }
+      },
+      // ── Complimentary Dishes ────────────────────────────────────────────────
+      async getComplimentaryDishes() {
+        const rows = await pgClient.getAll("ComplimentaryDishes");
+        return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      },
+      async getActiveComplimentaryDishes() {
+        const rows = await pgClient.getAll("ComplimentaryDishes");
+        return rows.filter((r) => r.isActive === true).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      },
+      async getComplimentaryDish(id) {
+        return pgClient.getById("ComplimentaryDishes", id);
+      },
+      async createComplimentaryDish(data) {
+        return pgClient.append("ComplimentaryDishes", data);
+      },
+      async updateComplimentaryDish(id, data) {
+        return pgClient.update("ComplimentaryDishes", id, data);
+      },
+      async deleteComplimentaryDish(id) {
+        await pgClient.removeBy("PackageComplimentaryDishes", "complimentaryDishId", id);
+        await pgClient.remove("ComplimentaryDishes", id);
+      },
+      // ── Package Complimentary Dishes (junction) ─────────────────────────────
+      async getPackageComplimentaryDishes(packageId) {
+        const mappings = await pgClient.findBy("PackageComplimentaryDishes", "packageId", packageId);
+        if (mappings.length === 0) return [];
+        const allDishes = await pgClient.getAll("ComplimentaryDishes");
+        const dishIds = new Set(mappings.map((m) => m.complimentaryDishId));
+        return allDishes.filter((d) => dishIds.has(d.id));
+      },
+      async getActivePackageComplimentaryDishes(packageId) {
+        const mappings = await pgClient.findBy("PackageComplimentaryDishes", "packageId", packageId);
+        if (mappings.length === 0) return [];
+        const allDishes = await pgClient.getAll("ComplimentaryDishes");
+        const dishIds = new Set(mappings.map((m) => m.complimentaryDishId));
+        return allDishes.filter((d) => dishIds.has(d.id) && d.isActive === true);
+      },
+      async addDishToPackage(packageId, complimentaryDishId) {
+        const existing = await pgClient.findBy("PackageComplimentaryDishes", "packageId", packageId);
+        const alreadyLinked = existing.find((m) => m.complimentaryDishId === complimentaryDishId);
+        if (!alreadyLinked) {
+          await pgClient.append("PackageComplimentaryDishes", { packageId, complimentaryDishId });
+        }
+      },
+      async unlinkDishFromPackage(packageId, complimentaryDishId) {
+        const rows = await pgClient.getAll("PackageComplimentaryDishes");
+        const match = rows.find((r) => r.packageId === packageId && r.complimentaryDishId === complimentaryDishId);
+        if (match) {
+          await pgClient.remove("PackageComplimentaryDishes", match.id);
+        }
+      },
+      async getPackagesForDish(complimentaryDishId) {
+        const mappings = await pgClient.findBy("PackageComplimentaryDishes", "complimentaryDishId", complimentaryDishId);
+        return mappings.map((m) => m.packageId);
+      },
+      // ── Customers ───────────────────────────────────────────────────────────
+      async getOrCreateCustomer(phone, name, email) {
+        const normalized = phone.replace(/\s/g, "");
+        const existing = await pgClient.findOneBy("Customers", "phone", normalized);
+        if (existing) {
+          return pgClient.update("Customers", existing.id, { name, ...email ? { email } : {} });
+        }
+        return pgClient.append("Customers", { name, phone: normalized, email: email || "" });
+      },
+      async getCustomerByPhone(phone) {
+        const normalized = phone.replace(/\s/g, "");
+        return pgClient.findOneBy("Customers", "phone", normalized);
+      },
+      async getCustomerOrders(phone) {
+        const normalized = phone.replace(/\s/g, "");
+        const allOrders = await pgClient.getAll("Orders");
+        const phoneOrders = allOrders.filter((o) => o.customerPhone === normalized);
+        const allPackages = await pgClient.getAll("Packages");
+        const pkgMap = new Map(allPackages.map((p) => [p.id, p]));
+        return phoneOrders.map((o) => {
+          const pkg = pkgMap.get(o.packageId);
+          return {
+            id: o.id,
+            customerName: o.customerName,
+            customerPhone: o.customerPhone,
+            eventDate: o.eventDate,
+            guestCount: o.guestCount,
+            totalAmount: o.totalAmount,
+            status: o.status,
+            trackingStatus: o.trackingStatus,
+            serviceType: o.serviceType,
+            createdAt: o.createdAt,
+            packageName: pkg?.name || null,
+            packageImage: pkg?.image || null
+          };
+        }).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      },
+      async getAllCustomersWithOrderCounts() {
+        const allCustomers = await pgClient.getAll("Customers");
+        const allOrders = await pgClient.getAll("Orders");
+        return allCustomers.map((c) => {
+          const customerOrders = allOrders.filter((o) => o.customerPhone === c.phone).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+          return {
+            ...c,
+            orderCount: customerOrders.length,
+            lastOrderDate: customerOrders.length > 0 ? customerOrders[0].createdAt : null
+          };
+        }).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      },
+      // ── OTP (in-memory) ────────────────────────────────────────────────────
+      _otpStore: /* @__PURE__ */ new Map(),
+      _otpIdCounter: 0,
+      async createOtp(phone) {
+        const normalized = phone.replace(/\s/g, "");
+        for (const [key, val] of this._otpStore) {
+          if (val.phone === normalized && !val.isVerified) this._otpStore.delete(key);
+        }
+        const otpCode = String(Math.floor(1e3 + Math.random() * 9e3));
+        const id = ++this._otpIdCounter;
+        const expiresAt = new Date(Date.now() + 5 * 60 * 1e3);
+        this._otpStore.set(String(id), { id, phone: normalized, otpCode, expiresAt, attempts: 0, isVerified: false, createdAt: /* @__PURE__ */ new Date() });
+        return { otpCode, id };
+      },
+      async verifyOtp(phone, code) {
+        const normalized = phone.replace(/\s/g, "");
+        let found = null;
+        let foundKey = null;
+        for (const [key, val] of this._otpStore) {
+          if (val.phone === normalized && val.otpCode === code && !val.isVerified) {
+            if (!found || val.createdAt > found.createdAt) {
+              found = val;
+              foundKey = key;
+            }
+          }
+        }
+        if (!found) return false;
+        if (found.attempts >= 5) return false;
+        if (/* @__PURE__ */ new Date() > found.expiresAt) return false;
+        found.isVerified = true;
+        return true;
+      },
+      async incrementOtpAttempts(phone) {
+        const normalized = phone.replace(/\s/g, "");
+        let latest = null;
+        for (const val of this._otpStore.values()) {
+          if (val.phone === normalized && !val.isVerified) {
+            if (!latest || val.createdAt > latest.createdAt) latest = val;
+          }
+        }
+        if (latest) latest.attempts++;
+      },
+      async getRecentOtpCount(phone) {
+        const normalized = phone.replace(/\s/g, "");
+        const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1e3);
+        let count = 0;
+        for (const val of this._otpStore.values()) {
+          if (val.phone === normalized && val.createdAt > tenMinutesAgo) count++;
+        }
+        return count;
+      },
+      // ── Customer Tokens (JWT-based, stateless) ─────────────────────────────
+      _getCustomerTokenSecret() {
+        if (process.env.SESSION_SECRET) return "customer_" + process.env.SESSION_SECRET;
+        if (!globalThis.__customerTokenSecret) {
+          globalThis.__customerTokenSecret = import_crypto.default.randomBytes(32).toString("hex");
+        }
+        return globalThis.__customerTokenSecret;
+      },
+      async createCustomerToken(phone) {
+        const normalized = phone.replace(/\s/g, "");
+        const ttlMs = 7 * 24 * 60 * 60 * 1e3;
+        const payload = JSON.stringify({ phone: normalized, exp: Date.now() + ttlMs });
+        const payloadB64 = Buffer.from(payload).toString("base64url");
+        const secret = this._getCustomerTokenSecret();
+        const sig = import_crypto.default.createHmac("sha256", secret).update(payloadB64).digest("base64url");
+        return `${payloadB64}.${sig}`;
+      },
+      async getCustomerByToken(token) {
+        const parts = token.split(".");
+        if (parts.length !== 2) return null;
+        const [payloadB64, sig] = parts;
+        const secret = this._getCustomerTokenSecret();
+        const expectedSig = import_crypto.default.createHmac("sha256", secret).update(payloadB64).digest("base64url");
+        const sigBuf = Buffer.from(sig);
+        const expectedBuf = Buffer.from(expectedSig);
+        if (sigBuf.length !== expectedBuf.length || !import_crypto.default.timingSafeEqual(sigBuf, expectedBuf)) return null;
+        try {
+          const payload = JSON.parse(Buffer.from(payloadB64, "base64url").toString());
+          if (Date.now() > payload.exp) return null;
+          const customer = await pgClient.findOneBy("Customers", "phone", payload.phone);
+          return customer || null;
+        } catch {
+          return null;
+        }
+      },
+      async deleteCustomerToken(_token) {
+      },
+      // ── Feature 1: Companies ────────────────────────────────────────────────
+      async getAllCompanies() {
+        const rows = await pgClient.getAll("Companies");
+        return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      },
+      async getCompanyById(id) {
+        return pgClient.getById("Companies", id);
+      },
+      async createCompany(data) {
+        return pgClient.append("Companies", data);
+      },
+      async updateCompany(id, data) {
+        return pgClient.update("Companies", id, data);
+      },
+      async deleteCompany(id) {
+        await pgClient.remove("Companies", id);
+      },
+      // ── Feature 3: Kitchen Inventory ────────────────────────────────────────
+      async getKitchenInventory() {
+        const rows = await pgClient.getAll("KitchenInventory");
+        return rows.sort((a, b) => (a.itemName || "").localeCompare(b.itemName || ""));
+      },
+      async createKitchenItem(data) {
+        return pgClient.append("KitchenInventory", data);
+      },
+      async updateKitchenItem(id, data) {
+        return pgClient.update("KitchenInventory", id, { ...data, updatedAt: (/* @__PURE__ */ new Date()).toISOString() });
+      },
+      async deleteKitchenItem(id) {
+        await pgClient.remove("KitchenInventory", id);
+      },
+      async getKitchenOrders() {
+        const rows = await pgClient.getAll("KitchenOrders");
+        return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      },
+      async createKitchenOrder(data) {
+        return pgClient.append("KitchenOrders", data);
+      },
+      async updateKitchenOrder(id, data) {
+        return pgClient.update("KitchenOrders", id, { ...data, updatedAt: (/* @__PURE__ */ new Date()).toISOString() });
+      },
+      // ── Feature 4: Expense Management ───────────────────────────────────────
+      async getExpenseConfigs() {
+        const rows = await pgClient.getAll("ExpenseConfig");
+        return rows.sort((a, b) => (a.department || "").localeCompare(b.department || ""));
+      },
+      async getExpenseConfigsByCompany(companyId) {
+        return pgClient.findBy("ExpenseConfig", "companyId", companyId);
+      },
+      async createExpenseConfig(data) {
+        return pgClient.append("ExpenseConfig", data);
+      },
+      async updateExpenseConfig(id, data) {
+        return pgClient.update("ExpenseConfig", id, { ...data, updatedAt: (/* @__PURE__ */ new Date()).toISOString() });
+      },
+      async deleteExpenseConfig(id) {
+        await pgClient.remove("ExpenseConfig", id);
+      },
+      // ── Feature 5: Loyalty Program ──────────────────────────────────────────
+      async getLoyaltyAccounts() {
+        const rows = await pgClient.getAll("LoyaltyAccounts");
+        return rows.sort((a, b) => (b.pointsBalance || 0) - (a.pointsBalance || 0));
+      },
+      async getLoyaltyByCustomer(customerId) {
+        return pgClient.findOneBy("LoyaltyAccounts", "customerId", customerId);
+      },
+      async getOrCreateLoyaltyAccount(customerId) {
+        const existing = await pgClient.findOneBy("LoyaltyAccounts", "customerId", customerId);
+        if (existing) return existing;
+        const referralCode = import_crypto.default.randomBytes(4).toString("hex").toUpperCase();
+        return pgClient.append("LoyaltyAccounts", { customerId, referralCode, pointsBalance: 0, tier: "Silver", totalOrders: 0, totalSpend: 0 });
+      },
+      async updateLoyaltyAccount(id, data) {
+        return pgClient.update("LoyaltyAccounts", id, { ...data, updatedAt: (/* @__PURE__ */ new Date()).toISOString() });
+      },
+      async addLoyaltyPoints(customerId, points, spendAmount) {
+        const account = await this.getOrCreateLoyaltyAccount(customerId);
+        const newBalance = (account.pointsBalance || 0) + points;
+        const newSpend = (account.totalSpend || 0) + spendAmount;
+        const newOrders = (account.totalOrders || 0) + 1;
+        const tier = newSpend >= 5e4 ? "Platinum" : newSpend >= 2e4 ? "Gold" : "Silver";
+        return pgClient.update("LoyaltyAccounts", account.id, {
+          pointsBalance: newBalance,
+          totalSpend: newSpend,
+          totalOrders: newOrders,
+          tier,
+          updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+        });
+      },
+      // ── Feature 6: Live Events ──────────────────────────────────────────────
+      async getLiveEvents() {
+        const rows = await pgClient.getAll("LiveEvents");
+        return rows.sort((a, b) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime());
+      },
+      async getLiveEventByOrder(orderId) {
+        return pgClient.findOneBy("LiveEvents", "orderId", orderId);
+      },
+      async createLiveEvent(data) {
+        return pgClient.append("LiveEvents", { ...data, updatedAt: (/* @__PURE__ */ new Date()).toISOString() });
+      },
+      async updateLiveEvent(id, data) {
+        return pgClient.update("LiveEvents", id, { ...data, updatedAt: (/* @__PURE__ */ new Date()).toISOString() });
+      },
+      async upsertLiveEvent(orderId, data) {
+        const existing = await this.getLiveEventByOrder(orderId);
+        if (existing) {
+          return this.updateLiveEvent(existing.id, data);
+        }
+        return this.createLiveEvent({ orderId, ...data });
+      },
+      // ── Menu catalogue ─────────────────────────────────────────────────────
+      async getMenuCategories(activeOnly = false) {
+        const rows = await pgClient.getAll("MenuCategories");
+        return rows.filter((r) => !activeOnly || r.active === true).sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0) || (a.name || "").localeCompare(b.name || ""));
+      },
+      async createMenuCategory(data) {
+        return pgClient.append("MenuCategories", data);
+      },
+      async updateMenuCategory(id, data) {
+        return pgClient.update("MenuCategories", id, data);
+      },
+      async deleteMenuCategory(id) {
+        await pgClient.remove("MenuCategories", id);
+      },
+      async getMenuItems(activeOnly = false) {
+        const rows = await pgClient.getAll("MenuItems");
+        return rows.filter((r) => !activeOnly || r.active === true && r.available === true).sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0) || (a.name || "").localeCompare(b.name || ""));
+      },
+      async createMenuItem(data) {
+        return pgClient.append("MenuItems", data);
+      },
+      async updateMenuItem(id, data) {
+        return pgClient.update("MenuItems", id, data);
+      },
+      async deleteMenuItem(id) {
+        await pgClient.remove("MenuItems", id);
+      },
+      // ── Tastings & credits ─────────────────────────────────────────────────
+      async getTastings() {
+        const rows = await pgClient.getAll("Tastings");
+        return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      },
+      async getTastingsByPhone(phone) {
+        const rows = await pgClient.findBy("Tastings", "customerPhone", phone.replace(/\s/g, ""));
+        return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      },
+      async getTasting(id) {
+        return pgClient.getById("Tastings", id);
+      },
+      async createTasting(data) {
+        return pgClient.append("Tastings", data);
+      },
+      async updateTasting(id, data) {
+        return pgClient.update("Tastings", id, data);
+      },
+      async getTastingCredits() {
+        const rows = await pgClient.getAll("TastingCredits");
+        return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      },
+      async getTastingCreditsByPhone(phone) {
+        return pgClient.findBy("TastingCredits", "customerPhone", phone.replace(/\s/g, ""));
+      },
+      async createTastingCredit(data) {
+        return pgClient.append("TastingCredits", data);
+      },
+      async updateTastingCredit(id, data) {
+        return pgClient.update("TastingCredits", id, data);
+      },
+      // ── Quotations ─────────────────────────────────────────────────────────
+      async getQuotations() {
+        const rows = await pgClient.getAll("Quotations");
+        return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      },
+      async getQuotationsByPhone(phone) {
+        const rows = await pgClient.findBy("Quotations", "customerPhone", phone.replace(/\s/g, ""));
+        return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      },
+      async getQuotation(id) {
+        return pgClient.getById("Quotations", id);
+      },
+      async createQuotation(data) {
+        return pgClient.append("Quotations", data);
+      },
+      async updateQuotation(id, data) {
+        return pgClient.update("Quotations", id, data);
+      },
+      // ── Refunds ────────────────────────────────────────────────────────────
+      async getRefunds() {
+        const rows = await pgClient.getAll("Refunds");
+        return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      },
+      async getRefundsByPhone(phone) {
+        return pgClient.findBy("Refunds", "customerPhone", phone.replace(/\s/g, ""));
+      },
+      async getRefund(id) {
+        return pgClient.getById("Refunds", id);
+      },
+      async createRefund(data) {
+        return pgClient.append("Refunds", data);
+      },
+      async updateRefund(id, data) {
+        return pgClient.update("Refunds", id, data);
+      },
+      // ── Coupons ────────────────────────────────────────────────────────────
+      async getCoupons() {
+        const rows = await pgClient.getAll("Coupons");
+        return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      },
+      async getActiveCoupons() {
+        const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+        return (await this.getCoupons()).filter((c) => c.active === true && (!c.expiresAt || c.expiresAt >= today));
+      },
+      async findCouponByCode(code) {
+        const rows = await pgClient.getAll("Coupons");
+        return rows.find((c) => String(c.code || "").toUpperCase() === code.trim().toUpperCase());
+      },
+      async createCoupon(data) {
+        return pgClient.append("Coupons", { ...data, code: String(data.code || "").toUpperCase() });
+      },
+      async updateCoupon(id, data) {
+        return pgClient.update("Coupons", id, data);
+      },
+      async deleteCoupon(id) {
+        await pgClient.remove("Coupons", id);
+      },
+      // ── Reviews ────────────────────────────────────────────────────────────
+      async getReviews(approvedOnly = false) {
+        const rows = await pgClient.getAll("Reviews");
+        return rows.filter((r) => !approvedOnly || r.status === "approved").sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      },
+      async createReview(data) {
+        return pgClient.append("Reviews", data);
+      },
+      async updateReview(id, data) {
+        return pgClient.update("Reviews", id, data);
+      },
+      async deleteReview(id) {
+        await pgClient.remove("Reviews", id);
+      },
+      // ── Addresses ──────────────────────────────────────────────────────────
+      async getAddressesByPhone(phone) {
+        return pgClient.findBy("Addresses", "customerPhone", phone.replace(/\s/g, ""));
+      },
+      async createAddress(data) {
+        return pgClient.append("Addresses", data);
+      },
+      async updateAddress(id, data) {
+        return pgClient.update("Addresses", id, data);
+      },
+      async deleteAddress(id) {
+        await pgClient.remove("Addresses", id);
+      },
+      // ── Notifications ──────────────────────────────────────────────────────
+      async getNotifications(phone) {
+        const rows = await pgClient.getAll("Notifications");
+        const filtered = phone ? rows.filter((n) => n.audience === "all" || n.customerPhone === phone.replace(/\s/g, "")) : rows;
+        return filtered.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      },
+      async createNotification(data) {
+        return pgClient.append("Notifications", data);
+      },
+      async updateNotification(id, data) {
+        return pgClient.update("Notifications", id, data);
+      },
+      async deleteNotification(id) {
+        await pgClient.remove("Notifications", id);
+      },
+      // ── Support tickets ────────────────────────────────────────────────────
+      async getSupportTickets(phone) {
+        const rows = phone ? await pgClient.findBy("SupportTickets", "customerPhone", phone.replace(/\s/g, "")) : await pgClient.getAll("SupportTickets");
+        return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      },
+      async createSupportTicket(data) {
+        return pgClient.append("SupportTickets", data);
+      },
+      async updateSupportTicket(id, data) {
+        return pgClient.update("SupportTickets", id, data);
+      },
+      async deleteSupportTicket(id) {
+        await pgClient.remove("SupportTickets", id);
+      },
+      // ── Event expenses / profitability ─────────────────────────────────────
+      async getEventExpenses() {
+        const rows = await pgClient.getAll("EventExpenses");
+        return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      },
+      async getEventExpensesByOrder(orderId) {
+        return pgClient.findBy("EventExpenses", "orderId", orderId);
+      },
+      async createEventExpense(data) {
+        return pgClient.append("EventExpenses", data);
+      },
+      async updateEventExpense(id, data) {
+        return pgClient.update("EventExpenses", id, data);
+      },
+      async deleteEventExpense(id) {
+        await pgClient.remove("EventExpenses", id);
+      },
+      async getProfitability() {
+        const orders2 = await pgClient.getAll("Orders");
+        const expenses = await pgClient.getAll("EventExpenses");
+        return orders2.map((o) => {
+          const eventExpenses2 = expenses.filter((e) => String(e.orderId) === String(o.id));
+          const actualExpenses = eventExpenses2.reduce((s, e) => s + (e.amount || 0), 0);
+          const estimated = (o.estimatedRawCost || 0) + (o.staffCost || 0) + (o.transportCost || 0);
+          const totalExpenses = actualExpenses || estimated;
+          const profit = (o.totalAmount || 0) - totalExpenses;
+          return {
+            orderId: o.id,
+            customerName: o.customerName,
+            eventDate: o.eventDate,
+            guestCount: o.guestCount,
+            revenue: o.totalAmount || 0,
+            estimatedExpenses: estimated,
+            actualExpenses,
+            totalExpenses,
+            profit,
+            margin: o.totalAmount ? Math.round(profit / o.totalAmount * 100) : 0,
+            revenuePerGuest: o.guestCount ? Math.round((o.totalAmount || 0) / o.guestCount) : 0,
+            costPerGuest: o.guestCount ? Math.round(totalExpenses / o.guestCount) : 0,
+            status: o.status
+          };
+        }).sort((a, b) => new Date(b.eventDate).getTime() - new Date(a.eventDate).getTime());
+      },
+      // ── Suppliers / ingredients / procurement ──────────────────────────────
+      async getSuppliers() {
+        return (await pgClient.getAll("Suppliers")).sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+      },
+      async createSupplier(data) {
+        return pgClient.append("Suppliers", data);
+      },
+      async updateSupplier(id, data) {
+        return pgClient.update("Suppliers", id, data);
+      },
+      async deleteSupplier(id) {
+        await pgClient.remove("Suppliers", id);
+      },
+      async getIngredients() {
+        return (await pgClient.getAll("Ingredients")).sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+      },
+      async createIngredient(data) {
+        return pgClient.append("Ingredients", data);
+      },
+      async updateIngredient(id, data) {
+        return pgClient.update("Ingredients", id, data);
+      },
+      async deleteIngredient(id) {
+        await pgClient.remove("Ingredients", id);
+      },
+      async getPurchaseOrders() {
+        return (await pgClient.getAll("PurchaseOrders")).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      },
+      async createPurchaseOrder(data) {
+        return pgClient.append("PurchaseOrders", data);
+      },
+      async updatePurchaseOrder(id, data) {
+        return pgClient.update("PurchaseOrders", id, data);
+      },
+      async deletePurchaseOrder(id) {
+        await pgClient.remove("PurchaseOrders", id);
+      },
+      // ── Staff / attendance / delivery ──────────────────────────────────────
+      async getStaff() {
+        return (await pgClient.getAll("Staff")).sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+      },
+      async createStaff(data) {
+        return pgClient.append("Staff", data);
+      },
+      async updateStaff(id, data) {
+        return pgClient.update("Staff", id, data);
+      },
+      async deleteStaff(id) {
+        await pgClient.remove("Staff", id);
+      },
+      async getAttendance() {
+        return (await pgClient.getAll("Attendance")).sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+      },
+      async createAttendance(data) {
+        return pgClient.append("Attendance", data);
+      },
+      async updateAttendance(id, data) {
+        return pgClient.update("Attendance", id, data);
+      },
+      async deleteAttendance(id) {
+        await pgClient.remove("Attendance", id);
+      },
+      async getDeliveries() {
+        return (await pgClient.getAll("Deliveries")).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      },
+      async createDelivery(data) {
+        return pgClient.append("Deliveries", data);
+      },
+      async updateDelivery(id, data) {
+        return pgClient.update("Deliveries", id, data);
+      },
+      async deleteDelivery(id) {
+        await pgClient.remove("Deliveries", id);
+      }
+    };
+  }
+});
+
+// server/handler.ts
+var handler_exports = {};
+__export(handler_exports, {
+  default: () => handler
+});
+module.exports = __toCommonJS(handler_exports);
+
+// server/app.ts
+var import_express = __toESM(require("express"), 1);
+var import_helmet = __toESM(require("helmet"), 1);
+var import_express_rate_limit = __toESM(require("express-rate-limit"), 1);
+var import_drizzle_orm4 = require("drizzle-orm");
+
+// server/routes.ts
+init_storage();
+
+// server/replit_integrations/auth/replitAuth.ts
+var import_crypto3 = __toESM(require("crypto"), 1);
+var import_bcryptjs = __toESM(require("bcryptjs"), 1);
+
+// server/replit_integrations/auth/storage.ts
+init_pgClient();
+var import_crypto2 = __toESM(require("crypto"), 1);
+function rowToUser(row) {
+  return {
+    id: String(row.id),
+    username: row.username || "",
+    password: row.password || "",
+    email: row.email || "",
+    firstName: row.firstName || null,
+    lastName: row.lastName || null,
+    profileImageUrl: row.profileImageUrl || null,
+    role: row.role || "user",
+    createdAt: row.createdAt ? new Date(row.createdAt) : /* @__PURE__ */ new Date(),
+    updatedAt: row.updatedAt ? new Date(row.updatedAt) : /* @__PURE__ */ new Date()
+  };
+}
+var AuthStorage = class {
+  async getUser(id) {
+    const row = await pgClient.findOneBy("Users", "id", id);
+    return row ? rowToUser(row) : void 0;
+  }
+  async getUserByUsername(username) {
+    const row = await pgClient.findOneBy("Users", "username", username);
+    return row ? rowToUser(row) : void 0;
+  }
+  async getUserByUsernameOrEmail(credential) {
+    const needle = String(credential || "").trim().toLowerCase();
+    const rows = await pgClient.getAll("Users");
+    const row = rows.find(
+      (r) => String(r.username || "").trim().toLowerCase() === needle || String(r.email || "").trim().toLowerCase() === needle
+    );
+    return row ? rowToUser(row) : void 0;
+  }
+  async upsertUser(userData) {
+    if (userData.id) {
+      const existing = await this.getUser(userData.id);
+      if (existing) {
+        const updated = await pgClient.update("Users", userData.id, {
+          ...userData,
+          updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+        });
+        return rowToUser(updated);
+      }
+    }
+    const id = userData.id || import_crypto2.default.randomUUID();
+    const row = await pgClient.append("Users", {
+      ...userData,
+      id,
+      createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+    }, false);
+    return rowToUser(row);
+  }
+  async getAllUsers() {
+    const rows = await pgClient.getAll("Users");
+    return rows.map(rowToUser);
+  }
+  async updateUserRole(id, role) {
+    const updated = await pgClient.update("Users", id, {
+      role,
+      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+    });
+    return updated ? rowToUser(updated) : void 0;
+  }
+  async updateUserPassword(id, passwordHash) {
+    const updated = await pgClient.update("Users", id, {
+      password: passwordHash,
+      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+    });
+    return updated ? rowToUser(updated) : void 0;
+  }
+  async deleteUser(id) {
+    await pgClient.remove("Users", id);
+  }
+};
+var authStorage = new AuthStorage();
+
+// server/replit_integrations/auth/replitAuth.ts
+function deriveSecret(base) {
+  return import_crypto3.default.createHash("sha256").update(base).digest("hex").slice(0, 64);
+}
+function getJwtSecret() {
+  if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 16) {
+    return process.env.SESSION_SECRET;
+  }
+  if (process.env.DATABASE_URL) {
+    return deriveSecret(process.env.DATABASE_URL + "|jwt");
+  }
+  return deriveSecret("zaykabox-default-jwt-secret");
+}
+function timingSafeEqual(a, b) {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return import_crypto3.default.timingSafeEqual(bufA, bufB);
+}
+function createToken(userId, role, ttlMs) {
+  const payload = JSON.stringify({ userId, role, iat: Date.now(), exp: Date.now() + ttlMs });
+  const payloadB64 = Buffer.from(payload).toString("base64url");
+  const sig = import_crypto3.default.createHmac("sha256", getJwtSecret()).update(payloadB64).digest("base64url");
+  return `${payloadB64}.${sig}`;
+}
+function verifyToken(token) {
+  const parts = token.split(".");
+  if (parts.length !== 2) return null;
+  const [payloadB64, sig] = parts;
+  const expectedSig = import_crypto3.default.createHmac("sha256", getJwtSecret()).update(payloadB64).digest("base64url");
+  if (!timingSafeEqual(sig, expectedSig)) return null;
+  try {
+    const payload = JSON.parse(Buffer.from(payloadB64, "base64url").toString());
+    if (Date.now() > payload.exp) return null;
+    return { userId: payload.userId, role: payload.role };
+  } catch {
+    return null;
+  }
+}
+async function getUserFromRequest(req) {
+  const authHeader = req.headers?.authorization;
+  if (authHeader && authHeader.startsWith("Bearer ")) {
+    const token = authHeader.slice(7);
+    const decoded = verifyToken(token);
+    if (decoded) {
+      const user = await authStorage.getUser(decoded.userId);
+      if (user) return user;
+    }
+  }
+  return null;
+}
+async function setupAuth(app) {
+  app.post("/api/login", async (req, res) => {
+    const { username, password } = req.body || {};
+    if (!username || !password) {
+      return res.status(400).json({ message: "Username and password are required" });
+    }
+    let user;
+    try {
+      user = await authStorage.getUserByUsernameOrEmail(username);
+    } catch (error) {
+      console.error("Login lookup error:", error);
+      return res.status(500).json({ message: "Authentication service temporarily unavailable" });
+    }
+    if (!user || !user.password) {
+      console.warn("Login failed: user not found for credential:", username);
+      return res.status(401).json({ message: "Invalid username or password" });
+    }
+    let isValid;
+    if (/^\$2[aby]\$/.test(user.password)) {
+      isValid = await import_bcryptjs.default.compare(password, user.password);
+    } else {
+      const stored = Buffer.from(String(user.password));
+      const supplied = Buffer.from(String(password));
+      isValid = stored.length === supplied.length && import_crypto3.default.timingSafeEqual(stored, supplied);
+      if (isValid) {
+        try {
+          await authStorage.updateUserPassword(user.id, await import_bcryptjs.default.hash(password, 10));
+          console.warn("Upgraded legacy plain-text password to bcrypt for user:", username);
+        } catch (e) {
+          console.warn("Password upgrade failed for user:", username, e.message);
+        }
+      }
+    }
+    if (!isValid) {
+      console.warn("Login failed: wrong password for user:", username);
+      return res.status(401).json({ message: "Invalid username or password" });
+    }
+    const tokenTtl = 7 * 24 * 60 * 60 * 1e3;
+    const token = createToken(user.id, user.role, tokenTtl);
+    const { password: _, ...safeUser } = user;
+    res.json({ ...safeUser, token });
+  });
+  app.post("/api/logout", (_req, res) => {
+    res.json({ message: "Logged out" });
+  });
+  app.get("/api/logout", (_req, res) => {
+    res.redirect("/admin");
+  });
+}
+var isAuthenticated = async (req, res, next) => {
+  const user = await getUserFromRequest(req);
+  if (!user) {
+    return res.status(401).json({ message: "Unauthorized" });
+  }
+  req.user = user;
+  return next();
+};
+var isAdmin = async (req, res, next) => {
+  const user = await getUserFromRequest(req);
+  if (!user) {
+    return res.status(401).json({ message: "Unauthorized" });
+  }
+  if (user.role !== "admin") {
+    return res.status(403).json({ message: "Access denied. Admin role required." });
+  }
+  req.user = user;
+  return next();
+};
+
+// server/replit_integrations/auth/routes.ts
+var import_bcryptjs2 = __toESM(require("bcryptjs"), 1);
+function registerAuthRoutes(app) {
+  app.get("/api/auth/user", isAuthenticated, async (req, res) => {
+    try {
+      const { password: _, ...safeUser } = req.user;
+      res.json(safeUser);
+    } catch (error) {
+      console.error("Error fetching user:", error);
+      res.status(500).json({ message: "Failed to fetch user" });
+    }
+  });
+  app.get("/api/admin/users", isAdmin, async (_req, res) => {
+    try {
+      const allUsers = await authStorage.getAllUsers();
+      const safeUsers = allUsers.map(({ password: _, ...u }) => u);
+      res.json(safeUsers);
+    } catch (error) {
+      console.error("Error fetching users:", error);
+      res.status(500).json({ message: "Failed to fetch users" });
+    }
+  });
+  app.post("/api/admin/users", isAdmin, async (req, res) => {
+    try {
+      const { username, password, email, firstName, lastName, role } = req.body || {};
+      if (!username || !password) {
+        return res.status(400).json({ message: "Username and password are required" });
+      }
+      if (password.length < 6) {
+        return res.status(400).json({ message: "Password must be at least 6 characters" });
+      }
+      const normalizedUsername = String(username).trim();
+      const existing = await authStorage.getUserByUsername(normalizedUsername);
+      if (existing) {
+        return res.status(400).json({ message: "Username already taken" });
+      }
+      const hashedPassword = await import_bcryptjs2.default.hash(password, 10);
+      const user = await authStorage.upsertUser({
+        username: normalizedUsername,
+        password: hashedPassword,
+        email: email ? String(email).trim().toLowerCase() : null,
+        firstName: firstName || null,
+        lastName: lastName || null,
+        role: role || "user"
+      });
+      const { password: _, ...safeUser } = user;
+      res.status(201).json(safeUser);
+    } catch (error) {
+      console.error("Error creating user:", error);
+      res.status(500).json({ message: "Failed to create user" });
+    }
+  });
+  app.patch("/api/admin/users/:id", isAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { role, password, firstName, lastName, email } = req.body;
+      const user = await authStorage.getUser(id);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      const updates = { updatedAt: /* @__PURE__ */ new Date() };
+      if (role) updates.role = role;
+      if (firstName !== void 0) updates.firstName = firstName;
+      if (lastName !== void 0) updates.lastName = lastName;
+      if (email !== void 0) updates.email = email;
+      if (password) {
+        if (password.length < 6) {
+          return res.status(400).json({ message: "Password must be at least 6 characters" });
+        }
+        updates.password = await import_bcryptjs2.default.hash(password, 10);
+      }
+      const updated = await authStorage.upsertUser({ ...user, ...updates });
+      const { password: _, ...safeUser } = updated;
+      res.json(safeUser);
+    } catch (error) {
+      console.error("Error updating user:", error);
+      res.status(500).json({ message: "Failed to update user" });
+    }
+  });
+  app.delete("/api/admin/users/:id", isAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      if (id === req.user.id) {
+        return res.status(400).json({ message: "Cannot delete your own account" });
+      }
+      await authStorage.deleteUser(id);
+      res.json({ message: "User deleted" });
+    } catch (error) {
+      console.error("Error deleting user:", error);
+      res.status(500).json({ message: "Failed to delete user" });
+    }
+  });
+}
+
+// server/imageValidation.ts
+var MAX_URL_LENGTH = 2048;
+var BLOCKED_SCHEMES = ["javascript:", "data:", "vbscript:", "blob:", "file:"];
+var PRIVATE_HOST_PATTERNS = [
+  /^localhost$/i,
+  /^127\.\d+\.\d+\.\d+$/,
+  /^0\.0\.0\.0$/,
+  /^10\.\d+\.\d+\.\d+$/,
+  /^172\.(1[6-9]|2\d|3[01])\.\d+\.\d+$/,
+  /^192\.168\.\d+\.\d+$/,
+  /^\[?::1\]?$/,
+  /^metadata\.google\.internal$/i
+];
+function isPrivateHost(hostname) {
+  return PRIVATE_HOST_PATTERNS.some((re) => re.test(hostname));
+}
+function validateImageUrl(url) {
+  if (url === null || url === void 0 || url === "") {
+    return { valid: true };
+  }
+  if (typeof url !== "string") {
+    return { valid: false, error: "Image URL must be a string" };
+  }
+  const trimmed = url.trim();
+  if (trimmed.length > MAX_URL_LENGTH) {
+    return { valid: false, error: `Image URL exceeds maximum length of ${MAX_URL_LENGTH} characters` };
+  }
+  const lower = trimmed.toLowerCase();
+  for (const scheme of BLOCKED_SCHEMES) {
+    if (lower.startsWith(scheme)) {
+      return { valid: false, error: `Image URL scheme "${scheme}" is not permitted` };
+    }
+  }
+  if (trimmed.startsWith("/")) {
+    return { valid: true };
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "https:") {
+      return { valid: false, error: "Image URL must use HTTPS" };
+    }
+    if (isPrivateHost(parsed.hostname)) {
+      return { valid: false, error: "Image URL hostname is not permitted" };
+    }
+    return { valid: true };
+  } catch {
+    return { valid: false, error: "Image URL is not a valid URL" };
+  }
+}
+function validateImageUrls(fields) {
+  for (const [field, value] of Object.entries(fields)) {
+    const result = validateImageUrl(value);
+    if (!result.valid) {
+      return `Field "${field}": ${result.error}`;
+    }
+  }
+  return null;
+}
+
+// server/routes.ts
+init_schema();
+
+// shared/pricing.ts
+var STAFF_CHARGE_PER_GUEST = 25;
+function lineTotal(item, guestCount) {
+  const qty = item.quantity && item.quantity > 0 ? item.quantity : 1;
+  switch (item.pricingUnit) {
+    case "per-person":
+    case "per-plate":
+      return Math.round((item.price || 0) * guestCount);
+    case "per-serving":
+    case "per-kg":
+    case "per-counter":
+    case "fixed":
+      return Math.round((item.price || 0) * qty);
+    default:
+      return Math.round((item.price || 0) * guestCount);
+  }
+}
+function calculateMenuPricing(items, options) {
+  const guestCount = Math.max(1, options.guestCount || 1);
+  const lines = items.map((item) => ({ ...item, lineTotal: lineTotal(item, guestCount) }));
+  const foodSubtotal = lines.reduce((sum, item) => sum + item.lineTotal, 0);
+  const serviceCharge = options.serviceCharge ?? guestCount * STAFF_CHARGE_PER_GUEST;
+  const deliveryFee = options.deliveryFee ?? 0;
+  const taxRate = options.taxRate ?? 0.05;
+  const discount = Math.max(0, Math.min(options.discount ?? 0, foodSubtotal));
+  const taxable = Math.max(0, foodSubtotal - discount + serviceCharge + deliveryFee);
+  const tax = Math.round(taxable * taxRate);
+  const total = taxable + tax;
+  const advanceRate = options.advanceRate ?? 0.3;
+  return {
+    lines,
+    subtotal: foodSubtotal,
+    serviceCharge,
+    deliveryFee,
+    tax,
+    discount,
+    total,
+    advanceAmount: Math.ceil(total * advanceRate),
+    perPerson: Math.ceil(total / guestCount)
+  };
+}
+var DEFAULT_TASTING_RULES = {
+  tastingFee: 499,
+  minBookingValue: 15e3,
+  creditValidityDays: 15
+};
+function evaluateTastingCredit(rules, bookingTotal, bookingConfirmed, advancePaid) {
+  if (!bookingConfirmed || !advancePaid) {
+    return { eligible: false, amount: 0, expiresAt: null, reason: "Credit activates only after the event booking and advance payment are verified." };
+  }
+  if (bookingTotal < rules.minBookingValue) {
+    return { eligible: false, amount: 0, expiresAt: null, reason: `Minimum booking value of \u20B9${rules.minBookingValue} not met.` };
+  }
+  const expires = new Date(Date.now() + rules.creditValidityDays * 24 * 60 * 60 * 1e3);
+  return {
+    eligible: true,
+    amount: rules.tastingFee,
+    expiresAt: expires.toISOString().slice(0, 10),
+    reason: "Tasting fee is eligible as credit against the final invoice."
+  };
+}
+function applyCoupon(discountType, discountValue, subtotal, maxDiscount = 0) {
+  let discount = discountType === "percent" ? Math.round(subtotal * (discountValue / 100)) : Math.round(discountValue);
+  if (maxDiscount > 0) discount = Math.min(discount, maxDiscount);
+  return Math.max(0, Math.min(discount, subtotal));
+}
+
+// server/routes.ts
+var isDev = process.env.NODE_ENV !== "production";
+function serverError(res, e, message = "Internal server error") {
+  console.error(e);
+  res.status(500).json({ error: isDev ? e?.message ?? message : message });
+}
+async function getAuthedCustomer(req) {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith("Bearer ")) return null;
+  return storage.getCustomerByToken(authHeader.slice(7));
+}
+function registerCrud(app, base, handlers) {
+  app.get(base, isAdmin, async (_req, res) => {
+    try {
+      res.json(await handlers.getAll());
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  app.post(base, isAdmin, async (req, res) => {
+    try {
+      res.status(201).json(await handlers.create(req.body));
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  app.patch(`${base}/:id`, isAdmin, async (req, res) => {
+    try {
+      const row = await handlers.update(Number(req.params.id), req.body);
+      if (!row) return res.status(404).json({ error: "Not found" });
+      res.json(row);
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  app.delete(`${base}/:id`, isAdmin, async (req, res) => {
+    try {
+      await handlers.remove(Number(req.params.id));
+      res.status(204).end();
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+}
+function registerRoutes(app) {
+  app.get("/api/public/cities", async (_req, res) => {
+    const data = await storage.getActiveCities();
+    res.json(data);
+  });
+  app.get("/api/public/packages", async (_req, res) => {
+    const data = await storage.getActivePackages();
+    res.json(data);
+  });
+  app.get("/api/public/packages/:id", async (req, res) => {
+    const pkg = await storage.getPackage(Number(req.params.id));
+    if (!pkg || !pkg.active) return res.status(404).json({ error: "Not found" });
+    if (pkg.cityId) {
+      const city = await storage.getCity(pkg.cityId);
+      if (!city || !city.active) return res.status(404).json({ error: "Not found" });
+    }
+    res.json(pkg);
+  });
+  app.get("/api/public/testimonials", async (_req, res) => {
+    const data = await storage.getActiveTestimonials();
+    res.json(data);
+  });
+  app.get("/api/public/gallery", async (_req, res) => {
+    const data = await storage.getActiveGalleryItems();
+    res.json(data);
+  });
+  app.get("/api/public/menu-categories", async (_req, res) => {
+    try {
+      res.json(await storage.getMenuCategories(true));
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  app.get("/api/public/menu-items", async (req, res) => {
+    try {
+      let items = await storage.getMenuItems(true);
+      if (req.query.categoryId) items = items.filter((i) => String(i.categoryId) === String(req.query.categoryId));
+      if (req.query.diet) items = items.filter((i) => i.dietType === req.query.diet);
+      res.json(items);
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  app.get("/api/public/tasting-rules", async (_req, res) => {
+    res.json({
+      ...DEFAULT_TASTING_RULES,
+      notes: [
+        "Tasting must be paid in advance.",
+        "One eligible tasting credit per event.",
+        "Credit is applied after the final booking and advance payment are verified.",
+        "Taxes and delivery charges are excluded from the credit."
+      ]
+    });
+  });
+  app.post("/api/public/ai/menu-assistant", async (req, res) => {
+    try {
+      const { guestCount = 20, budget = 0, eventType = "event", diet = "any", cuisine = "" } = req.body || {};
+      const items = await storage.getMenuItems(true);
+      const categories = await storage.getMenuCategories(true);
+      const categoryById = new Map(categories.map((c) => [c.id, c]));
+      const eligible = items.filter((i) => diet === "any" || i.dietType === diet || diet === "veg" && i.dietType === "jain");
+      const perPersonBudget = budget > 0 ? Math.floor(Number(budget) / Math.max(1, Number(guestCount))) : 0;
+      const scored = eligible.map((i) => {
+        const cat = categoryById.get(i.categoryId);
+        const catName = (cat?.name || "").toLowerCase();
+        let score = 0;
+        if (catName.includes("starter") || catName.includes("main")) score += 4;
+        if (catName.includes("dessert")) score += 2;
+        if (catName.includes("live")) score += eventType === "wedding" ? 3 : 1;
+        if (cuisine && String(i.description || "").toLowerCase().includes(String(cuisine).toLowerCase())) score += 3;
+        if (perPersonBudget > 0 && i.price <= perPersonBudget) score += 3;
+        return { ...i, categoryName: cat?.name || "Menu", score };
+      }).sort((a, b) => b.score - a.score || a.price - b.price);
+      const selected = [];
+      const usedCategories = /* @__PURE__ */ new Set();
+      for (const item of scored) {
+        if (selected.length >= 8) break;
+        if (usedCategories.has(item.categoryId) && selected.filter((s) => s.categoryId === item.categoryId).length >= 2) continue;
+        selected.push(item);
+        usedCategories.add(item.categoryId);
+      }
+      const pricing = calculateMenuPricing(
+        selected.map((i) => ({ id: i.id, name: i.name, price: i.price, pricingUnit: i.pricingUnit })),
+        { guestCount: Number(guestCount) || 10 }
+      );
+      res.json({
+        recommendedItems: selected.map((i) => ({
+          id: i.id,
+          name: i.name,
+          category: i.categoryName,
+          price: i.price,
+          pricingUnit: i.pricingUnit,
+          dietType: i.dietType,
+          reason: i.score > 5 ? "Popular fit for this event" : "Balanced menu option"
+        })),
+        pricing,
+        budgetStatus: budget > 0 ? pricing.total <= Number(budget) ? "within-budget" : "over-budget" : "not-set",
+        alternativeBudgetOptions: budget > 0 ? scored.filter((i) => i.price <= Math.max(1, perPersonBudget || 1)).slice(0, 5).map((i) => ({ id: i.id, name: i.name, price: i.price })) : [],
+        disclaimer: "Availability and final pricing are confirmed in an approved quotation."
+      });
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  app.get("/api/public/order-tracking/:id", async (req, res) => {
+    const authHeader = req.headers.authorization;
+    if (!authHeader || !authHeader.startsWith("Bearer ")) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
+    const tokenCustomer = await storage.getCustomerByToken(authHeader.slice(7));
+    if (!tokenCustomer) {
+      return res.status(401).json({ error: "Invalid or expired session" });
+    }
+    const order = await storage.getOrder(Number(req.params.id));
+    if (!order) return res.status(404).json({ error: "Not found" });
+    const normalizedOrderPhone = order.customerPhone?.replace(/\s/g, "") || "";
+    if (normalizedOrderPhone !== tokenCustomer.phone) {
+      return res.status(403).json({ error: "You can only track your own orders" });
+    }
+    const history = await storage.getOrderStatusHistory(order.id);
+    res.json({
+      orderId: order.id,
+      customerName: order.customerName,
+      eventDate: order.eventDate,
+      trackingStatus: order.trackingStatus,
+      status: order.status,
+      history
+    });
+  });
+  app.post("/api/public/send-otp", async (req, res) => {
+    try {
+      const { phone } = req.body;
+      if (!phone || typeof phone !== "string") {
+        return res.status(400).json({ error: "Phone number is required" });
+      }
+      const normalized = phone.replace(/\s/g, "");
+      if (!/^\d{10,15}$/.test(normalized)) {
+        return res.status(400).json({ error: "Invalid phone number format" });
+      }
+      const recentCount = await storage.getRecentOtpCount(normalized);
+      if (recentCount >= 5) {
+        return res.status(429).json({ error: "Too many OTP requests. Please try again later." });
+      }
+      const { otpCode } = await storage.createOtp(normalized);
+      console.log(`[OTP] Code for ${normalized}: ${otpCode}`);
+      const isDev2 = process.env.NODE_ENV !== "production";
+      res.json({
+        success: true,
+        message: "OTP sent successfully",
+        ...isDev2 && { debug_otp: otpCode }
+      });
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  app.post("/api/public/verify-otp", async (req, res) => {
+    try {
+      const { phone, otp } = req.body;
+      if (!phone || !otp) {
+        return res.status(400).json({ error: "Phone and OTP are required" });
+      }
+      const normalized = phone.replace(/\s/g, "");
+      const valid = await storage.verifyOtp(normalized, otp);
+      if (!valid) {
+        await storage.incrementOtpAttempts(normalized);
+        return res.status(401).json({ error: "Invalid or expired OTP" });
+      }
+      let customer = await storage.getCustomerByPhone(normalized);
+      if (!customer) {
+        customer = await storage.getOrCreateCustomer(normalized, "Customer");
+      }
+      const token = await storage.createCustomerToken(normalized);
+      res.json({ success: true, token, customer });
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  app.get("/api/public/customer-me", async (req, res) => {
+    try {
+      const authHeader = req.headers.authorization;
+      if (!authHeader || !authHeader.startsWith("Bearer ")) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      const token = authHeader.slice(7);
+      const customer = await storage.getCustomerByToken(token);
+      if (!customer) {
+        return res.status(401).json({ error: "Invalid or expired session" });
+      }
+      res.json(customer);
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  app.post("/api/public/customer-logout", async (req, res) => {
+    try {
+      const authHeader = req.headers.authorization;
+      if (authHeader && authHeader.startsWith("Bearer ")) {
+        await storage.deleteCustomerToken(authHeader.slice(7));
+      }
+      res.json({ success: true });
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  app.get("/api/public/me/overview", async (req, res) => {
+    try {
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      const [addresses2, orders2, tastings2, quotations2, refunds2, credits, reviews2, notifications2, coupons2, tickets] = await Promise.all([
+        storage.getAddressesByPhone(customer.phone),
+        storage.getCustomerOrders(customer.phone),
+        storage.getTastingsByPhone(customer.phone),
+        storage.getQuotationsByPhone(customer.phone),
+        storage.getRefundsByPhone(customer.phone),
+        storage.getTastingCreditsByPhone(customer.phone),
+        storage.getReviews(),
+        storage.getNotifications(customer.phone),
+        storage.getActiveCoupons(),
+        storage.getSupportTickets(customer.phone)
+      ]);
+      res.json({
+        customer,
+        addresses: addresses2,
+        orders: orders2,
+        tastings: tastings2,
+        quotations: quotations2,
+        refunds: refunds2,
+        credits,
+        reviews: reviews2.filter((r) => r.customerPhone === customer.phone),
+        notifications: notifications2,
+        coupons: coupons2,
+        tickets
+      });
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  app.get("/api/public/me/addresses", async (req, res) => {
+    try {
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      res.json(await storage.getAddressesByPhone(customer.phone));
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  app.post("/api/public/me/addresses", async (req, res) => {
+    try {
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      if (!req.body.line1) return res.status(400).json({ error: "Address line 1 is required" });
+      const address = await storage.createAddress({ ...req.body, customerPhone: customer.phone });
+      res.status(201).json(address);
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  app.patch("/api/public/me/addresses/:id", async (req, res) => {
+    try {
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      const existing = (await storage.getAddressesByPhone(customer.phone)).find((a) => String(a.id) === req.params.id);
+      if (!existing) return res.status(404).json({ error: "Address not found" });
+      res.json(await storage.updateAddress(existing.id, { ...req.body, customerPhone: customer.phone }));
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  app.delete("/api/public/me/addresses/:id", async (req, res) => {
+    try {
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      const existing = (await storage.getAddressesByPhone(customer.phone)).find((a) => String(a.id) === req.params.id);
+      if (!existing) return res.status(404).json({ error: "Address not found" });
+      await storage.deleteAddress(existing.id);
+      res.status(204).end();
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  app.get("/api/public/me/tastings", async (req, res) => {
+    try {
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      res.json(await storage.getTastingsByPhone(customer.phone));
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  app.post("/api/public/tastings", async (req, res) => {
+    try {
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      const { eventType, tentativeEventDate, guestCount, tastingDate, deliveryMode, address, dishes } = req.body;
+      if (!eventType || !tastingDate) return res.status(400).json({ error: "Event type and tasting date are required" });
+      if (!Array.isArray(dishes) || dishes.length === 0) return res.status(400).json({ error: "Select at least one dish for tasting" });
+      if (!["pickup", "delivery"].includes(deliveryMode || "pickup")) return res.status(400).json({ error: "Invalid delivery mode" });
+      if (deliveryMode === "delivery" && !address) return res.status(400).json({ error: "Delivery address is required" });
+      const fee = DEFAULT_TASTING_RULES.tastingFee;
+      const tasting = await storage.createTasting({
+        customerPhone: customer.phone,
+        customerName: req.body.customerName || customer.name || "Customer",
+        customerEmail: req.body.customerEmail || customer.email || "",
+        eventType,
+        tentativeEventDate: tentativeEventDate || "",
+        guestCount: Number(guestCount) || 10,
+        tastingDate,
+        deliveryMode: deliveryMode || "pickup",
+        address: address || "",
+        selectedDishes: dishes.map((d) => ({ id: d.id, name: d.name, price: d.price || 0 })),
+        tastingFee: fee,
+        paymentStatus: "pending",
+        status: "requested"
+      });
+      await storage.createNotification({
+        audience: "customer",
+        customerPhone: customer.phone,
+        title: "Tasting request received",
+        message: `Your tasting on ${tastingDate} is pending payment of \u20B9${fee}.`,
+        channel: "in-app",
+        isRead: false
+      }).catch(() => {
+      });
+      res.status(201).json(tasting);
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  app.post("/api/public/tastings/:id/mock-pay", async (req, res) => {
+    try {
+      if (process.env.NODE_ENV === "production") {
+        return res.status(503).json({ error: "Payment gateway is not configured in production" });
+      }
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      const tasting = await storage.getTasting(Number(req.params.id));
+      if (!tasting || tasting.customerPhone !== customer.phone) return res.status(404).json({ error: "Tasting not found" });
+      if (tasting.paymentStatus === "paid") return res.json(tasting);
+      await storage.createPayment({
+        orderId: null,
+        amount: tasting.tastingFee,
+        method: "mock",
+        status: "completed",
+        transactionId: `tasting_${tasting.id}_${Date.now()}`
+      }).catch(() => {
+      });
+      const updated = await storage.updateTasting(tasting.id, { paymentStatus: "paid", status: "confirmed" });
+      await storage.createNotification({
+        audience: "customer",
+        customerPhone: customer.phone,
+        title: "Tasting payment received",
+        message: `Your tasting on ${tasting.tastingDate} is confirmed. Our kitchen will prepare your selected dishes.`,
+        channel: "in-app",
+        isRead: false
+      }).catch(() => {
+      });
+      res.json(updated);
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  app.post("/api/public/tastings/:id/feedback", async (req, res) => {
+    try {
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      const tasting = await storage.getTasting(Number(req.params.id));
+      if (!tasting || tasting.customerPhone !== customer.phone) return res.status(404).json({ error: "Tasting not found" });
+      const rating = Number(req.body.rating);
+      if (!rating || rating < 1 || rating > 5) return res.status(400).json({ error: "Rating must be between 1 and 5" });
+      const updated = await storage.updateTasting(tasting.id, {
+        feedback: req.body.feedback || "",
+        rating,
+        status: "feedback_received"
+      });
+      res.json(updated);
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  app.get("/api/public/me/quotations", async (req, res) => {
+    try {
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      res.json(await storage.getQuotationsByPhone(customer.phone));
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  app.post("/api/public/quotations", async (req, res) => {
+    try {
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      const { items = [], guestCount = 10, eventDate, occasion, couponCode, notes, serviceCharge, deliveryFee } = req.body;
+      if (!Array.isArray(items) || items.length === 0) return res.status(400).json({ error: "Select at least one dish" });
+      const menuItems2 = await storage.getMenuItems(true);
+      const selected = items.map((sel) => {
+        const menuItem = menuItems2.find((m) => String(m.id) === String(sel.id));
+        if (!menuItem) return null;
+        return {
+          id: menuItem.id,
+          name: menuItem.name,
+          price: menuItem.price,
+          pricingUnit: menuItem.pricingUnit,
+          quantity: Number(sel.quantity) || 1
+        };
+      }).filter(Boolean);
+      if (selected.length === 0) return res.status(400).json({ error: "No valid menu items selected" });
+      let discount = 0;
+      if (couponCode) {
+        const coupon = await storage.findCouponByCode(couponCode);
+        const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+        if (!coupon || coupon.active !== true) return res.status(400).json({ error: "Invalid coupon" });
+        if (coupon.expiresAt && coupon.expiresAt < today) return res.status(400).json({ error: "Coupon has expired" });
+        if ((coupon.usedCount || 0) >= (coupon.usageLimit || 0) && (coupon.usageLimit || 0) > 0) {
+          return res.status(400).json({ error: "Coupon usage limit reached" });
+        }
+        const provisional = calculateMenuPricing(selected, { guestCount: Number(guestCount) || 10 });
+        if (provisional.subtotal < (coupon.minOrderValue || 0)) {
+          return res.status(400).json({ error: `Minimum order value for this coupon is \u20B9${coupon.minOrderValue}` });
+        }
+        discount = applyCoupon(coupon.discountType, coupon.discountValue, provisional.subtotal, coupon.maxDiscount || 0);
+      }
+      const pricing = calculateMenuPricing(selected, {
+        guestCount: Number(guestCount) || 10,
+        serviceCharge: serviceCharge != null ? Number(serviceCharge) : void 0,
+        deliveryFee: deliveryFee != null ? Number(deliveryFee) : void 0,
+        discount
+      });
+      const validUntil = new Date(Date.now() + 7 * 24 * 60 * 60 * 1e3).toISOString().slice(0, 10);
+      const quotation = await storage.createQuotation({
+        customerPhone: customer.phone,
+        customerName: req.body.customerName || customer.name || "Customer",
+        customerEmail: req.body.customerEmail || customer.email || "",
+        eventDate: eventDate || "",
+        guestCount: Number(guestCount) || 10,
+        occasion: occasion || "",
+        items: pricing.lines,
+        subtotal: pricing.subtotal,
+        serviceCharge: pricing.serviceCharge,
+        deliveryFee: pricing.deliveryFee,
+        tax: pricing.tax,
+        discount: pricing.discount,
+        total: pricing.total,
+        advanceAmount: pricing.advanceAmount,
+        status: "requested",
+        validUntil,
+        notes: notes || ""
+      });
+      await storage.createNotification({
+        audience: "customer",
+        customerPhone: customer.phone,
+        title: "Quotation request submitted",
+        message: `We received your quotation request. Your estimate is \u20B9${pricing.total.toLocaleString("en-IN")}.`,
+        channel: "in-app",
+        isRead: false
+      }).catch(() => {
+      });
+      res.status(201).json(quotation);
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  app.post("/api/public/quotations/:id/accept", async (req, res) => {
+    try {
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      const quotation = await storage.getQuotation(Number(req.params.id));
+      if (!quotation || quotation.customerPhone !== customer.phone) return res.status(404).json({ error: "Quotation not found" });
+      if (!["approved", "sent"].includes(quotation.status)) return res.status(400).json({ error: "Quotation is not ready for acceptance" });
+      res.json(await storage.updateQuotation(quotation.id, { status: "accepted" }));
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  app.post("/api/public/coupons/validate", async (req, res) => {
+    try {
+      const { code, subtotal = 0 } = req.body || {};
+      if (!code) return res.status(400).json({ error: "Coupon code is required" });
+      const coupon = await storage.findCouponByCode(code);
+      const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+      if (!coupon || coupon.active !== true) return res.status(404).json({ error: "Coupon not found" });
+      if (coupon.expiresAt && coupon.expiresAt < today) return res.status(400).json({ error: "Coupon has expired" });
+      if (Number(subtotal) < (coupon.minOrderValue || 0)) return res.status(400).json({ error: `Minimum order value is \u20B9${coupon.minOrderValue}` });
+      const discount = applyCoupon(coupon.discountType, coupon.discountValue, Number(subtotal), coupon.maxDiscount || 0);
+      res.json({ valid: true, coupon, discount });
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  app.post("/api/public/reviews", async (req, res) => {
+    try {
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      const rating = Number(req.body.rating) || 5;
+      if (rating < 1 || rating > 5) return res.status(400).json({ error: "Rating must be between 1 and 5" });
+      const review = await storage.createReview({
+        customerPhone: customer.phone,
+        customerName: req.body.customerName || customer.name || "Customer",
+        orderId: req.body.orderId || null,
+        rating,
+        foodRating: Number(req.body.foodRating) || rating,
+        serviceRating: Number(req.body.serviceRating) || rating,
+        comment: req.body.comment || "",
+        status: "pending"
+      });
+      res.status(201).json(review);
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  app.get("/api/public/reviews", async (_req, res) => {
+    try {
+      res.json(await storage.getReviews(true));
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  app.get("/api/public/me/notifications", async (req, res) => {
+    try {
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      res.json(await storage.getNotifications(customer.phone));
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  app.patch("/api/public/me/notifications/:id/read", async (req, res) => {
+    try {
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      const all = await storage.getNotifications(customer.phone);
+      const existing = all.find((n) => String(n.id) === req.params.id);
+      if (!existing) return res.status(404).json({ error: "Notification not found" });
+      res.json(await storage.updateNotification(existing.id, { isRead: true }));
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  app.get("/api/public/me/support-tickets", async (req, res) => {
+    try {
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      res.json(await storage.getSupportTickets(customer.phone));
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  app.post("/api/public/support-tickets", async (req, res) => {
+    try {
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      if (!req.body.subject || !req.body.message) return res.status(400).json({ error: "Subject and message are required" });
+      res.status(201).json(await storage.createSupportTicket({
+        customerPhone: customer.phone,
+        orderId: req.body.orderId || null,
+        subject: req.body.subject,
+        message: req.body.message,
+        priority: req.body.priority || "normal",
+        status: "open"
+      }));
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  app.post("/api/public/customer-lookup", async (req, res) => {
+    try {
+      const authHeader = req.headers.authorization;
+      if (!authHeader || !authHeader.startsWith("Bearer ")) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+      const tokenCustomer = await storage.getCustomerByToken(authHeader.slice(7));
+      if (!tokenCustomer) {
+        return res.status(401).json({ error: "Invalid or expired session" });
+      }
+      const customerOrders = await storage.getCustomerOrders(tokenCustomer.phone);
+      res.json({ customer: tokenCustomer, orders: customerOrders });
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  app.get("/api/customers", isAdmin, async (_req, res) => {
+    const data = await storage.getAllCustomersWithOrderCounts();
+    res.json(data);
+  });
+  app.get("/api/cities", async (_req, res) => {
+    const data = await storage.getCities();
+    res.json(data);
+  });
+  app.post("/api/cities", isAdmin, async (req, res) => {
+    try {
+      const city = await storage.createCity(req.body);
+      res.status(201).json(city);
+    } catch (e) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+  app.patch("/api/cities/:id", isAdmin, async (req, res) => {
+    const city = await storage.updateCity(Number(req.params.id), req.body);
+    if (!city) return res.status(404).json({ error: "Not found" });
+    res.json(city);
+  });
+  app.delete("/api/cities/:id", isAdmin, async (req, res) => {
+    await storage.deleteCity(Number(req.params.id));
+    res.status(204).end();
+  });
+  app.get("/api/packages", async (_req, res) => {
+    const data = await storage.getPackages();
+    res.json(data);
+  });
+  app.get("/api/packages/:id", async (req, res) => {
+    const pkg = await storage.getPackage(Number(req.params.id));
+    if (!pkg) return res.status(404).json({ error: "Not found" });
+    res.json(pkg);
+  });
+  app.post("/api/packages", isAdmin, async (req, res) => {
+    try {
+      const imgError = validateImageUrls({ image: req.body.image });
+      if (imgError) return res.status(400).json({ error: imgError });
+      const pkg = await storage.createPackage(req.body);
+      res.status(201).json(pkg);
+    } catch (e) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+  app.patch("/api/packages/:id", isAdmin, async (req, res) => {
+    const imgError = validateImageUrls({ image: req.body.image });
+    if (imgError) return res.status(400).json({ error: imgError });
+    const pkg = await storage.updatePackage(Number(req.params.id), req.body);
+    if (!pkg) return res.status(404).json({ error: "Not found" });
+    res.json(pkg);
+  });
+  app.delete("/api/packages/:id", isAdmin, async (req, res) => {
+    await storage.deletePackage(Number(req.params.id));
+    res.status(204).end();
+  });
+  app.get("/api/orders", isAdmin, async (_req, res) => {
+    const data = await storage.getOrders();
+    res.json(data);
+  });
+  app.get("/api/orders/:id", isAdmin, async (req, res) => {
+    const order = await storage.getOrder(Number(req.params.id));
+    if (!order) return res.status(404).json({ error: "Not found" });
+    res.json(order);
+  });
+  app.post("/api/orders", async (req, res) => {
+    try {
+      const guestCount = Number(req.body.guestCount);
+      if (!guestCount || guestCount < 10) {
+        return res.status(400).json({ error: "Minimum 10 guests required" });
+      }
+      if (!req.body.packageId) {
+        return res.status(400).json({ error: "Package selection is required" });
+      }
+      const pkg = await storage.getPackage(Number(req.body.packageId));
+      if (!pkg || pkg.active === false) {
+        return res.status(404).json({ error: "Package not found" });
+      }
+      if (guestCount < (pkg.minGuests || 10) || guestCount > (pkg.maxGuests || 500)) {
+        return res.status(400).json({
+          error: `Guest count must be between ${pkg.minGuests || 10} and ${pkg.maxGuests || 500}`
+        });
+      }
+      const effectivePrice = pkg.priceSlab1 && pkg.priceSlab2 ? guestCount <= 25 ? pkg.priceSlab1 : pkg.priceSlab2 : pkg.pricePerPerson;
+      const requestedAddOns = Array.isArray(req.body.selectedAddOns) ? req.body.selectedAddOns.map(String) : [];
+      const packageAddOns = Array.isArray(pkg.addOns) ? pkg.addOns : [];
+      const addOnTotal = packageAddOns.filter((a) => requestedAddOns.includes(String(a.name || a.id))).reduce((sum, a) => sum + Number(a.price || a.pricePerPerson || 0) * guestCount, 0);
+      const requestedCustomItems = Array.isArray(req.body.customMenuItems) ? req.body.customMenuItems : [];
+      const [extraItems, catalogueItems] = await Promise.all([
+        storage.getActiveExtraMenuItems(),
+        storage.getMenuItems(true)
+      ]);
+      const pricedCustomItems = requestedCustomItems.map((item) => {
+        const rawId = String(item?.id ?? "");
+        const extra = extraItems.find((e) => String(e.id) === rawId.replace(/^ex/, ""));
+        const catalogue = catalogueItems.find((m) => String(m.id) === rawId.replace(/^ex/, ""));
+        const source = extra || catalogue;
+        if (!source) throw new Error(`Menu item ${rawId || "(unknown)"} is no longer available`);
+        return {
+          id: rawId,
+          name: source.name,
+          category: source.category || null,
+          isVeg: source.isVeg ?? null,
+          pricePerPerson: Number(source.pricePerPerson ?? source.price ?? 0)
+        };
+      });
+      const customItemsTotal = pricedCustomItems.reduce(
+        (sum, item) => sum + item.pricePerPerson * guestCount,
+        0
+      );
+      const subtotal = effectivePrice * guestCount + addOnTotal + customItemsTotal;
+      const gst = Math.ceil(subtotal * 0.05);
+      const totalAmount = subtotal + gst + Number(pkg.serviceFee || 0) + Number(pkg.deliveryFee || 0);
+      const order = await storage.createOrder({
+        packageId: pkg.id,
+        cityId: pkg.cityId,
+        customerName: req.body.customerName,
+        customerEmail: req.body.customerEmail || "",
+        customerPhone: req.body.customerPhone,
+        eventDate: req.body.eventDate,
+        guestCount,
+        occasion: req.body.occasion || null,
+        serviceType: req.body.serviceType || pkg.serviceType || null,
+        specialRequests: req.body.specialRequests || null,
+        selectedAddOns: requestedAddOns,
+        customMenuItems: pricedCustomItems,
+        selectedComplimentaryDishId: req.body.selectedComplimentaryDishId || null,
+        totalAmount,
+        status: "pending",
+        trackingStatus: "confirmed"
+      });
+      if (order.customerPhone && order.customerName) {
+        try {
+          await storage.getOrCreateCustomer(
+            order.customerPhone,
+            order.customerName,
+            order.customerEmail || void 0
+          );
+        } catch (e) {
+          console.error("Failed to upsert customer record:", e);
+        }
+      }
+      res.status(201).json(order);
+    } catch (e) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+  app.patch("/api/orders/:id", isAdmin, async (req, res) => {
+    const order = await storage.updateOrder(Number(req.params.id), req.body);
+    if (!order) return res.status(404).json({ error: "Not found" });
+    res.json(order);
+  });
+  app.get("/api/orders/:id/tracking", isAdmin, async (req, res) => {
+    const history = await storage.getOrderStatusHistory(Number(req.params.id));
+    res.json(history);
+  });
+  app.post("/api/orders/:id/tracking", isAdmin, async (req, res) => {
+    try {
+      const orderId = Number(req.params.id);
+      const parsed = insertOrderStatusHistorySchema.parse({ ...req.body, orderId });
+      const entry = await storage.addOrderStatusEntry(parsed);
+      await storage.updateOrder(orderId, { trackingStatus: parsed.status });
+      res.status(201).json(entry);
+    } catch (e) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+  app.get("/api/payments", isAdmin, async (_req, res) => {
+    const data = await storage.getPayments();
+    res.json(data);
+  });
+  app.post("/api/payments", isAdmin, async (req, res) => {
+    try {
+      const payment = await storage.createPayment(req.body);
+      res.status(201).json(payment);
+    } catch (e) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+  app.patch("/api/payments/:id", isAdmin, async (req, res) => {
+    const payment = await storage.updatePayment(Number(req.params.id), req.body);
+    if (!payment) return res.status(404).json({ error: "Not found" });
+    res.json(payment);
+  });
+  app.get("/api/testimonials", isAdmin, async (_req, res) => {
+    const data = await storage.getTestimonials();
+    res.json(data);
+  });
+  app.post("/api/testimonials", isAdmin, async (req, res) => {
+    try {
+      const imgError = validateImageUrls({ clientImage: req.body.clientImage });
+      if (imgError) return res.status(400).json({ error: imgError });
+      const parsed = insertTestimonialSchema.parse(req.body);
+      const t = await storage.createTestimonial(parsed);
+      res.status(201).json(t);
+    } catch (e) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+  app.patch("/api/testimonials/:id", isAdmin, async (req, res) => {
+    try {
+      const imgError = validateImageUrls({ clientImage: req.body.clientImage });
+      if (imgError) return res.status(400).json({ error: imgError });
+      const parsed = insertTestimonialSchema.partial().parse(req.body);
+      const t = await storage.updateTestimonial(Number(req.params.id), parsed);
+      if (!t) return res.status(404).json({ error: "Not found" });
+      res.json(t);
+    } catch (e) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+  app.delete("/api/testimonials/:id", isAdmin, async (req, res) => {
+    await storage.deleteTestimonial(Number(req.params.id));
+    res.status(204).end();
+  });
+  app.get("/api/gallery", isAdmin, async (_req, res) => {
+    const data = await storage.getGalleryItems();
+    res.json(data);
+  });
+  app.post("/api/gallery", isAdmin, async (req, res) => {
+    try {
+      const imgError = validateImageUrls({ imageUrl: req.body.imageUrl });
+      if (imgError) return res.status(400).json({ error: imgError });
+      const parsed = insertGalleryItemSchema.parse(req.body);
+      const g = await storage.createGalleryItem(parsed);
+      res.status(201).json(g);
+    } catch (e) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+  app.patch("/api/gallery/:id", isAdmin, async (req, res) => {
+    try {
+      const imgError = validateImageUrls({ imageUrl: req.body.imageUrl });
+      if (imgError) return res.status(400).json({ error: imgError });
+      const parsed = insertGalleryItemSchema.partial().parse(req.body);
+      const g = await storage.updateGalleryItem(Number(req.params.id), parsed);
+      if (!g) return res.status(404).json({ error: "Not found" });
+      res.json(g);
+    } catch (e) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+  app.delete("/api/gallery/:id", isAdmin, async (req, res) => {
+    await storage.deleteGalleryItem(Number(req.params.id));
+    res.status(204).end();
+  });
+  app.get("/api/stats", isAdmin, async (_req, res) => {
+    try {
+      const stats = await storage.getStats();
+      res.json(stats);
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  app.get("/api/export/orders", isAdmin, async (_req, res) => {
+    const data = await storage.getOrders();
+    const header = "ID,Customer Name,Email,Phone,Event Date,Guests,Occasion,Service Type,Amount,Status,Created At\n";
+    const rows = data.map(
+      (o) => `${o.id},"${o.customerName}","${o.customerEmail}","${o.customerPhone}","${o.eventDate}",${o.guestCount},"${o.occasion || ""}","${o.serviceType || ""}",${o.totalAmount},"${o.status}","${o.createdAt}"`
+    ).join("\n");
+    res.setHeader("Content-Type", "text/csv");
+    res.setHeader("Content-Disposition", "attachment; filename=orders.csv");
+    res.send(header + rows);
+  });
+  app.get("/api/export/payments", isAdmin, async (_req, res) => {
+    const data = await storage.getPayments();
+    const header = "ID,Order ID,Amount,Method,Status,Transaction ID,Created At\n";
+    const rows = data.map(
+      (p) => `${p.id},${p.orderId},${p.amount},"${p.method}","${p.status}","${p.transactionId || ""}","${p.createdAt}"`
+    ).join("\n");
+    res.setHeader("Content-Type", "text/csv");
+    res.setHeader("Content-Disposition", "attachment; filename=payments.csv");
+    res.send(header + rows);
+  });
+  app.get("/api/public/daily-dish", async (_req, res) => {
+    const dish = await storage.getDailyDish();
+    res.json(dish || null);
+  });
+  app.get("/api/daily-dish", isAdmin, async (_req, res) => {
+    const dish = await storage.getDailyDish();
+    res.json(dish || null);
+  });
+  app.post("/api/daily-dish", isAdmin, async (req, res) => {
+    try {
+      const imgError = validateImageUrls({ image: req.body.image });
+      if (imgError) return res.status(400).json({ error: imgError });
+      const parsed = insertDailyDishSchema.parse(req.body);
+      const dish = await storage.upsertDailyDish(parsed);
+      res.json(dish);
+    } catch (e) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+  app.get("/api/public/extra-menu-items", async (_req, res) => {
+    const data = await storage.getActiveExtraMenuItems();
+    res.json(data);
+  });
+  app.get("/api/extra-menu-items", isAdmin, async (_req, res) => {
+    const data = await storage.getExtraMenuItems();
+    res.json(data);
+  });
+  app.post("/api/extra-menu-items", isAdmin, async (req, res) => {
+    try {
+      const parsed = insertExtraMenuItemSchema.parse(req.body);
+      const item = await storage.createExtraMenuItem(parsed);
+      res.status(201).json(item);
+    } catch (e) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+  app.patch("/api/extra-menu-items/:id", isAdmin, async (req, res) => {
+    try {
+      const parsed = insertExtraMenuItemSchema.partial().parse(req.body);
+      const item = await storage.updateExtraMenuItem(Number(req.params.id), parsed);
+      if (!item) return res.status(404).json({ error: "Not found" });
+      res.json(item);
+    } catch (e) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+  app.delete("/api/extra-menu-items/:id", isAdmin, async (req, res) => {
+    await storage.deleteExtraMenuItem(Number(req.params.id));
+    res.status(204).end();
+  });
+  app.get("/api/public/banners", async (_req, res) => {
+    const data = await storage.getActiveBanners();
+    res.json(data);
+  });
+  app.get("/api/banners", isAdmin, async (_req, res) => {
+    const data = await storage.getBanners();
+    res.json(data);
+  });
+  app.post("/api/banners", isAdmin, async (req, res) => {
+    try {
+      const imgError = validateImageUrls({ imageUrl: req.body.imageUrl });
+      if (imgError) return res.status(400).json({ error: imgError });
+      const parsed = insertBannerSchema.parse(req.body);
+      const banner = await storage.createBanner(parsed);
+      res.status(201).json(banner);
+    } catch (e) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+  app.patch("/api/banners/:id", isAdmin, async (req, res) => {
+    try {
+      const imgError = validateImageUrls({ imageUrl: req.body.imageUrl });
+      if (imgError) return res.status(400).json({ error: imgError });
+      const parsed = insertBannerSchema.partial().parse(req.body);
+      const banner = await storage.updateBanner(Number(req.params.id), parsed);
+      if (!banner) return res.status(404).json({ error: "Not found" });
+      res.json(banner);
+    } catch (e) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+  app.delete("/api/banners/:id", isAdmin, async (req, res) => {
+    await storage.deleteBanner(Number(req.params.id));
+    res.status(204).end();
+  });
+  app.get("/api/public/promo-banners", async (_req, res) => {
+    const data = await storage.getActivePromoBanners();
+    res.json(data);
+  });
+  app.get("/api/promo-banners", isAdmin, async (_req, res) => {
+    const data = await storage.getPromoBanners();
+    res.json(data);
+  });
+  app.post("/api/promo-banners", isAdmin, async (req, res) => {
+    try {
+      const imgError = validateImageUrls({ imageUrl: req.body.imageUrl });
+      if (imgError) return res.status(400).json({ error: imgError });
+      const parsed = insertPromoBannerSchema.parse(req.body);
+      const banner = await storage.createPromoBanner(parsed);
+      res.status(201).json(banner);
+    } catch (e) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+  app.patch("/api/promo-banners/:id", isAdmin, async (req, res) => {
+    try {
+      const imgError = validateImageUrls({ imageUrl: req.body.imageUrl });
+      if (imgError) return res.status(400).json({ error: imgError });
+      const parsed = insertPromoBannerSchema.partial().parse(req.body);
+      const banner = await storage.updatePromoBanner(Number(req.params.id), parsed);
+      if (!banner) return res.status(404).json({ error: "Not found" });
+      res.json(banner);
+    } catch (e) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+  app.delete("/api/promo-banners/:id", isAdmin, async (req, res) => {
+    await storage.deletePromoBanner(Number(req.params.id));
+    res.status(204).end();
+  });
+  app.get("/api/public/site-settings", async (_req, res) => {
+    const data = await storage.getSiteSettings();
+    res.json(data);
+  });
+  app.get("/api/site-settings", isAdmin, async (_req, res) => {
+    const data = await storage.getSiteSettings();
+    res.json(data);
+  });
+  app.patch("/api/site-settings", isAdmin, async (req, res) => {
+    try {
+      const { key, value } = req.body;
+      if (!key || typeof key !== "string" || key.trim() === "") {
+        return res.status(400).json({ error: "key is required and must be a non-empty string" });
+      }
+      if (value === void 0 || value === null || String(value).trim() === "") {
+        return res.status(400).json({ error: "value is required and must be non-empty" });
+      }
+      const setting = await storage.updateSiteSetting(key.trim(), String(value).trim());
+      if (!setting) return res.status(404).json({ error: "Setting not found" });
+      res.json(setting);
+    } catch (e) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+  app.get("/api/public/packages/:id/complimentary-dishes", async (req, res) => {
+    const dishes = await storage.getActivePackageComplimentaryDishes(Number(req.params.id));
+    res.json(dishes);
+  });
+  app.get("/api/complimentary-dish/:id", isAdmin, async (req, res) => {
+    const dish = await storage.getComplimentaryDish(Number(req.params.id));
+    if (!dish) return res.status(404).json({ error: "Not found" });
+    res.json(dish);
+  });
+  app.get("/api/complimentary-dishes", isAdmin, async (_req, res) => {
+    const dishes = await storage.getComplimentaryDishes();
+    res.json(dishes);
+  });
+  app.post("/api/complimentary-dishes", isAdmin, async (req, res) => {
+    try {
+      const parsed = insertComplimentaryDishSchema.parse(req.body);
+      const dish = await storage.createComplimentaryDish(parsed);
+      res.status(201).json(dish);
+    } catch (e) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+  app.patch("/api/complimentary-dishes/:id", isAdmin, async (req, res) => {
+    try {
+      const parsed = insertComplimentaryDishSchema.partial().parse(req.body);
+      const dish = await storage.updateComplimentaryDish(Number(req.params.id), parsed);
+      if (!dish) return res.status(404).json({ error: "Not found" });
+      res.json(dish);
+    } catch (e) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+  app.delete("/api/complimentary-dishes/:id", isAdmin, async (req, res) => {
+    await storage.deleteComplimentaryDish(Number(req.params.id));
+    res.status(204).end();
+  });
+  app.get("/api/complimentary-dishes/:id/packages", isAdmin, async (req, res) => {
+    const packageIds = await storage.getPackagesForDish(Number(req.params.id));
+    res.json(packageIds);
+  });
+  app.post("/api/packages/:id/complimentary-dishes", isAdmin, async (req, res) => {
+    const { dishId } = req.body;
+    if (!dishId || typeof dishId !== "number") {
+      return res.status(400).json({ error: "dishId (number) is required" });
+    }
+    await storage.addDishToPackage(Number(req.params.id), dishId);
+    res.status(201).json({ ok: true });
+  });
+  app.delete("/api/packages/:id/complimentary-dishes/:dishId", isAdmin, async (req, res) => {
+    await storage.unlinkDishFromPackage(Number(req.params.id), Number(req.params.dishId));
+    res.status(204).end();
+  });
+  app.get("/api/companies", isAdmin, async (_req, res) => {
+    res.json(await storage.getAllCompanies());
+  });
+  app.post("/api/companies", isAdmin, async (req, res) => {
+    try {
+      const data = insertCompanySchema.parse(req.body);
+      res.status(201).json(await storage.createCompany(data));
+    } catch (e) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+  app.patch("/api/companies/:id", isAdmin, async (req, res) => {
+    try {
+      const data = insertCompanySchema.partial().parse(req.body);
+      const c = await storage.updateCompany(Number(req.params.id), data);
+      if (!c) return res.status(404).json({ error: "Not found" });
+      res.json(c);
+    } catch (e) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+  app.delete("/api/companies/:id", isAdmin, async (req, res) => {
+    await storage.deleteCompany(Number(req.params.id));
+    res.status(204).end();
+  });
+  app.get("/api/kitchen/inventory", isAdmin, async (_req, res) => {
+    res.json(await storage.getKitchenInventory());
+  });
+  app.post("/api/kitchen/inventory", isAdmin, async (req, res) => {
+    try {
+      const data = insertKitchenInventorySchema.parse(req.body);
+      res.status(201).json(await storage.createKitchenItem(data));
+    } catch (e) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+  app.patch("/api/kitchen/inventory/:id", isAdmin, async (req, res) => {
+    try {
+      const data = insertKitchenInventorySchema.partial().parse(req.body);
+      const item = await storage.updateKitchenItem(Number(req.params.id), data);
+      if (!item) return res.status(404).json({ error: "Not found" });
+      res.json(item);
+    } catch (e) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+  app.delete("/api/kitchen/inventory/:id", isAdmin, async (req, res) => {
+    await storage.deleteKitchenItem(Number(req.params.id));
+    res.status(204).end();
+  });
+  app.get("/api/kitchen/orders", isAdmin, async (_req, res) => {
+    res.json(await storage.getKitchenOrders());
+  });
+  app.post("/api/kitchen/orders", isAdmin, async (req, res) => {
+    try {
+      const data = insertKitchenOrderSchema.parse(req.body);
+      res.status(201).json(await storage.createKitchenOrder(data));
+    } catch (e) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+  app.patch("/api/kitchen/orders/:id", isAdmin, async (req, res) => {
+    try {
+      const data = insertKitchenOrderSchema.partial().parse(req.body);
+      const ko = await storage.updateKitchenOrder(Number(req.params.id), data);
+      if (!ko) return res.status(404).json({ error: "Not found" });
+      res.json(ko);
+    } catch (e) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+  app.get("/api/expenses", isAdmin, async (_req, res) => {
+    res.json(await storage.getExpenseConfigs());
+  });
+  app.post("/api/expenses", isAdmin, async (req, res) => {
+    try {
+      const data = insertExpenseConfigSchema.parse(req.body);
+      res.status(201).json(await storage.createExpenseConfig(data));
+    } catch (e) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+  app.patch("/api/expenses/:id", isAdmin, async (req, res) => {
+    try {
+      const data = insertExpenseConfigSchema.partial().parse(req.body);
+      const ec = await storage.updateExpenseConfig(Number(req.params.id), data);
+      if (!ec) return res.status(404).json({ error: "Not found" });
+      res.json(ec);
+    } catch (e) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+  app.delete("/api/expenses/:id", isAdmin, async (req, res) => {
+    await storage.deleteExpenseConfig(Number(req.params.id));
+    res.status(204).end();
+  });
+  app.get("/api/loyalty", isAdmin, async (_req, res) => {
+    res.json(await storage.getLoyaltyAccounts());
+  });
+  app.patch("/api/loyalty/:id", isAdmin, async (req, res) => {
+    try {
+      const data = insertLoyaltyAccountSchema.partial().parse(req.body);
+      const la = await storage.updateLoyaltyAccount(Number(req.params.id), data);
+      if (!la) return res.status(404).json({ error: "Not found" });
+      res.json(la);
+    } catch (e) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+  app.get("/api/live-events", isAdmin, async (_req, res) => {
+    res.json(await storage.getLiveEvents());
+  });
+  app.get("/api/live-events/order/:orderId", isAdmin, async (req, res) => {
+    const le = await storage.getLiveEventByOrder(Number(req.params.orderId));
+    if (!le) return res.status(404).json({ error: "Not found" });
+    res.json(le);
+  });
+  app.post("/api/live-events", isAdmin, async (req, res) => {
+    try {
+      const { orderId, ...rest } = req.body;
+      const le = await storage.upsertLiveEvent(Number(orderId), rest);
+      res.status(201).json(le);
+    } catch (e) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+  app.patch("/api/live-events/:id", isAdmin, async (req, res) => {
+    try {
+      const data = insertLiveEventSchema.partial().parse(req.body);
+      const le = await storage.updateLiveEvent(Number(req.params.id), data);
+      if (!le) return res.status(404).json({ error: "Not found" });
+      res.json(le);
+    } catch (e) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+  registerCrud(app, "/api/menu-categories", {
+    getAll: () => storage.getMenuCategories(false),
+    create: async (data) => {
+      if (!data.name) throw new Error("Category name is required");
+      return storage.createMenuCategory({
+        ...data,
+        slug: data.slug || String(data.name).toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+        active: data.active ?? true
+      });
+    },
+    update: (id, data) => storage.updateMenuCategory(id, data),
+    remove: (id) => storage.deleteMenuCategory(id)
+  });
+  registerCrud(app, "/api/menu-items", {
+    getAll: () => storage.getMenuItems(false),
+    create: async (data) => {
+      if (!data.name) throw new Error("Dish name is required");
+      if (Number(data.price) < 0) throw new Error("Price cannot be negative");
+      return storage.createMenuItem({
+        ...data,
+        price: Number(data.price) || 0,
+        available: data.available ?? true,
+        active: data.active ?? true
+      });
+    },
+    update: (id, data) => storage.updateMenuItem(id, data),
+    remove: (id) => storage.deleteMenuItem(id)
+  });
+  app.get("/api/tastings", isAdmin, async (_req, res) => {
+    try {
+      res.json(await storage.getTastings());
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  app.patch("/api/tastings/:id", isAdmin, async (req, res) => {
+    try {
+      const tasting = await storage.getTasting(Number(req.params.id));
+      if (!tasting) return res.status(404).json({ error: "Not found" });
+      const updated = await storage.updateTasting(tasting.id, req.body);
+      res.json(updated);
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  app.post("/api/tastings/:id/credit", isAdmin, async (req, res) => {
+    try {
+      const tasting = await storage.getTasting(Number(req.params.id));
+      if (!tasting) return res.status(404).json({ error: "Not found" });
+      const bookingTotal = Number(req.body.bookingTotal) || 0;
+      const decision = evaluateTastingCredit(
+        DEFAULT_TASTING_RULES,
+        bookingTotal,
+        req.body.bookingConfirmed === true,
+        req.body.advancePaid === true
+      );
+      if (!decision.eligible) return res.status(400).json({ error: decision.reason, decision });
+      const updated = await storage.updateTasting(tasting.id, {
+        creditEligible: true,
+        creditAmount: decision.amount,
+        creditExpiry: decision.expiresAt,
+        status: "credited"
+      });
+      const credit = await storage.createTastingCredit({
+        customerPhone: tasting.customerPhone,
+        tastingId: tasting.id,
+        amount: decision.amount,
+        status: "available",
+        expiresAt: decision.expiresAt,
+        usedOrderId: null
+      });
+      await storage.createNotification({
+        audience: "customer",
+        customerPhone: tasting.customerPhone,
+        title: "Tasting credit approved",
+        message: `\u20B9${decision.amount} tasting credit is available until ${decision.expiresAt}.`,
+        channel: "in-app",
+        isRead: false
+      }).catch(() => {
+      });
+      res.json({ tasting: updated, credit, decision });
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  registerCrud(app, "/api/tasting-credits", {
+    getAll: () => storage.getTastingCredits(),
+    create: (data) => storage.createTastingCredit(data),
+    update: (id, data) => storage.updateTastingCredit(id, data),
+    remove: async () => {
+      throw new Error("Tasting credits are retained for audit");
+    }
+  });
+  app.get("/api/quotations", isAdmin, async (_req, res) => {
+    try {
+      res.json(await storage.getQuotations());
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  app.post("/api/quotations", isAdmin, async (req, res) => {
+    try {
+      const q = await storage.createQuotation(req.body);
+      res.status(201).json(q);
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  app.patch("/api/quotations/:id", isAdmin, async (req, res) => {
+    try {
+      const existing = await storage.getQuotation(Number(req.params.id));
+      if (!existing) return res.status(404).json({ error: "Not found" });
+      let update = { ...req.body };
+      if (Array.isArray(req.body.items) && req.body.items.length > 0) {
+        const guestCount = Number(req.body.guestCount || existing.guestCount || 10);
+        const pricing = calculateMenuPricing(req.body.items, {
+          guestCount,
+          serviceCharge: Number(req.body.serviceCharge ?? existing.serviceCharge ?? 0),
+          deliveryFee: Number(req.body.deliveryFee ?? existing.deliveryFee ?? 0),
+          discount: Number(req.body.discount ?? existing.discount ?? 0)
+        });
+        update = {
+          ...update,
+          items: pricing.lines,
+          subtotal: pricing.subtotal,
+          tax: pricing.tax,
+          total: pricing.total,
+          advanceAmount: pricing.advanceAmount,
+          guestCount
+        };
+      }
+      const q = await storage.updateQuotation(existing.id, update);
+      if (req.body.status && req.body.status !== existing.status) {
+        await storage.createNotification({
+          audience: "customer",
+          customerPhone: existing.customerPhone,
+          title: `Quotation ${req.body.status}`,
+          message: `Your quotation #${existing.id} is now ${req.body.status}.`,
+          channel: "in-app",
+          isRead: false
+        }).catch(() => {
+        });
+      }
+      res.json(q);
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  app.delete("/api/quotations/:id", isAdmin, async (req, res) => {
+    try {
+      await storage.updateQuotation(Number(req.params.id), { status: "cancelled" });
+      res.status(204).end();
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  app.get("/api/refunds", isAdmin, async (_req, res) => {
+    try {
+      res.json(await storage.getRefunds());
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  app.post("/api/refunds", isAdmin, async (req, res) => {
+    try {
+      const amount = Number(req.body.amount);
+      if (!amount || amount <= 0) return res.status(400).json({ error: "Refund amount must be positive" });
+      if (req.body.status === "completed" && !req.body.providerRef) {
+        return res.status(400).json({ error: "Provider reference is required before marking a refund completed" });
+      }
+      const refund = await storage.createRefund({
+        ...req.body,
+        amount,
+        status: req.body.status || "requested",
+        refundType: req.body.refundType || "cash"
+      });
+      res.status(201).json(refund);
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  app.patch("/api/refunds/:id", isAdmin, async (req, res) => {
+    try {
+      const existing = await storage.getRefund(Number(req.params.id));
+      if (!existing) return res.status(404).json({ error: "Not found" });
+      const nextStatus = req.body.status;
+      if (nextStatus === "completed" && !req.body.providerRef && !existing.providerRef) {
+        return res.status(400).json({ error: "Provider reference is required before marking a refund completed" });
+      }
+      const refund = await storage.updateRefund(existing.id, req.body);
+      res.json(refund);
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  app.delete("/api/refunds/:id", isAdmin, async (req, res) => {
+    try {
+      await storage.updateRefund(Number(req.params.id), { status: "cancelled" });
+      res.status(204).end();
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  registerCrud(app, "/api/coupons", {
+    getAll: () => storage.getCoupons(),
+    create: (data) => storage.createCoupon(data),
+    update: (id, data) => storage.updateCoupon(id, data),
+    remove: (id) => storage.deleteCoupon(id)
+  });
+  registerCrud(app, "/api/reviews", {
+    getAll: () => storage.getReviews(false),
+    create: (data) => storage.createReview({ ...data, status: data.status || "pending" }),
+    update: (id, data) => storage.updateReview(id, data),
+    remove: (id) => storage.deleteReview(id)
+  });
+  registerCrud(app, "/api/event-expenses", {
+    getAll: () => storage.getEventExpenses(),
+    create: (data) => storage.createEventExpense(data),
+    update: (id, data) => storage.updateEventExpense(id, data),
+    remove: (id) => storage.deleteEventExpense(id)
+  });
+  registerCrud(app, "/api/suppliers", {
+    getAll: () => storage.getSuppliers(),
+    create: (data) => storage.createSupplier(data),
+    update: (id, data) => storage.updateSupplier(id, data),
+    remove: (id) => storage.deleteSupplier(id)
+  });
+  registerCrud(app, "/api/ingredients", {
+    getAll: () => storage.getIngredients(),
+    create: (data) => storage.createIngredient(data),
+    update: (id, data) => storage.updateIngredient(id, data),
+    remove: (id) => storage.deleteIngredient(id)
+  });
+  registerCrud(app, "/api/purchase-orders", {
+    getAll: () => storage.getPurchaseOrders(),
+    create: (data) => storage.createPurchaseOrder({
+      ...data,
+      total: Number(data.total) || (Number(data.quantity) || 0) * (Number(data.unitCost) || 0)
+    }),
+    update: (id, data) => storage.updatePurchaseOrder(id, data),
+    remove: (id) => storage.deletePurchaseOrder(id)
+  });
+  registerCrud(app, "/api/staff", {
+    getAll: () => storage.getStaff(),
+    create: (data) => storage.createStaff(data),
+    update: (id, data) => storage.updateStaff(id, data),
+    remove: (id) => storage.deleteStaff(id)
+  });
+  registerCrud(app, "/api/attendance", {
+    getAll: () => storage.getAttendance(),
+    create: (data) => storage.createAttendance(data),
+    update: (id, data) => storage.updateAttendance(id, data),
+    remove: (id) => storage.deleteAttendance(id)
+  });
+  registerCrud(app, "/api/deliveries", {
+    getAll: () => storage.getDeliveries(),
+    create: (data) => storage.createDelivery(data),
+    update: (id, data) => storage.updateDelivery(id, data),
+    remove: (id) => storage.deleteDelivery(id)
+  });
+  registerCrud(app, "/api/notifications", {
+    getAll: () => storage.getNotifications(),
+    create: (data) => storage.createNotification(data),
+    update: (id, data) => storage.updateNotification(id, data),
+    remove: (id) => storage.deleteNotification(id)
+  });
+  registerCrud(app, "/api/support-tickets", {
+    getAll: () => storage.getSupportTickets(),
+    create: (data) => storage.createSupportTicket(data),
+    update: (id, data) => storage.updateSupportTicket(id, data),
+    remove: (id) => storage.deleteSupportTicket(id)
+  });
+  app.get("/api/profitability", isAdmin, async (_req, res) => {
+    try {
+      res.json(await storage.getProfitability());
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+}
+
+// server/app.ts
+init_db();
+
+// server/uploadRoute.ts
+var import_multer = __toESM(require("multer"), 1);
+var import_path = __toESM(require("path"), 1);
+var import_drizzle_orm3 = require("drizzle-orm");
+init_db();
+init_schema();
+var ALLOWED_MIME_TYPES = /* @__PURE__ */ new Set(["image/jpeg", "image/png", "image/webp"]);
+var ALLOWED_EXTENSIONS = /* @__PURE__ */ new Set([".jpg", ".jpeg", ".png", ".webp"]);
+var MAX_SIZE_BYTES = 2 * 1024 * 1024;
+var upload = (0, import_multer.default)({
+  storage: import_multer.default.memoryStorage(),
+  limits: { fileSize: MAX_SIZE_BYTES, files: 1 },
+  fileFilter: (_req, file, cb) => {
+    if (ALLOWED_MIME_TYPES.has(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error("Only JPG, PNG, and WebP images are allowed"));
+    }
+  }
+});
+function registerUploadRoutes(app) {
+  app.post(
+    "/api/uploads/file",
+    isAdmin,
+    (req, res, next) => {
+      upload.single("file")(req, res, (err) => {
+        if (err instanceof import_multer.default.MulterError) {
+          if (err.code === "LIMIT_FILE_SIZE") {
+            return res.status(400).json({ error: "File size must be under 2MB" });
+          }
+          return res.status(400).json({ error: err.message });
+        }
+        if (err) {
+          return res.status(400).json({ error: err.message });
+        }
+        next();
+      });
+    },
+    async (req, res) => {
+      try {
+        if (!req.file) {
+          return res.status(400).json({ error: "No file provided" });
+        }
+        const rawExt = import_path.default.extname(req.file.originalname || "").toLowerCase();
+        const ext = ALLOWED_EXTENSIONS.has(rawExt) ? rawExt : ".jpg";
+        const baseName = import_path.default.basename(req.file.originalname || "image", rawExt).replace(/[^a-zA-Z0-9_-]+/g, "-").slice(0, 80) || "image";
+        const [row] = await db.insert(uploadedFiles).values({
+          filename: `${baseName}${ext}`,
+          mimeType: req.file.mimetype,
+          size: req.file.size,
+          data: req.file.buffer.toString("base64")
+        }).returning({ id: uploadedFiles.id });
+        console.log(`[upload] stored ${req.file.originalname} as file #${row.id}`);
+        res.status(201).json({ url: `/api/uploads/${row.id}`, id: row.id });
+      } catch (e) {
+        console.error("Upload failed:", e);
+        res.status(500).json({ error: "Upload failed. Please try again." });
+      }
+    }
+  );
+  app.get("/api/uploads/:id", async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) {
+        return res.status(404).json({ error: "Not found" });
+      }
+      const [row] = await db.select().from(uploadedFiles).where((0, import_drizzle_orm3.eq)(uploadedFiles.id, id)).limit(1);
+      if (!row) return res.status(404).json({ error: "Not found" });
+      res.status(200).set("Content-Type", row.mimeType).set("Cache-Control", "public, max-age=31536000, immutable").send(Buffer.from(row.data, "base64"));
+    } catch (e) {
+      console.error("Upload fetch failed:", e);
+      res.status(500).json({ error: "Could not load image" });
+    }
+  });
+  app.post("/api/uploads/request-url", (_req, res) => {
+    res.status(503).json({
+      error: "Object Storage is not configured. Use POST /api/uploads/file with multipart/form-data instead."
+    });
+  });
+}
+
+// server/seed.ts
+init_pgClient();
+var import_bcryptjs3 = __toESM(require("bcryptjs"), 1);
+var import_crypto4 = __toESM(require("crypto"), 1);
+async function seed() {
+  const existingCities = await pgClient.getAll("Cities");
+  if (existingCities.length > 0) return;
+  const cityData = [
+    { name: "Delhi NCR", slug: "delhi", active: true },
+    { name: "Mumbai", slug: "mumbai", active: true },
+    { name: "Bangalore", slug: "bangalore", active: true },
+    { name: "Hyderabad", slug: "hyderabad", active: true },
+    { name: "Chennai", slug: "chennai", active: true },
+    { name: "Pune", slug: "pune", active: true }
+  ];
+  const insertedCities = [];
+  for (const c of cityData) {
+    const inserted = await pgClient.append("Cities", c);
+    insertedCities.push(inserted);
+  }
+  const delhiId = insertedCities.find((c) => c.slug === "delhi").id;
+  const packageData = [
+    {
+      name: "Royal Wedding Feast",
+      description: "A grand vegetarian spread perfect for wedding celebrations with traditional North Indian flavors.",
+      image: "/assets/package-wedding.jpg",
+      cityId: delhiId,
+      serviceType: "zayka-buffet",
+      pricePerPerson: 799,
+      minGuests: 50,
+      maxGuests: 500,
+      isVeg: true,
+      occasion: ["wedding", "engagement"],
+      menuItems: [
+        { id: "s1", name: "Paneer Tikka", category: "Starters", isVeg: true },
+        { id: "s2", name: "Hara Bhara Kebab", category: "Starters", isVeg: true },
+        { id: "m1", name: "Shahi Paneer", category: "Main Course", isVeg: true },
+        { id: "m2", name: "Dal Makhani", category: "Main Course", isVeg: true },
+        { id: "b1", name: "Butter Naan", category: "Breads & Rice", isVeg: true },
+        { id: "b2", name: "Veg Biryani", category: "Breads & Rice", isVeg: true },
+        { id: "d1", name: "Gulab Jamun", category: "Desserts", isVeg: true },
+        { id: "d2", name: "Rasmalai", category: "Desserts", isVeg: true }
+      ],
+      addOns: [
+        { id: "a1", name: "Live Chaat Counter", pricePerPerson: 99 },
+        { id: "a2", name: "Ice Cream Station", pricePerPerson: 79 }
+      ],
+      serviceFee: 5e3,
+      deliveryFee: 0,
+      active: true
+    },
+    {
+      name: "Corporate Classic",
+      description: "Professional boxed meal service ideal for corporate meetings, seminars, and office events.",
+      image: "/assets/package-corporate.jpg",
+      cityId: delhiId,
+      serviceType: "zayka-box",
+      pricePerPerson: 399,
+      minGuests: 20,
+      maxGuests: 200,
+      isVeg: false,
+      occasion: ["corporate"],
+      menuItems: [
+        { id: "s4", name: "Chicken Tikka", category: "Starters", isVeg: false },
+        { id: "s5", name: "Veg Spring Rolls", category: "Starters", isVeg: true },
+        { id: "m5", name: "Butter Chicken", category: "Main Course", isVeg: false },
+        { id: "m6", name: "Paneer Butter Masala", category: "Main Course", isVeg: true },
+        { id: "b4", name: "Tandoori Roti", category: "Breads & Rice", isVeg: true },
+        { id: "d3", name: "Fruit Custard", category: "Desserts", isVeg: true }
+      ],
+      addOns: [
+        { id: "a4", name: "Extra Starter", pricePerPerson: 59 },
+        { id: "a5", name: "Beverages Pack", pricePerPerson: 39 }
+      ],
+      serviceFee: 0,
+      deliveryFee: 1500,
+      active: true
+    },
+    {
+      name: "Birthday Bash Special",
+      description: "Fun-filled menu curated for birthday celebrations with crowd-pleasing favorites for all ages.",
+      image: "/assets/package-birthday.jpg",
+      cityId: delhiId,
+      serviceType: "zayka-buffet",
+      pricePerPerson: 599,
+      minGuests: 25,
+      maxGuests: 150,
+      isVeg: false,
+      occasion: ["birthday", "kitty-party"],
+      menuItems: [
+        { id: "s6", name: "Chicken Lollipop", category: "Starters", isVeg: false },
+        { id: "s7", name: "Paneer Tikka", category: "Starters", isVeg: true },
+        { id: "m8", name: "Kadhai Chicken", category: "Main Course", isVeg: false },
+        { id: "m9", name: "Paneer Do Pyaza", category: "Main Course", isVeg: true },
+        { id: "b6", name: "Garlic Naan", category: "Breads & Rice", isVeg: true },
+        { id: "b7", name: "Chicken Biryani", category: "Breads & Rice", isVeg: false },
+        { id: "d4", name: "Chocolate Brownie", category: "Desserts", isVeg: true }
+      ],
+      addOns: [
+        { id: "a6", name: "Birthday Cake (2kg)", pricePerPerson: 25 },
+        { id: "a7", name: "Mocktail Bar", pricePerPerson: 89 }
+      ],
+      serviceFee: 3e3,
+      deliveryFee: 0,
+      active: true
+    },
+    {
+      name: "House Party Platter",
+      description: "Casual yet delicious spread for intimate gatherings, house parties, and family get-togethers.",
+      image: "/assets/package-party.jpg",
+      cityId: delhiId,
+      serviceType: "zayka-box",
+      pricePerPerson: 449,
+      minGuests: 10,
+      maxGuests: 50,
+      isVeg: true,
+      occasion: ["housewarming", "kitty-party", "other"],
+      menuItems: [
+        { id: "s9", name: "Aloo Tikki", category: "Starters", isVeg: true },
+        { id: "s10", name: "Samosa", category: "Starters", isVeg: true },
+        { id: "m11", name: "Rajma Masala", category: "Main Course", isVeg: true },
+        { id: "m12", name: "Matar Paneer", category: "Main Course", isVeg: true },
+        { id: "b8", name: "Butter Naan", category: "Breads & Rice", isVeg: true },
+        { id: "d6", name: "Kheer", category: "Desserts", isVeg: true }
+      ],
+      addOns: [
+        { id: "a9", name: "Raita & Papad", pricePerPerson: 29 },
+        { id: "a10", name: "Sweet Box", pricePerPerson: 69 }
+      ],
+      serviceFee: 0,
+      deliveryFee: 500,
+      active: true
+    }
+  ];
+  for (const pkg of packageData) {
+    await pgClient.append("Packages", pkg);
+  }
+  console.log("Base data seeded successfully");
+}
+async function seedMenuCatalogue() {
+  const existing = await pgClient.getAll("MenuCategories");
+  if (existing.length > 0) return;
+  const categories = [
+    { name: "Welcome Drinks", slug: "welcome-drinks", description: "Refreshing welcome beverages", sortOrder: 1 },
+    { name: "Soups", slug: "soups", description: "Warm and comforting soups", sortOrder: 2 },
+    { name: "Veg Starters", slug: "veg-starters", description: "Vegetarian appetisers", sortOrder: 3 },
+    { name: "Non-Veg Starters", slug: "non-veg-starters", description: "Meat and seafood appetisers", sortOrder: 4 },
+    { name: "Chaat", slug: "chaat", description: "Indian street-style chaat", sortOrder: 5 },
+    { name: "Main Course Veg", slug: "main-course-veg", description: "Vegetarian main dishes", sortOrder: 6 },
+    { name: "Main Course Non-Veg", slug: "main-course-non-veg", description: "Non-vegetarian main dishes", sortOrder: 7 },
+    { name: "Dal", slug: "dal", description: "Slow-cooked lentils", sortOrder: 8 },
+    { name: "Rice", slug: "rice", description: "Rice preparations", sortOrder: 9 },
+    { name: "Biryani", slug: "biryani", description: "Aromatic biryani", sortOrder: 10 },
+    { name: "Indian Breads", slug: "indian-breads", description: "Freshly baked breads", sortOrder: 11 },
+    { name: "Salads", slug: "salads", description: "Fresh salads and raita", sortOrder: 12 },
+    { name: "Desserts", slug: "desserts", description: "Indian sweets and desserts", sortOrder: 13 },
+    { name: "Live Counters", slug: "live-counters", description: "Chef-attended live stations", sortOrder: 14 },
+    { name: "Add-ons", slug: "add-ons", description: "Celebration extras and services", sortOrder: 15 }
+  ];
+  const inserted = {};
+  for (const cat of categories) {
+    const row = await pgClient.append("MenuCategories", { ...cat, active: true });
+    inserted[cat.slug] = row.id;
+  }
+  const dishes = [
+    ["welcome-drinks", "Masala Lemonade", 49, "veg", "Fresh lime, mint and roasted cumin"],
+    ["welcome-drinks", "Rose Falooda", 89, "veg", "Rose syrup, basil seeds and vermicelli"],
+    ["welcome-drinks", "Cold Coffee", 79, "veg", "Creamy chilled coffee"],
+    ["soups", "Tomato Shorba", 69, "veg", "Slow-roasted tomato soup with herbs"],
+    ["soups", "Sweet Corn Soup", 79, "veg", "Sweet corn and vegetable broth"],
+    ["soups", "Chicken Clear Soup", 99, "nonveg", "Light chicken broth with pepper"],
+    ["veg-starters", "Paneer Tikka", 189, "veg", "Char-grilled cottage cheese with spices"],
+    ["veg-starters", "Hara Bhara Kebab", 149, "veg", "Spinach, peas and potato patties"],
+    ["veg-starters", "Crispy Corn", 139, "veg", "Golden fried corn with pepper and herbs"],
+    ["non-veg-starters", "Chicken Tikka", 229, "nonveg", "Yogurt-marinated tandoori chicken"],
+    ["non-veg-starters", "Chicken Lollipop", 249, "nonveg", "Spiced chicken winglets"],
+    ["non-veg-starters", "Fish Amritsari", 269, "nonveg", "Gram-flour fried fish with ajwain"],
+    ["chaat", "Pani Puri Counter", 799, "veg", "Live pani puri station (per counter)"],
+    ["chaat", "Dahi Bhalla", 119, "veg", "Lentil dumplings with yogurt and chutney"],
+    ["chaat", "Sev Puri", 109, "veg", "Crisp puris with potato, chutney and sev"],
+    ["main-course-veg", "Shahi Paneer", 219, "veg", "Paneer in rich tomato-cashew gravy"],
+    ["main-course-veg", "Paneer Butter Masala", 229, "veg", "Creamy tomato butter gravy"],
+    ["main-course-veg", "Kadhai Veg", 189, "veg", "Seasonal vegetables with kadhai masala"],
+    ["main-course-non-veg", "Butter Chicken", 289, "nonveg", "Tandoori chicken in silky tomato gravy"],
+    ["main-course-non-veg", "Kadhai Chicken", 269, "nonveg", "Chicken cooked with peppers and spices"],
+    ["main-course-non-veg", "Mutton Rogan Josh", 349, "nonveg", "Kashmiri-style slow-cooked mutton"],
+    ["dal", "Dal Makhani", 179, "veg", "Black lentils simmered overnight"],
+    ["dal", "Dal Tadka", 149, "veg", "Yellow lentils with ghee tempering"],
+    ["rice", "Jeera Rice", 129, "veg", "Basmati rice with cumin"],
+    ["rice", "Veg Pulao", 159, "veg", "Fragrant rice with vegetables"],
+    ["biryani", "Veg Dum Biryani", 249, "veg", "Layered basmati biryani with vegetables"],
+    ["biryani", "Chicken Dum Biryani", 319, "nonveg", "Hyderabadi-style chicken biryani"],
+    ["indian-breads", "Butter Naan", 39, "veg", "Tandoori naan brushed with butter"],
+    ["indian-breads", "Garlic Naan", 49, "veg", "Naan topped with garlic and coriander"],
+    ["indian-breads", "Tandoori Roti", 25, "veg", "Whole-wheat tandoori roti"],
+    ["salads", "Green Salad", 59, "veg", "Fresh cucumber, tomato and onion"],
+    ["salads", "Boondi Raita", 69, "veg", "Yogurt with crisp gram-flour pearls"],
+    ["desserts", "Gulab Jamun", 79, "veg", "Warm milk dumplings in sugar syrup"],
+    ["desserts", "Rasmalai", 99, "veg", "Cottage cheese discs in saffron milk"],
+    ["desserts", "Chocolate Brownie", 89, "veg", "Fudgy brownie with chocolate sauce"],
+    ["live-counters", "Chaat Counter", 1499, "veg", "Chef-attended chaat station (per counter)"],
+    ["live-counters", "Dosa Counter", 1799, "veg", "Live dosa station (per counter)"],
+    ["live-counters", "Pasta Counter", 1899, "veg", "Live pasta station (per counter)"],
+    ["live-counters", "Mocktail Counter", 1599, "veg", "Live mocktail bar (per counter)"],
+    ["add-ons", "Celebration Cake 2kg", 1499, "veg", "Custom celebration cake (per cake)"],
+    ["add-ons", "Crockery & Cutlery", 39, "veg", "Premium disposable crockery (per guest)"],
+    ["add-ons", "Event Decoration", 8999, "veg", "Themed decoration setup (per event)"]
+  ];
+  const unitForSlug = (slug) => {
+    if (slug === "live-counters") return "per-counter";
+    if (slug === "add-ons") return "fixed";
+    if (slug === "indian-breads") return "per-plate";
+    return "per-person";
+  };
+  for (let i = 0; i < dishes.length; i++) {
+    const [slug, name, price, dietType, description] = dishes[i];
+    await pgClient.append("MenuItems", {
+      categoryId: inserted[slug],
+      name,
+      description,
+      ingredients: "",
+      allergens: dietType === "nonveg" ? "May contain dairy" : "May contain dairy, gluten",
+      dietType,
+      price,
+      pricingUnit: unitForSlug(slug),
+      minQuantity: 1,
+      recommendedPerGuest: 1,
+      imageUrl: "",
+      available: true,
+      active: true,
+      sortOrder: i + 1
+    });
+  }
+  console.log("Menu catalogue seeded successfully");
+}
+async function seedGrowthData() {
+  const existingCoupons = await pgClient.getAll("Coupons");
+  if (existingCoupons.length === 0) {
+    await pgClient.append("Coupons", {
+      code: "WELCOME10",
+      description: "10% off your first event booking",
+      discountType: "percent",
+      discountValue: 10,
+      minOrderValue: 5e3,
+      maxDiscount: 1e3,
+      usageLimit: 500,
+      usedCount: 0,
+      active: true,
+      expiresAt: new Date(Date.now() + 90 * 24 * 60 * 60 * 1e3).toISOString().slice(0, 10)
+    });
+    await pgClient.append("Coupons", {
+      code: "TASTE500",
+      description: "\u20B9500 off after a completed tasting",
+      discountType: "fixed",
+      discountValue: 500,
+      minOrderValue: 1e4,
+      maxDiscount: 500,
+      usageLimit: 500,
+      usedCount: 0,
+      active: true,
+      expiresAt: new Date(Date.now() + 90 * 24 * 60 * 60 * 1e3).toISOString().slice(0, 10)
+    });
+  }
+  const existingSuppliers = await pgClient.getAll("Suppliers");
+  if (existingSuppliers.length === 0) {
+    const supplier = await pgClient.append("Suppliers", {
+      name: "Mumbai Fresh Produce",
+      contactName: "Imran Shaikh",
+      phone: "9820012345",
+      email: "orders@mumbaifresh.in",
+      category: "Vegetables",
+      active: true
+    });
+    await pgClient.append("Ingredients", {
+      name: "Paneer",
+      unit: "kg",
+      stockQuantity: 40,
+      reorderLevel: 10,
+      costPerUnit: 320,
+      supplierId: supplier.id,
+      active: true
+    });
+    await pgClient.append("Ingredients", {
+      name: "Basmati Rice",
+      unit: "kg",
+      stockQuantity: 80,
+      reorderLevel: 20,
+      costPerUnit: 110,
+      supplierId: supplier.id,
+      active: true
+    });
+  }
+  const existingStaff = await pgClient.getAll("Staff");
+  if (existingStaff.length === 0) {
+    await pgClient.append("Staff", { name: "Ramesh Yadav", phone: "9820023456", role: "kitchen", dailyRate: 900, active: true });
+    await pgClient.append("Staff", { name: "Suresh Patil", phone: "9820034567", role: "delivery", dailyRate: 750, active: true });
+    await pgClient.append("Staff", { name: "Anita More", phone: "9820045678", role: "coordinator", dailyRate: 1e3, active: true });
+  }
+}
+async function seedKitchenInventory() {
+  const existingKitchen = await pgClient.getAll("KitchenInventory");
+  if (existingKitchen.length > 0) return;
+  const items = [
+    { itemName: "Chicken Biryani", quantityAvailable: 150, pricePerPerson: 250, cuisineType: "North Indian", prepTimeMinutes: 45, isVeg: false, active: true },
+    { itemName: "Paneer Tikka", quantityAvailable: 80, pricePerPerson: 220, cuisineType: "North Indian", prepTimeMinutes: 30, isVeg: true, active: true },
+    { itemName: "Gulab Jamun", quantityAvailable: 200, pricePerPerson: 50, cuisineType: "Dessert", prepTimeMinutes: 15, isVeg: true, active: true },
+    { itemName: "Dal Makhani", quantityAvailable: 120, pricePerPerson: 180, cuisineType: "North Indian", prepTimeMinutes: 35, isVeg: true, active: true },
+    { itemName: "Paneer Butter Masala", quantityAvailable: 100, pricePerPerson: 200, cuisineType: "North Indian", prepTimeMinutes: 30, isVeg: true, active: true }
+  ];
+  for (const item of items) {
+    await pgClient.append("KitchenInventory", item);
+  }
+  console.log("Kitchen inventory seeded successfully");
+}
+async function seedAdminUser() {
+  const existingUsers = await pgClient.getAll("Users");
+  const existingByUsername = existingUsers.find((u) => u.username === "admin");
+  if (existingByUsername) return;
+  const existingByEmail = existingUsers.find((u) => u.email === "admin@zaykabox.com");
+  if (existingByEmail) return;
+  const hashedPassword = await import_bcryptjs3.default.hash("ZaykaAdmin@2026", 10);
+  const id = import_crypto4.default.randomUUID();
+  await pgClient.append("Users", {
+    id,
+    username: "admin",
+    password: hashedPassword,
+    email: "admin@zaykabox.com",
+    firstName: "Admin",
+    lastName: "User",
+    role: "admin",
+    createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+    updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+  }, false);
+  console.log("Admin user seeded successfully");
+}
+
+// server/app.ts
+init_pgClient();
+var import_path2 = __toESM(require("path"), 1);
+var import_fs = __toESM(require("fs"), 1);
+async function createApp(options = {}) {
+  const { serveStatic = false } = options;
+  const app = (0, import_express.default)();
+  app.set("trust proxy", 1);
+  const distPath = import_path2.default.resolve(process.cwd(), "dist");
+  app.get("/health", (_req, res) => {
+    res.status(200).json({ status: "ok" });
+  });
+  app.use((0, import_helmet.default)({
+    contentSecurityPolicy: false,
+    crossOriginEmbedderPolicy: false
+  }));
+  const apiLimiter = (0, import_express_rate_limit.default)({
+    windowMs: 15 * 60 * 1e3,
+    max: 200,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { message: "Too many requests, please try again later.", error: "Too many requests, please try again later." },
+    skip: (req) => req.path.startsWith("/api/public/cities") || req.path.startsWith("/api/public/packages")
+  });
+  const loginLimiter = (0, import_express_rate_limit.default)({
+    windowMs: 15 * 60 * 1e3,
+    max: 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { message: "Too many login attempts, please try again in 15 minutes.", error: "Too many login attempts, please try again in 15 minutes." }
+  });
+  app.use("/api/", apiLimiter);
+  app.use("/api/login", loginLimiter);
+  app.use(import_express.default.json({ limit: "2mb" }));
+  app.get("/api/health", async (_req, res) => {
+    try {
+      await db.execute(import_drizzle_orm4.sql`SELECT 1`);
+      res.json({
+        status: "ok",
+        db: "connected",
+        config: {
+          databaseUrlPresent: !!process.env.DATABASE_URL,
+          sessionSecretPresent: !!process.env.SESSION_SECRET,
+          nodeEnv: process.env.NODE_ENV || "development"
+        }
+      });
+    } catch (e) {
+      console.error("Health check DB error:", e);
+      res.status(500).json({ status: "error", db: "disconnected", error: e.message });
+    }
+  });
+  await setupAuth(app);
+  registerAuthRoutes(app);
+  registerRoutes(app);
+  registerUploadRoutes(app);
+  const uploadsDir = import_path2.default.resolve(process.cwd(), "public/uploads");
+  try {
+    if (!import_fs.default.existsSync(uploadsDir)) {
+      import_fs.default.mkdirSync(uploadsDir, { recursive: true });
+    }
+    app.use("/uploads", import_express.default.static(uploadsDir, { maxAge: "30d", immutable: true }));
+  } catch (e) {
+    console.warn("Uploads directory unavailable:", e.message);
+  }
+  if (serveStatic) {
+    const indexPath = import_path2.default.join(distPath, "index.html");
+    const indexHtml = import_fs.default.existsSync(indexPath) ? import_fs.default.readFileSync(indexPath, "utf-8") : "<!doctype html><html><body>Starting\u2026</body></html>";
+    app.use(import_express.default.static(distPath, { maxAge: "1h" }));
+    app.get("/{*splat}", (_req, res) => {
+      res.status(200).type("html").set("Cache-Control", "no-cache").send(indexHtml);
+    });
+  }
+  return app;
+}
+var readyPromise = null;
+function ensureDatabaseReady() {
+  if (!readyPromise) {
+    readyPromise = (async () => {
+      console.log("Initializing database...");
+      try {
+        await pgClient.init();
+      } catch (e) {
+        console.error("Database init failed:", e.message);
+        readyPromise = null;
+        throw e;
+      }
+      console.log("Database initialized");
+      try {
+        await seed();
+        await seedAdminUser();
+        await seedKitchenInventory();
+        await seedMenuCatalogue();
+        await seedGrowthData();
+        const { storage: storageModule } = await Promise.resolve().then(() => (init_storage(), storage_exports));
+        await storageModule.seedSiteSettings();
+      } catch (e) {
+        console.error("Seeding failed:", e.message, e);
+        readyPromise = null;
+        throw e;
+      }
+    })();
+  }
+  return readyPromise;
+}
+
+// server/handler.ts
+var appPromise = null;
+function configSnapshot() {
+  return {
+    databaseUrlPresent: !!process.env.DATABASE_URL,
+    sessionSecretPresent: !!process.env.SESSION_SECRET,
+    nodeEnv: process.env.NODE_ENV || "development"
+  };
+}
+function getApp() {
+  if (!appPromise) {
+    appPromise = (async () => {
+      const app = await createApp({ serveStatic: false });
+      try {
+        await ensureDatabaseReady();
+      } catch (e) {
+        console.error("ensureDatabaseReady failed:", e?.message || e);
+      }
+      return app;
+    })();
+  }
+  return appPromise;
+}
+async function handler(req, res) {
+  try {
+    const app = await getApp();
+    return app(req, res);
+  } catch (e) {
+    console.error("Serverless handler failed to start:", e?.stack || e);
+    if (!res.headersSent) {
+      res.statusCode = 500;
+      res.setHeader("Content-Type", "application/json");
+      res.end(
+        JSON.stringify({
+          error: "Backend failed to start",
+          message: e?.message || String(e),
+          config: configSnapshot()
+        })
+      );
+      return;
+    }
+    res.end();
+  }
+}

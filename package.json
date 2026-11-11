@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "NODE_ENV=development tsx server/index.ts",
     "start": "NODE_ENV=production node --import tsx server/index.ts",
-    "build": "vite build",
+    "build": "vite build && npm run build:api",
+    "build:api": "node scripts/build-server-handler.mjs",
     "build:dev": "vite build --mode development",
     "lint": "eslint .",
     "preview": "vite preview",

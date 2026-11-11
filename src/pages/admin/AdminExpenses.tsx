@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Plus, Pencil, Trash2, AlertTriangle, TrendingUp, IndianRupee } from "lucide-react";
-import type { ExpenseConfig, Company } from "../../../../shared/schema";
+import type { ExpenseConfig, Company } from "../../../shared/schema";
 
 const deptOptions = ["HR", "IT", "Finance", "Marketing", "Operations", "Sales", "Management", "R&D", "Legal", "Other"];
 

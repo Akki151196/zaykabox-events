@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Plus, Pencil, Trash2, ChefHat, UtensilsCrossed, Clock, Package } from "lucide-react";
-import type { KitchenInventoryItem, KitchenOrder } from "../../../../shared/schema";
+import type { KitchenInventoryItem, KitchenOrder } from "../../../shared/schema";
 
 const cuisineTypes = ["North Indian", "South Indian", "Chinese", "Continental", "Mughlai", "Street Food", "Dessert", "Beverages", "Other"];
 const kitchenOrderStatuses = ["pending", "preparing", "ready", "delivered", "cancelled"];
