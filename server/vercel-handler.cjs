@@ -677,7 +677,12 @@ function envSnapshot() {
     databaseUrlPresent: !!getDatabaseUrl(),
     databaseUrlVars: databaseUrlVarsPresent(),
     sessionSecretPresent: !!process.env.SESSION_SECRET,
-    nodeEnv: process.env.NODE_ENV || "development"
+    nodeEnv: process.env.NODE_ENV || "development",
+    // "production" vs "preview" tells us which Vercel environment this function
+    // actually runs in — a domain aliased to a preview deploy won't see
+    // Production-only variables.
+    vercelEnv: process.env.VERCEL_ENV || null,
+    vercelRegion: process.env.VERCEL_REGION || null
   };
 }
 var DATABASE_URL_VARS;
