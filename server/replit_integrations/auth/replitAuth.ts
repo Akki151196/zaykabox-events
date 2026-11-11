@@ -84,6 +84,12 @@ export async function setupAuth(app: Express) {
       user = await authStorage.getUserByUsernameOrEmail(username);
     } catch (error) {
       console.error("Login lookup error:", error);
+      if (!getDatabaseUrl()) {
+        return res.status(503).json({
+          message:
+            "The server has no database configured. Add DATABASE_URL to the hosting environment and redeploy.",
+        });
+      }
       return res.status(500).json({ message: "Authentication service temporarily unavailable" });
     }
 
