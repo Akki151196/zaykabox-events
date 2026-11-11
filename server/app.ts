@@ -8,6 +8,7 @@ import { registerUploadRoutes } from "./uploadRoute";
 import { seed, seedAdminUser, seedKitchenInventory, seedMenuCatalogue, seedGrowthData } from "./seed";
 import { setupAuth, registerAuthRoutes } from "./replit_integrations/auth";
 import { pgClient } from "./pgClient";
+import { envSnapshot } from "./env";
 import path from "path";
 import fs from "fs";
 
@@ -52,11 +53,7 @@ export async function createApp(options: { serveStatic?: boolean } = {}) {
   app.use(express.json({ limit: "2mb" }));
 
   app.get("/api/health", async (_req, res) => {
-    const config = {
-      databaseUrlPresent: !!process.env.DATABASE_URL,
-      sessionSecretPresent: !!process.env.SESSION_SECRET,
-      nodeEnv: process.env.NODE_ENV || "development",
-    };
+    const config = envSnapshot();
     try {
       await db.execute(sql`SELECT 1`);
       res.json({ status: "ok", db: "connected", config });

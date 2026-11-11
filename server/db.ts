@@ -2,6 +2,7 @@ import "dotenv/config";
 import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import * as schema from "../shared/schema";
+import { getDatabaseUrl } from "./env";
 
 /*
  * Always pass ssl: { rejectUnauthorized: false } explicitly so that pg
@@ -12,11 +13,11 @@ import * as schema from "../shared/schema";
  * By explicitly specifying ssl here we override the URL parameter and silence
  * the warning without weakening security on Replit's private network.
  */
-const connectionString = process.env.DATABASE_URL;
+const connectionString = getDatabaseUrl();
 
 if (!connectionString) {
   console.error(
-    "DATABASE_URL is not set. Add it to your environment (locally in .env, on Vercel under Settings -> Environment Variables)."
+    "No database connection string found. Set DATABASE_URL (or POSTGRES_URL) in your environment (locally in .env, on Vercel under Settings -> Environment Variables)."
   );
 }
 

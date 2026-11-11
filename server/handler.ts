@@ -1,14 +1,11 @@
 import type { IncomingMessage, ServerResponse } from "http";
 import { createApp, ensureDatabaseReady } from "./app";
+import { envSnapshot } from "./env";
 
 let appPromise: Promise<any> | null = null;
 
 function configSnapshot() {
-  return {
-    databaseUrlPresent: !!process.env.DATABASE_URL,
-    sessionSecretPresent: !!process.env.SESSION_SECRET,
-    nodeEnv: process.env.NODE_ENV || "development",
-  };
+  return envSnapshot();
 }
 
 function getApp() {

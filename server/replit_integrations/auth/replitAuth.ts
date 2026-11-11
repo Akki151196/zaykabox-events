@@ -2,6 +2,7 @@ import crypto from "crypto";
 import type { Express, RequestHandler } from "express";
 import bcrypt from "bcryptjs";
 import { authStorage } from "./storage";
+import { getDatabaseUrl } from "../../env";
 
 function deriveSecret(base: string): string {
   return crypto.createHash("sha256").update(base).digest("hex").slice(0, 64);
@@ -11,8 +12,9 @@ function getSessionSecret(): string {
   if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 16) {
     return process.env.SESSION_SECRET;
   }
-  if (process.env.DATABASE_URL) {
-    return deriveSecret(process.env.DATABASE_URL + "|session");
+  const dbUrl = getDatabaseUrl();
+  if (dbUrl) {
+    return deriveSecret(dbUrl + "|session");
   }
   return deriveSecret("zaykabox-default-session-secret");
 }
@@ -21,8 +23,9 @@ function getJwtSecret(): string {
   if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 16) {
     return process.env.SESSION_SECRET;
   }
-  if (process.env.DATABASE_URL) {
-    return deriveSecret(process.env.DATABASE_URL + "|jwt");
+  const dbUrl = getDatabaseUrl();
+  if (dbUrl) {
+    return deriveSecret(dbUrl + "|jwt");
   }
   return deriveSecret("zaykabox-default-jwt-secret");
 }

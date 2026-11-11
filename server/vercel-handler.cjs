@@ -661,6 +661,38 @@ var init_schema = __esm({
   }
 });
 
+// server/env.ts
+function getDatabaseUrl() {
+  for (const name of DATABASE_URL_VARS) {
+    const value = process.env[name];
+    if (value && value.trim()) return value.trim();
+  }
+  return void 0;
+}
+function databaseUrlVarsPresent() {
+  return Object.fromEntries(DATABASE_URL_VARS.map((name) => [name, !!process.env[name]]));
+}
+function envSnapshot() {
+  return {
+    databaseUrlPresent: !!getDatabaseUrl(),
+    databaseUrlVars: databaseUrlVarsPresent(),
+    sessionSecretPresent: !!process.env.SESSION_SECRET,
+    nodeEnv: process.env.NODE_ENV || "development"
+  };
+}
+var DATABASE_URL_VARS;
+var init_env = __esm({
+  "server/env.ts"() {
+    DATABASE_URL_VARS = [
+      "DATABASE_URL",
+      "POSTGRES_URL",
+      "POSTGRES_PRISMA_URL",
+      "NEON_DATABASE_URL",
+      "PG_CONNECTION_STRING"
+    ];
+  }
+});
+
 // server/db.ts
 var import_config, import_node_postgres, import_pg, connectionString, pool, db;
 var init_db = __esm({
@@ -669,10 +701,11 @@ var init_db = __esm({
     import_node_postgres = require("drizzle-orm/node-postgres");
     import_pg = __toESM(require("pg"), 1);
     init_schema();
-    connectionString = process.env.DATABASE_URL;
+    init_env();
+    connectionString = getDatabaseUrl();
     if (!connectionString) {
       console.error(
-        "DATABASE_URL is not set. Add it to your environment (locally in .env, on Vercel under Settings -> Environment Variables)."
+        "No database connection string found. Set DATABASE_URL (or POSTGRES_URL) in your environment (locally in .env, on Vercel under Settings -> Environment Variables)."
       );
     }
     pool = new import_pg.default.Pool({
@@ -1820,6 +1853,7 @@ var AuthStorage = class {
 var authStorage = new AuthStorage();
 
 // server/replit_integrations/auth/replitAuth.ts
+init_env();
 function deriveSecret(base) {
   return import_crypto3.default.createHash("sha256").update(base).digest("hex").slice(0, 64);
 }
@@ -1827,8 +1861,9 @@ function getJwtSecret() {
   if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 16) {
     return process.env.SESSION_SECRET;
   }
-  if (process.env.DATABASE_URL) {
-    return deriveSecret(process.env.DATABASE_URL + "|jwt");
+  const dbUrl = getDatabaseUrl();
+  if (dbUrl) {
+    return deriveSecret(dbUrl + "|jwt");
   }
   return deriveSecret("zaykabox-default-jwt-secret");
 }
@@ -4094,6 +4129,7 @@ async function seedAdminUser() {
 
 // server/app.ts
 init_pgClient();
+init_env();
 var import_path2 = __toESM(require("path"), 1);
 var import_fs = __toESM(require("fs"), 1);
 async function createApp(options = {}) {
@@ -4127,11 +4163,7 @@ async function createApp(options = {}) {
   app.use("/api/login", loginLimiter);
   app.use(import_express.default.json({ limit: "2mb" }));
   app.get("/api/health", async (_req, res) => {
-    const config = {
-      databaseUrlPresent: !!process.env.DATABASE_URL,
-      sessionSecretPresent: !!process.env.SESSION_SECRET,
-      nodeEnv: process.env.NODE_ENV || "development"
-    };
+    const config = envSnapshot();
     try {
       await db.execute(import_drizzle_orm4.sql`SELECT 1`);
       res.json({ status: "ok", db: "connected", config });
@@ -4203,13 +4235,10 @@ function ensureDatabaseReady() {
 }
 
 // server/handler.ts
+init_env();
 var appPromise = null;
 function configSnapshot() {
-  return {
-    databaseUrlPresent: !!process.env.DATABASE_URL,
-    sessionSecretPresent: !!process.env.SESSION_SECRET,
-    nodeEnv: process.env.NODE_ENV || "development"
-  };
+  return envSnapshot();
 }
 function getApp() {
   if (!appPromise) {
