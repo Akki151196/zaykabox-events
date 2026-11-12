@@ -5,7 +5,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Download, Loader2, Trash2, X } from "lucide-react";
+import { Download, Loader2, Trash2, X, MousePointerClick } from "lucide-react";
 
 export type BulkAction = {
   label: string;
@@ -22,11 +22,16 @@ type BulkActionBarProps = {
   onDelete?: (ids: string[]) => void | Promise<void>;
   onExport?: (ids: string[]) => void;
   actions?: BulkAction[];
+  onSelectAll?: () => void;
+  allSelected?: boolean;
 };
 
 /**
  * Sticky toolbar shown when rows are selected. Owns the delete confirmation,
  * per-action pending state and error toasts so each admin page stays small.
+ *
+ * When nothing is selected it renders a lightweight hint instead of nothing,
+ * so admins can see that bulk actions exist on every module.
  */
 export default function BulkActionBar({
   count,
@@ -36,12 +41,28 @@ export default function BulkActionBar({
   onDelete,
   onExport,
   actions = [],
+  onSelectAll,
+  allSelected = false,
 }: BulkActionBarProps) {
   const { toast } = useToast();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
 
-  if (count === 0) return null;
+  if (count === 0) {
+    return (
+      <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-border bg-muted/30 px-3 py-2">
+        <MousePointerClick className="h-4 w-4 shrink-0 text-primary" />
+        <p className="text-sm text-muted-foreground">
+          <span className="font-medium text-foreground">Bulk actions</span> — tick the checkboxes below to update or delete several {noun}s together.
+        </p>
+        {onSelectAll && (
+          <Button size="sm" variant="outline" className="ml-auto" onClick={onSelectAll}>
+            Select all
+          </Button>
+        )}
+      </div>
+    );
+  }
 
   const run = async (label: string, fn: () => void | Promise<void>) => {
     setBusy(label);
@@ -59,6 +80,12 @@ export default function BulkActionBar({
       <Badge variant="secondary" className="mr-1">
         {count} {noun}{count === 1 ? "" : "s"} selected
       </Badge>
+
+      {onSelectAll && !allSelected && (
+        <Button size="sm" variant="ghost" onClick={onSelectAll} disabled={busy !== null}>
+          Select all
+        </Button>
+      )}
 
       {actions.map((action) => {
         const Icon = action.icon;

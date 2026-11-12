@@ -197,6 +197,8 @@ const AdminTestimonials = () => {
         count={bulk.selectedCount}
         ids={bulk.selectedIds}
         noun="testimonial"
+        onSelectAll={bulk.toggleAll}
+        allSelected={bulk.allSelected}
         onClear={bulk.clear}
         onDelete={bulkDelete}
         actions={[

@@ -431,6 +431,8 @@ const AdminPackages = () => {
         count={bulk.selectedCount}
         ids={bulk.selectedIds}
         noun="package"
+        onSelectAll={bulk.toggleAll}
+        allSelected={bulk.allSelected}
         onClear={bulk.clear}
         onDelete={bulkDelete}
         actions={[

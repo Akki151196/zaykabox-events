@@ -226,6 +226,8 @@ const AdminExtraMenuItems = () => {
         count={bulk.selectedCount}
         ids={bulk.selectedIds}
         noun="item"
+        onSelectAll={bulk.toggleAll}
+        allSelected={bulk.allSelected}
         onClear={bulk.clear}
         onDelete={bulkDelete}
         actions={[

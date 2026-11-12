@@ -152,6 +152,8 @@ const AdminKitchen = () => {
               count={bulkInv.selectedCount}
               ids={bulkInv.selectedIds}
               noun="item"
+              onSelectAll={bulkInv.toggleAll}
+              allSelected={bulkInv.allSelected}
               onClear={bulkInv.clear}
               onDelete={bulkDeleteInv}
               actions={[
@@ -250,6 +252,8 @@ const AdminKitchen = () => {
               count={bulkKO.selectedCount}
               ids={bulkKO.selectedIds}
               noun="kitchen order"
+              onSelectAll={bulkKO.toggleAll}
+              allSelected={bulkKO.allSelected}
               onClear={bulkKO.clear}
               actions={kitchenOrderStatuses.map((status) => ({
                 label: status.charAt(0).toUpperCase() + status.slice(1),

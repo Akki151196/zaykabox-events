@@ -154,6 +154,8 @@ const AdminCompanies = () => {
         count={bulk.selectedCount}
         ids={bulk.selectedIds}
         noun="company"
+        onSelectAll={bulk.toggleAll}
+        allSelected={bulk.allSelected}
         onClear={bulk.clear}
         onDelete={bulkDelete}
         actions={[

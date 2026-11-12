@@ -286,6 +286,8 @@ const AdminUsers = () => {
         count={bulk.selectedCount}
         ids={bulk.selectedIds}
         noun="user"
+        onSelectAll={bulk.toggleAll}
+        allSelected={bulk.allSelected}
         onClear={bulk.clear}
         onDelete={bulkDelete}
         actions={[

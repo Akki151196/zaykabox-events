@@ -151,6 +151,8 @@ const AdminExpenses = () => {
         count={bulk.selectedCount}
         ids={bulk.selectedIds}
         noun="budget"
+        onSelectAll={bulk.toggleAll}
+        allSelected={bulk.allSelected}
         onClear={bulk.clear}
         onDelete={bulkDelete}
         onExport={() =>
