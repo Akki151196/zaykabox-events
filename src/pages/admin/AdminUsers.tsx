@@ -5,9 +5,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
+import BulkActionBar from "@/components/admin/BulkActionBar";
+import { useBulkSelection } from "@/hooks/use-bulk-selection";
+import { downloadCsv } from "@/lib/csv";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
 import { apiRequest } from "@/lib/api";
@@ -128,6 +132,26 @@ const AdminUsers = () => {
   };
 
   const isPending = createMutation.isPending || updateMutation.isPending;
+
+  const bulk = useBulkSelection(users);
+  const bulkSetRole = async (ids: string[], role: "admin" | "user") => {
+    const targets = ids.filter((id) => id !== currentUser?.id);
+    if (targets.length !== ids.length) {
+      toast({ title: "Your own role was skipped", description: "You cannot change your own role.", variant: "destructive" });
+    }
+    if (targets.length === 0) return;
+    await Promise.all(targets.map((id) => apiRequest("PATCH", `/api/admin/users/${id}`, { role })));
+    queryClient.invalidateQueries({ queryKey: ["/api/admin/users"] });
+  };
+  const bulkDelete = async (ids: string[]) => {
+    const targets = ids.filter((id) => id !== currentUser?.id);
+    if (targets.length !== ids.length) {
+      toast({ title: "Your own account was skipped", description: "You cannot delete yourself.", variant: "destructive" });
+    }
+    if (targets.length === 0) return;
+    await Promise.all(targets.map((id) => apiRequest("DELETE", `/api/admin/users/${id}`)));
+    queryClient.invalidateQueries({ queryKey: ["/api/admin/users"] });
+  };
 
   if (isLoading) {
     return (
@@ -258,9 +282,45 @@ const AdminUsers = () => {
         </Dialog>
       </div>
 
+      <BulkActionBar
+        count={bulk.selectedCount}
+        ids={bulk.selectedIds}
+        noun="user"
+        onClear={bulk.clear}
+        onDelete={bulkDelete}
+        actions={[
+          { label: "Make Admin", icon: Shield, onClick: (ids) => bulkSetRole(ids, "admin") },
+          { label: "Make User", icon: UserIcon, onClick: (ids) => bulkSetRole(ids, "user") },
+        ]}
+        onExport={() =>
+          downloadCsv(
+            "users",
+            users.map((u) => ({
+              id: u.id,
+              username: u.username,
+              email: u.email,
+              firstName: u.firstName,
+              lastName: u.lastName,
+              role: u.role,
+              createdAt: u.createdAt,
+            }))
+          )
+        }
+      />
+
       <Card>
         <CardHeader>
-          <CardTitle className="text-lg">All Users ({users.length})</CardTitle>
+          <div className="flex items-center justify-between gap-3">
+            <CardTitle className="text-lg">All Users ({users.length})</CardTitle>
+            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Checkbox
+                checked={bulk.allSelected ? true : bulk.someSelected ? "indeterminate" : false}
+                onCheckedChange={bulk.toggleAll}
+                aria-label="Select all users"
+              />
+              Select all
+            </label>
+          </div>
         </CardHeader>
         <CardContent>
           {users.length === 0 ? (
@@ -270,6 +330,11 @@ const AdminUsers = () => {
               {users.map((u) => (
                 <div key={u.id} className="flex items-center justify-between py-4 px-2" data-testid={`row-user-${u.id}`}>
                   <div className="flex items-center gap-3">
+                    <Checkbox
+                      checked={bulk.isSelected(u.id)}
+                      onCheckedChange={() => bulk.toggle(u.id)}
+                      aria-label={`Select user ${u.username || u.id}`}
+                    />
                     <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
                       {u.role === "admin" ? (
                         <Shield className="h-5 w-5 text-primary" />

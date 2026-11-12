@@ -7,7 +7,11 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Progress } from "@/components/ui/progress";
+import BulkActionBar from "@/components/admin/BulkActionBar";
+import { useBulkSelection } from "@/hooks/use-bulk-selection";
+import { downloadCsv } from "@/lib/csv";
 import { Plus, Pencil, Trash2, AlertTriangle, TrendingUp, IndianRupee } from "lucide-react";
 import type { ExpenseConfig, Company } from "../../../shared/schema";
 
@@ -27,6 +31,12 @@ const AdminExpenses = () => {
   const { data: companies = [] } = useQuery<Company[]>({ queryKey: ["/api/companies"] });
 
   const filtered = filterCompany === "all" ? expenses : expenses.filter(e => e.companyId === Number(filterCompany));
+
+  const bulk = useBulkSelection(filtered);
+  const bulkDelete = async (ids: string[]) => {
+    await Promise.all(ids.map((id) => apiRequest("DELETE", `/api/expenses/${id}`)));
+    queryClient.invalidateQueries({ queryKey: ["/api/expenses"] });
+  };
 
   const createMutation = useMutation({
     mutationFn: (data: typeof emptyForm) => apiRequest("POST", "/api/expenses", { ...data, companyId: data.companyId || null }),
@@ -137,6 +147,27 @@ const AdminExpenses = () => {
         </Select>
       </div>
 
+      <BulkActionBar
+        count={bulk.selectedCount}
+        ids={bulk.selectedIds}
+        noun="budget"
+        onClear={bulk.clear}
+        onDelete={bulkDelete}
+        onExport={() =>
+          downloadCsv(
+            "expenses",
+            filtered.map((e) => ({
+              id: e.id,
+              department: e.department,
+              company: companies.find((c) => c.id === e.companyId)?.name || "",
+              monthlyBudget: e.monthlyBudget,
+              currentSpend: e.currentSpend,
+              alertThreshold: e.alertThreshold,
+            }))
+          )
+        }
+      />
+
       <div className="space-y-4">
         {filtered.map(exp => {
           const pct = exp.monthlyBudget > 0 ? Math.round((exp.currentSpend / exp.monthlyBudget) * 100) : 0;
@@ -145,6 +176,13 @@ const AdminExpenses = () => {
           return (
             <div key={exp.id} className={`rounded-xl border p-5 bg-background ${isAlert ? "border-orange-300" : "border-border"}`}>
               <div className="flex items-start justify-between gap-2 mb-3">
+                <div className="flex items-start gap-2">
+                  <Checkbox
+                    checked={bulk.isSelected(exp.id)}
+                    onCheckedChange={() => bulk.toggle(exp.id)}
+                    aria-label={`Select ${exp.department}`}
+                    className="mt-0.5"
+                  />
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-semibold text-base">{exp.department}</span>
@@ -152,8 +190,9 @@ const AdminExpenses = () => {
                     {isAlert && <Badge variant="destructive" className="text-xs flex items-center gap-1"><AlertTriangle className="h-3 w-3" /> Over {exp.alertThreshold}% threshold</Badge>}
                   </div>
                   <div className="text-sm text-muted-foreground mt-1">
-                    ₹{exp.currentSpend.toLocaleString("en-IN")} spent of ₹{exp.monthlyBudget.toLocaleString("en-IN")} budget
+                     ₹{exp.currentSpend.toLocaleString("en-IN")} spent of ₹{exp.monthlyBudget.toLocaleString("en-IN")} budget
                   </div>
+                </div>
                 </div>
                 <div className="flex gap-1">
                   <Button variant="ghost" size="icon" onClick={() => handleEdit(exp)}><Pencil className="h-4 w-4" /></Button>

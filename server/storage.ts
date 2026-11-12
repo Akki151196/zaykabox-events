@@ -414,6 +414,9 @@ export const storage = {
           createdAt: o.createdAt,
           packageName: pkg?.name || null,
           packageImage: pkg?.image || null,
+          customMenuItems: o.customMenuItems || [],
+          selectedAddOns: o.selectedAddOns || [],
+          packageMenuItems: pkg?.menuItems || [],
         };
       })
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
@@ -781,6 +784,44 @@ export const storage = {
   },
   async deleteReview(id: number): Promise<void> {
     await sheetsClient.remove("Reviews", id);
+  },
+
+  // ── Dish reviews ───────────────────────────────────────────────────────
+  async getDishReviews(approvedOnly = false): Promise<any[]> {
+    const rows = await sheetsClient.getAll("DishReviews");
+    return rows
+      .filter(r => !approvedOnly || r.status === "approved")
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  },
+  async getDishReviewsByPhone(phone: string): Promise<any[]> {
+    const rows = await sheetsClient.getAll("DishReviews");
+    const normalized = phone.replace(/\s/g, "");
+    return rows
+      .filter(r => r.customerPhone === normalized)
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  },
+  async getDishRatingSummary(): Promise<{ dishName: string; count: number; averageRating: number }[]> {
+    const rows = await sheetsClient.getAll("DishReviews");
+    const summary = new Map<string, { total: number; count: number }>();
+    for (const row of rows) {
+      if (row.status !== "approved") continue;
+      const current = summary.get(row.dishName) || { total: 0, count: 0 };
+      current.total += Number(row.rating) || 0;
+      current.count += 1;
+      summary.set(row.dishName, current);
+    }
+    return [...summary.entries()]
+      .map(([dishName, s]) => ({ dishName, count: s.count, averageRating: Math.round((s.total / s.count) * 10) / 10 }))
+      .sort((a, b) => b.count - a.count);
+  },
+  async createDishReview(data: any): Promise<any> {
+    return sheetsClient.append("DishReviews", data);
+  },
+  async updateDishReview(id: number, data: any): Promise<any | undefined> {
+    return sheetsClient.update("DishReviews", id, data);
+  },
+  async deleteDishReview(id: number): Promise<void> {
+    await sheetsClient.remove("DishReviews", id);
   },
 
   // ── Addresses ──────────────────────────────────────────────────────────

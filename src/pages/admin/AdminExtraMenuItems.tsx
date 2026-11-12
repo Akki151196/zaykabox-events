@@ -9,6 +9,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Checkbox } from "@/components/ui/checkbox";
+import BulkActionBar from "@/components/admin/BulkActionBar";
+import { useBulkSelection } from "@/hooks/use-bulk-selection";
+import { downloadCsv } from "@/lib/csv";
 import { Plus, Trash2, Pencil, Eye, EyeOff, Leaf, Drumstick, AlertTriangle } from "lucide-react";
 import type { ExtraMenuItem } from "../../../shared/schema";
 
@@ -99,6 +103,16 @@ const AdminExtraMenuItems = () => {
   });
 
   const uniqueCategories = [...new Set(items.map((i) => i.category))];
+
+  const bulk = useBulkSelection(filteredItems);
+  const bulkSetActive = async (ids: string[], active: boolean) => {
+    await Promise.all(ids.map((id) => apiRequest("PATCH", `/api/extra-menu-items/${id}`, { active })));
+    queryClient.invalidateQueries({ queryKey: ["/api/extra-menu-items"] });
+  };
+  const bulkDelete = async (ids: string[]) => {
+    await Promise.all(ids.map((id) => apiRequest("DELETE", `/api/extra-menu-items/${id}`)));
+    queryClient.invalidateQueries({ queryKey: ["/api/extra-menu-items"] });
+  };
 
   if (isLoading) return <div className="text-muted-foreground">Loading extra menu items...</div>;
 
@@ -208,10 +222,43 @@ const AdminExtraMenuItems = () => {
         ))}
       </div>
 
+      <BulkActionBar
+        count={bulk.selectedCount}
+        ids={bulk.selectedIds}
+        noun="item"
+        onClear={bulk.clear}
+        onDelete={bulkDelete}
+        actions={[
+          { label: "Activate", icon: Eye, onClick: (ids) => bulkSetActive(ids, true) },
+          { label: "Hide", icon: EyeOff, onClick: (ids) => bulkSetActive(ids, false) },
+        ]}
+        onExport={() =>
+          downloadCsv(
+            "extra-menu-items",
+            filteredItems.map((i) => ({
+              id: i.id,
+              name: i.name,
+              category: i.category,
+              type: i.isVeg ? "Veg" : "Non-Veg",
+              pricePerPerson: i.pricePerPerson,
+              active: i.active,
+              sortOrder: i.sortOrder,
+            }))
+          )
+        }
+      />
+
       <div className="border border-border rounded-md overflow-x-auto">
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead className="w-10">
+                <Checkbox
+                  checked={bulk.allSelected ? true : bulk.someSelected ? "indeterminate" : false}
+                  onCheckedChange={bulk.toggleAll}
+                  aria-label="Select all items"
+                />
+              </TableHead>
               <TableHead>Name</TableHead>
               <TableHead>Category</TableHead>
               <TableHead>Type</TableHead>
@@ -224,6 +271,13 @@ const AdminExtraMenuItems = () => {
           <TableBody>
             {filteredItems.map((item) => (
               <TableRow key={item.id} className={!item.active ? "opacity-60" : ""} data-testid={`row-extra-menu-${item.id}`}>
+                <TableCell>
+                  <Checkbox
+                    checked={bulk.isSelected(item.id)}
+                    onCheckedChange={() => bulk.toggle(item.id)}
+                    aria-label={`Select ${item.name}`}
+                  />
+                </TableCell>
                 <TableCell className="font-medium" data-testid={`text-extra-menu-name-${item.id}`}>{item.name}</TableCell>
                 <TableCell>
                   <Badge variant="outline" data-testid={`badge-category-${item.id}`}>{item.category}</Badge>

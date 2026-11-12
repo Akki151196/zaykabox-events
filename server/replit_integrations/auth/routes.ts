@@ -69,6 +69,13 @@ export function registerAuthRoutes(app: Express): void {
         return res.status(404).json({ message: "User not found" });
       }
 
+      if (role && role !== "admin" && user.role === "admin") {
+        const admins = (await authStorage.getAllUsers()).filter((u) => u.role === "admin");
+        if (admins.length <= 1) {
+          return res.status(400).json({ message: "Cannot remove the last admin account" });
+        }
+      }
+
       const updates: any = { updatedAt: new Date() };
       if (role) updates.role = role;
       if (firstName !== undefined) updates.firstName = firstName;
@@ -96,6 +103,17 @@ export function registerAuthRoutes(app: Express): void {
 
       if (id === req.user.id) {
         return res.status(400).json({ message: "Cannot delete your own account" });
+      }
+
+      const target = await authStorage.getUser(id);
+      if (!target) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      if (target.role === "admin") {
+        const admins = (await authStorage.getAllUsers()).filter((u) => u.role === "admin");
+        if (admins.length <= 1) {
+          return res.status(400).json({ message: "Cannot delete the last admin account" });
+        }
       }
 
       await authStorage.deleteUser(id);

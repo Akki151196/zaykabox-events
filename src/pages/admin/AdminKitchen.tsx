@@ -8,8 +8,12 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Plus, Pencil, Trash2, ChefHat, UtensilsCrossed, Clock, Package } from "lucide-react";
+import BulkActionBar from "@/components/admin/BulkActionBar";
+import { useBulkSelection } from "@/hooks/use-bulk-selection";
+import { downloadCsv } from "@/lib/csv";
+import { Plus, Pencil, Trash2, ChefHat, UtensilsCrossed, Clock, Package, Eye, EyeOff } from "lucide-react";
 import type { KitchenInventoryItem, KitchenOrder } from "../../../shared/schema";
 
 const cuisineTypes = ["North Indian", "South Indian", "Chinese", "Continental", "Mughlai", "Street Food", "Dessert", "Beverages", "Other"];
@@ -32,6 +36,17 @@ const AdminKitchen = () => {
   const { data: kitchenOrdersList = [], isLoading: ordersLoading } = useQuery<KitchenOrder[]>({ queryKey: ["/api/kitchen/orders"] });
 
   const filteredInv = inventory.filter(i => i.itemName.toLowerCase().includes(searchInv.toLowerCase()) || (i.cuisineType || "").toLowerCase().includes(searchInv.toLowerCase()));
+
+  const bulkInv = useBulkSelection(filteredInv);
+  const bulkKO = useBulkSelection(kitchenOrdersList);
+  const bulkPatch = async (url: string, ids: string[], payload: Record<string, any>, key: string) => {
+    await Promise.all(ids.map((id) => apiRequest("PATCH", `${url}/${id}`, payload)));
+    queryClient.invalidateQueries({ queryKey: [key] });
+  };
+  const bulkDeleteInv = async (ids: string[]) => {
+    await Promise.all(ids.map((id) => apiRequest("DELETE", `/api/kitchen/inventory/${id}`)));
+    queryClient.invalidateQueries({ queryKey: ["/api/kitchen/inventory"] });
+  };
 
   const createItemMutation = useMutation({
     mutationFn: (data: typeof emptyItemForm) => apiRequest("POST", "/api/kitchen/inventory", data),
@@ -132,10 +147,44 @@ const AdminKitchen = () => {
           </div>
 
           {invLoading ? <div className="text-muted-foreground">Loading inventory...</div> : (
+            <>
+            <BulkActionBar
+              count={bulkInv.selectedCount}
+              ids={bulkInv.selectedIds}
+              noun="item"
+              onClear={bulkInv.clear}
+              onDelete={bulkDeleteInv}
+              actions={[
+                { label: "Activate", icon: Eye, onClick: (ids) => bulkPatch("/api/kitchen/inventory", ids, { active: true }, "/api/kitchen/inventory") },
+                { label: "Deactivate", icon: EyeOff, onClick: (ids) => bulkPatch("/api/kitchen/inventory", ids, { active: false }, "/api/kitchen/inventory") },
+              ]}
+              onExport={() =>
+                downloadCsv(
+                  "kitchen-inventory",
+                  filteredInv.map((i) => ({
+                    id: i.id,
+                    itemName: i.itemName,
+                    cuisineType: i.cuisineType,
+                    quantityAvailable: i.quantityAvailable,
+                    pricePerPerson: i.pricePerPerson,
+                    prepTimeMinutes: i.prepTimeMinutes,
+                    isVeg: i.isVeg,
+                    active: i.active,
+                  }))
+                )
+              }
+            />
             <div className="overflow-x-auto rounded-xl border border-border">
               <table className="w-full text-sm">
                 <thead className="bg-muted/50">
                   <tr>
+                    <th className="w-10 px-4 py-3">
+                      <Checkbox
+                        checked={bulkInv.allSelected ? true : bulkInv.someSelected ? "indeterminate" : false}
+                        onCheckedChange={bulkInv.toggleAll}
+                        aria-label="Select all items"
+                      />
+                    </th>
                     <th className="text-left px-4 py-3 font-medium">Item</th>
                     <th className="text-left px-4 py-3 font-medium">Cuisine</th>
                     <th className="text-left px-4 py-3 font-medium">Qty (Servings)</th>
@@ -149,6 +198,13 @@ const AdminKitchen = () => {
                 <tbody className="divide-y divide-border">
                   {filteredInv.map(item => (
                     <tr key={item.id} className={!item.active ? "opacity-50" : ""}>
+                      <td className="px-4 py-3">
+                        <Checkbox
+                          checked={bulkInv.isSelected(item.id)}
+                          onCheckedChange={() => bulkInv.toggle(item.id)}
+                          aria-label={`Select ${item.itemName}`}
+                        />
+                      </td>
                       <td className="px-4 py-3 font-medium">{item.itemName}</td>
                       <td className="px-4 py-3 text-muted-foreground">{item.cuisineType}</td>
                       <td className="px-4 py-3">
@@ -183,15 +239,48 @@ const AdminKitchen = () => {
               </table>
               {filteredInv.length === 0 && <div className="text-center text-muted-foreground py-10">No items found.</div>}
             </div>
+            </>
           )}
         </TabsContent>
 
         <TabsContent value="orders">
           {ordersLoading ? <div className="text-muted-foreground">Loading kitchen orders...</div> : (
+            <>
+            <BulkActionBar
+              count={bulkKO.selectedCount}
+              ids={bulkKO.selectedIds}
+              noun="kitchen order"
+              onClear={bulkKO.clear}
+              actions={kitchenOrderStatuses.map((status) => ({
+                label: status.charAt(0).toUpperCase() + status.slice(1),
+                onClick: (ids: string[]) => bulkPatch("/api/kitchen/orders", ids, { status }, "/api/kitchen/orders"),
+              }))}
+              onExport={() =>
+                downloadCsv(
+                  "kitchen-orders",
+                  kitchenOrdersList.map((ko) => ({
+                    id: ko.id,
+                    orderId: ko.orderId,
+                    status: ko.status,
+                    prepStart: ko.prepStart,
+                    deliveryTime: ko.deliveryTime,
+                    qualityScore: ko.qualityScore,
+                    notes: ko.notes,
+                  }))
+                )
+              }
+            />
             <div className="overflow-x-auto rounded-xl border border-border">
               <table className="w-full text-sm">
                 <thead className="bg-muted/50">
                   <tr>
+                    <th className="w-10 px-4 py-3">
+                      <Checkbox
+                        checked={bulkKO.allSelected ? true : bulkKO.someSelected ? "indeterminate" : false}
+                        onCheckedChange={bulkKO.toggleAll}
+                        aria-label="Select all kitchen orders"
+                      />
+                    </th>
                     <th className="text-left px-4 py-3 font-medium">KO #</th>
                     <th className="text-left px-4 py-3 font-medium">Order ID</th>
                     <th className="text-left px-4 py-3 font-medium">Status</th>
@@ -205,6 +294,13 @@ const AdminKitchen = () => {
                 <tbody className="divide-y divide-border">
                   {kitchenOrdersList.map(ko => (
                     <tr key={ko.id}>
+                      <td className="px-4 py-3">
+                        <Checkbox
+                          checked={bulkKO.isSelected(ko.id)}
+                          onCheckedChange={() => bulkKO.toggle(ko.id)}
+                          aria-label={`Select kitchen order ${ko.id}`}
+                        />
+                      </td>
                       <td className="px-4 py-3 font-mono text-sm">KO-{ko.id}</td>
                       <td className="px-4 py-3">#{ko.orderId}</td>
                       <td className="px-4 py-3">
@@ -226,6 +322,7 @@ const AdminKitchen = () => {
               </table>
               {kitchenOrdersList.length === 0 && <div className="text-center text-muted-foreground py-10">No kitchen orders yet. They are created when an order is dispatched to kitchen.</div>}
             </div>
+            </>
           )}
         </TabsContent>
       </Tabs>

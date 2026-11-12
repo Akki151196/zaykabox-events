@@ -9,9 +9,13 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { Plus, Trash2, Pencil, X, Copy, Eye, EyeOff, Users, Sparkles } from "lucide-react";
 import { ImageUpload } from "@/components/ImageUpload";
+import BulkActionBar from "@/components/admin/BulkActionBar";
+import { useBulkSelection } from "@/hooks/use-bulk-selection";
+import { downloadCsv } from "@/lib/csv";
 
 const serviceTypeOptions = [
   { value: "zayka-box", label: "ZaykaBox" },
@@ -180,6 +184,16 @@ const AdminPackages = () => {
     if (filterType === "silver" || filterType === "gold" || filterType === "platinum") return pkg.tier === filterType;
     return pkg.serviceType === filterType;
   });
+
+  const bulk = useBulkSelection(filteredPkgs);
+  const bulkSetActive = async (ids: string[], active: boolean) => {
+    await Promise.all(ids.map((id) => apiRequest("PATCH", `/api/packages/${id}`, { active })));
+    queryClient.invalidateQueries({ queryKey: ["/api/packages"] });
+  };
+  const bulkDelete = async (ids: string[]) => {
+    await Promise.all(ids.map((id) => apiRequest("DELETE", `/api/packages/${id}`)));
+    queryClient.invalidateQueries({ queryKey: ["/api/packages"] });
+  };
 
   if (isLoading) return <div className="text-muted-foreground">Loading packages...</div>;
 
@@ -413,6 +427,34 @@ const AdminPackages = () => {
         ))}
       </div>
 
+      <BulkActionBar
+        count={bulk.selectedCount}
+        ids={bulk.selectedIds}
+        noun="package"
+        onClear={bulk.clear}
+        onDelete={bulkDelete}
+        actions={[
+          { label: "Publish", icon: Eye, onClick: (ids) => bulkSetActive(ids, true) },
+          { label: "Hide", icon: EyeOff, onClick: (ids) => bulkSetActive(ids, false) },
+        ]}
+        onExport={() =>
+          downloadCsv(
+            "packages",
+            filteredPkgs.map((p: any) => ({
+              id: p.id,
+              name: p.name,
+              serviceType: p.serviceType,
+              tier: p.tier,
+              pricePerPerson: p.pricePerPerson,
+              minGuests: p.minGuests,
+              maxGuests: p.maxGuests,
+              isVeg: p.isVeg,
+              active: p.active,
+            }))
+          )
+        }
+      />
+
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {filteredPkgs.map((pkg: any) => (
           <div key={pkg.id} className={`bg-background rounded-2xl border border-border overflow-hidden ${!pkg.active ? "opacity-60" : ""}`} data-testid={`card-package-${pkg.id}`}>
@@ -423,6 +465,13 @@ const AdminPackages = () => {
             )}
             <div className="p-6">
               <div className="flex items-start justify-between mb-3">
+                <div className="flex items-start gap-2">
+                  <Checkbox
+                    checked={bulk.isSelected(pkg.id)}
+                    onCheckedChange={() => bulk.toggle(pkg.id)}
+                    aria-label={`Select ${pkg.name}`}
+                    className="mt-1"
+                  />
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
                     <h3 className="text-xl font-bold">{pkg.name}</h3>
@@ -432,6 +481,7 @@ const AdminPackages = () => {
                     </Badge>
                   </div>
                   <p className="text-sm text-muted-foreground line-clamp-2">{pkg.description}</p>
+                </div>
                 </div>
                 <div className="flex gap-1 flex-shrink-0">
                   <Button variant="ghost" size="icon" onClick={() => toggleActiveMutation.mutate({ id: pkg.id, active: !pkg.active })} title={pkg.active ? "Hide package" : "Show package"} data-testid={`button-toggle-package-${pkg.id}`}>

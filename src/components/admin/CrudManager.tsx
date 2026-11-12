@@ -7,13 +7,17 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import { Plus, Pencil, Trash2, Loader2 } from "lucide-react";
+import BulkActionBar, { type BulkAction } from "@/components/admin/BulkActionBar";
+import { useBulkSelection } from "@/hooks/use-bulk-selection";
+import { downloadCsv } from "@/lib/csv";
+import { Plus, Pencil, Trash2, Loader2, Eye, EyeOff } from "lucide-react";
 
 export type CrudField = {
   name: string;
@@ -39,9 +43,10 @@ type CrudManagerProps = {
   columns: CrudColumn[];
   searchKeys?: string[];
   emptyText?: string;
+  bulkActions?: BulkAction[];
 };
 
-const CrudManager = ({ title, description, endpoint, fields, columns, searchKeys = [], emptyText }: CrudManagerProps) => {
+const CrudManager = ({ title, description, endpoint, fields, columns, searchKeys = [], emptyText, bulkActions }: CrudManagerProps) => {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<any | null>(null);
@@ -60,6 +65,25 @@ const CrudManager = ({ title, description, endpoint, fields, columns, searchKeys
   }, [data, search, searchKeys, fields]);
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: [endpoint] });
+
+  const bulk = useBulkSelection(filtered);
+  const bulkDelete = async (ids: string[]) => {
+    await Promise.all(ids.map((id) => apiRequest("DELETE", `${endpoint}/${id}`)));
+    invalidate();
+  };
+  const bulkPatch = async (ids: string[], payload: Record<string, any>) => {
+    await Promise.all(ids.map((id) => apiRequest("PATCH", `${endpoint}/${id}`, payload)));
+    invalidate();
+  };
+  const activeField = fields.find((f) => f.name === "active" && f.type === "switch");
+  const resolvedBulkActions: BulkAction[] =
+    bulkActions ??
+    (activeField
+      ? [
+          { label: "Activate", icon: Eye, onClick: (ids) => bulkPatch(ids, { active: true }) },
+          { label: "Deactivate", icon: EyeOff, onClick: (ids) => bulkPatch(ids, { active: false }) },
+        ]
+      : []);
 
   const createMutation = useMutation({
     mutationFn: (payload: any) => apiRequest("POST", endpoint, payload),
@@ -121,21 +145,45 @@ const CrudManager = ({ title, description, endpoint, fields, columns, searchKeys
         <Input placeholder="Search..." value={search} onChange={e => setSearch(e.target.value)} className="max-w-sm" />
       </div>
 
+      <BulkActionBar
+        count={bulk.selectedCount}
+        ids={bulk.selectedIds}
+        noun={title.toLowerCase().replace(/s$/, "")}
+        onClear={bulk.clear}
+        onDelete={bulkDelete}
+        actions={resolvedBulkActions}
+        onExport={() => downloadCsv(title.toLowerCase().replace(/\s+/g, "-"), filtered)}
+      />
+
       <div className="bg-background rounded-xl border overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="bg-muted/50">
             <tr>
+              <th className="w-10 px-4 py-3">
+                <Checkbox
+                  checked={bulk.allSelected ? true : bulk.someSelected ? "indeterminate" : false}
+                  onCheckedChange={bulk.toggleAll}
+                  aria-label="Select all"
+                />
+              </th>
               {columns.map(c => <th key={c.key} className="text-left px-4 py-3 font-medium">{c.label}</th>)}
               <th className="text-right px-4 py-3 font-medium">Actions</th>
             </tr>
           </thead>
           <tbody>
             {isLoading ? (
-              <tr><td colSpan={columns.length + 1} className="px-4 py-10 text-center text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin inline mr-2" />Loading...</td></tr>
+              <tr><td colSpan={columns.length + 2} className="px-4 py-10 text-center text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin inline mr-2" />Loading...</td></tr>
             ) : filtered.length === 0 ? (
-              <tr><td colSpan={columns.length + 1} className="px-4 py-10 text-center text-muted-foreground">{emptyText || "No records yet. Add the first one."}</td></tr>
+              <tr><td colSpan={columns.length + 2} className="px-4 py-10 text-center text-muted-foreground">{emptyText || "No records yet. Add the first one."}</td></tr>
             ) : filtered.map(row => (
               <tr key={row.id} className="border-t hover:bg-muted/30">
+                <td className="px-4 py-3 align-top">
+                  <Checkbox
+                    checked={bulk.isSelected(row.id)}
+                    onCheckedChange={() => bulk.toggle(row.id)}
+                    aria-label={`Select record ${row.id}`}
+                  />
+                </td>
                 {columns.map(c => (
                   <td key={c.key} className="px-4 py-3 align-top">
                     {c.render ? c.render(row) : c.key === "active" ? (

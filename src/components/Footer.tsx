@@ -17,8 +17,8 @@ const Footer = () => {
     staleTime: 30000,
   });
 
-  const email = settings?.contact_email || "hello@zaykabox.com";
-  const phone = settings?.contact_phone || "+91 98765 43210";
+  const email = settings?.contact_email || "";
+  const phone = settings?.contact_phone || "";
   const address = settings?.contact_address || "Delhi NCR, India";
 
   return (

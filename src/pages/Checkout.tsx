@@ -420,7 +420,7 @@ const Checkout = () => {
                   type="tel"
                   value={form.phone}
                   onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                  placeholder="+91 98765 43210"
+                  placeholder=""
                   required
                   maxLength={15}
                 />

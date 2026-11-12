@@ -262,7 +262,7 @@ export function registerRoutes(app: Express) {
     try {
       const customer = await getAuthedCustomer(req);
       if (!customer) return res.status(401).json({ error: "Authentication required" });
-      const [addresses, orders, tastings, quotations, refunds, credits, reviews, notifications, coupons, tickets] = await Promise.all([
+      const [addresses, orders, tastings, quotations, refunds, credits, reviews, dishReviews, notifications, coupons, tickets] = await Promise.all([
         storage.getAddressesByPhone(customer.phone),
         storage.getCustomerOrders(customer.phone),
         storage.getTastingsByPhone(customer.phone),
@@ -270,6 +270,7 @@ export function registerRoutes(app: Express) {
         storage.getRefundsByPhone(customer.phone),
         storage.getTastingCreditsByPhone(customer.phone),
         storage.getReviews(),
+        storage.getDishReviewsByPhone(customer.phone),
         storage.getNotifications(customer.phone),
         storage.getActiveCoupons(),
         storage.getSupportTickets(customer.phone),
@@ -283,6 +284,7 @@ export function registerRoutes(app: Express) {
         refunds,
         credits,
         reviews: reviews.filter(r => r.customerPhone === customer.phone),
+        dishReviews,
         notifications,
         coupons,
         tickets,
@@ -544,6 +546,51 @@ export function registerRoutes(app: Express) {
 
   app.get("/api/public/reviews", async (_req, res) => {
     try { res.json(await storage.getReviews(true)); } catch (e) { serverError(res, e); }
+  });
+
+  // ── Per-dish reviews ──────────────────────────────────────────────────
+  app.get("/api/public/dish-reviews", async (req, res) => {
+    try {
+      const rows = await storage.getDishReviews(true);
+      const dish = typeof req.query.dish === "string" ? req.query.dish : "";
+      res.json(dish ? rows.filter(r => r.dishName === dish) : rows);
+    } catch (e) { serverError(res, e); }
+  });
+
+  app.get("/api/public/dish-reviews/summary", async (_req, res) => {
+    try { res.json(await storage.getDishRatingSummary()); } catch (e) { serverError(res, e); }
+  });
+
+  app.post("/api/public/dish-reviews", async (req, res) => {
+    try {
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      const dishName = typeof req.body.dishName === "string" ? req.body.dishName.trim() : "";
+      if (!dishName) return res.status(400).json({ error: "Dish name is required" });
+      const rating = Number(req.body.rating);
+      if (!Number.isFinite(rating) || rating < 1 || rating > 5) {
+        return res.status(400).json({ error: "Rating must be between 1 and 5" });
+      }
+      const review = await storage.createDishReview({
+        customerPhone: customer.phone,
+        customerName: req.body.customerName || customer.name || "Customer",
+        orderId: req.body.orderId ? Number(req.body.orderId) : null,
+        dishName,
+        dishCategory: req.body.dishCategory || null,
+        rating: Math.round(rating),
+        comment: req.body.comment || "",
+        status: "pending",
+      });
+      res.status(201).json(review);
+    } catch (e) { serverError(res, e); }
+  });
+
+  app.get("/api/public/me/dish-reviews", async (req, res) => {
+    try {
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      res.json(await storage.getDishReviewsByPhone(customer.phone));
+    } catch (e) { serverError(res, e); }
   });
 
   app.get("/api/public/me/notifications", async (req, res) => {
@@ -1458,6 +1505,12 @@ export function registerRoutes(app: Express) {
     create: (data) => storage.createReview({ ...data, status: data.status || "pending" }),
     update: (id, data) => storage.updateReview(id, data),
     remove: (id) => storage.deleteReview(id),
+  });
+  registerCrud(app, "/api/dish-reviews", {
+    getAll: () => storage.getDishReviews(false),
+    create: (data) => storage.createDishReview({ ...data, status: data.status || "pending" }),
+    update: (id, data) => storage.updateDishReview(id, data),
+    remove: (id) => storage.deleteDishReview(id),
   });
   registerCrud(app, "/api/event-expenses", {
     getAll: () => storage.getEventExpenses(),

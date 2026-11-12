@@ -8,7 +8,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Pencil, Trash2, Building2, Phone, Mail, Users, IndianRupee } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+import BulkActionBar from "@/components/admin/BulkActionBar";
+import { useBulkSelection } from "@/hooks/use-bulk-selection";
+import { downloadCsv } from "@/lib/csv";
+import { Plus, Pencil, Trash2, Building2, Phone, Mail, Users, IndianRupee, Eye, EyeOff } from "lucide-react";
 import type { Company } from "../../../shared/schema";
 
 const emptyForm = {
@@ -37,6 +41,16 @@ const AdminCompanies = () => {
     (c.contactName || "").toLowerCase().includes(search.toLowerCase()) ||
     (c.contactPhone || "").includes(search)
   );
+
+  const bulk = useBulkSelection(filtered);
+  const bulkSetActive = async (ids: string[], active: boolean) => {
+    await Promise.all(ids.map((id) => apiRequest("PATCH", `/api/companies/${id}`, { active })));
+    queryClient.invalidateQueries({ queryKey: ["/api/companies"] });
+  };
+  const bulkDelete = async (ids: string[]) => {
+    await Promise.all(ids.map((id) => apiRequest("DELETE", `/api/companies/${id}`)));
+    queryClient.invalidateQueries({ queryKey: ["/api/companies"] });
+  };
 
   const createMutation = useMutation({
     mutationFn: (data: typeof emptyForm) => apiRequest("POST", "/api/companies", data),
@@ -136,11 +150,43 @@ const AdminCompanies = () => {
         <Input placeholder="Search by name, contact, or phone..." value={search} onChange={e => setSearch(e.target.value)} className="max-w-sm" />
       </div>
 
+      <BulkActionBar
+        count={bulk.selectedCount}
+        ids={bulk.selectedIds}
+        noun="company"
+        onClear={bulk.clear}
+        onDelete={bulkDelete}
+        actions={[
+          { label: "Activate", icon: Eye, onClick: (ids) => bulkSetActive(ids, true) },
+          { label: "Deactivate", icon: EyeOff, onClick: (ids) => bulkSetActive(ids, false) },
+        ]}
+        onExport={() =>
+          downloadCsv(
+            "companies",
+            filtered.map((c) => ({
+              id: c.id,
+              name: c.name,
+              contactName: c.contactName,
+              contactPhone: c.contactPhone,
+              contactEmail: c.contactEmail,
+              monthlyBudget: c.monthlyBudget,
+              employeeCount: c.employeeCount,
+              active: c.active,
+            }))
+          )
+        }
+      />
+
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {filtered.map(c => (
           <div key={c.id} className={`rounded-xl border border-border bg-background p-5 ${!c.active ? "opacity-60" : ""}`}>
             <div className="flex items-start justify-between gap-2 mb-3">
               <div className="flex items-center gap-2">
+                <Checkbox
+                  checked={bulk.isSelected(c.id)}
+                  onCheckedChange={() => bulk.toggle(c.id)}
+                  aria-label={`Select ${c.name}`}
+                />
                 <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
                   <Building2 className="h-5 w-5 text-primary" />
                 </div>

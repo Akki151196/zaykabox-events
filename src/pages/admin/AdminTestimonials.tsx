@@ -9,7 +9,11 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
+import BulkActionBar from "@/components/admin/BulkActionBar";
+import { useBulkSelection } from "@/hooks/use-bulk-selection";
+import { downloadCsv } from "@/lib/csv";
 import { Plus, Trash2, Pencil, Eye, EyeOff, Star } from "lucide-react";
 
 const eventTypeOptions = ["Wedding", "Corporate", "Birthday", "Anniversary", "Other"];
@@ -85,6 +89,16 @@ const AdminTestimonials = () => {
     if (filterType === "hidden") return !t.active;
     return t.eventType === filterType;
   });
+
+  const bulk = useBulkSelection(filteredItems);
+  const bulkSetActive = async (ids: string[], active: boolean) => {
+    await Promise.all(ids.map((id) => apiRequest("PATCH", `/api/testimonials/${id}`, { active })));
+    queryClient.invalidateQueries({ queryKey: ["/api/testimonials"] });
+  };
+  const bulkDelete = async (ids: string[]) => {
+    await Promise.all(ids.map((id) => apiRequest("DELETE", `/api/testimonials/${id}`)));
+    queryClient.invalidateQueries({ queryKey: ["/api/testimonials"] });
+  };
 
   const renderStars = (rating: number) => {
     return Array.from({ length: 5 }, (_, i) => (
@@ -179,12 +193,43 @@ const AdminTestimonials = () => {
         ))}
       </div>
 
+      <BulkActionBar
+        count={bulk.selectedCount}
+        ids={bulk.selectedIds}
+        noun="testimonial"
+        onClear={bulk.clear}
+        onDelete={bulkDelete}
+        actions={[
+          { label: "Show", icon: Eye, onClick: (ids) => bulkSetActive(ids, true) },
+          { label: "Hide", icon: EyeOff, onClick: (ids) => bulkSetActive(ids, false) },
+        ]}
+        onExport={() =>
+          downloadCsv(
+            "testimonials",
+            filteredItems.map((t: any) => ({
+              id: t.id,
+              clientName: t.clientName,
+              eventType: t.eventType,
+              rating: t.rating,
+              quote: t.quote,
+              active: t.active,
+            }))
+          )
+        }
+      />
+
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {filteredItems.map((t: any) => (
           <div key={t.id} className={`bg-background rounded-2xl border border-border overflow-hidden ${!t.active ? "opacity-60" : ""}`} data-testid={`card-testimonial-${t.id}`}>
             <div className="p-6">
               <div className="flex items-start justify-between mb-3 gap-2">
-                <div className="flex items-center gap-3 min-w-0">
+                <Checkbox
+                  checked={bulk.isSelected(t.id)}
+                  onCheckedChange={() => bulk.toggle(t.id)}
+                  aria-label={`Select testimonial from ${t.clientName}`}
+                  className="mt-1"
+                />
+                <div className="flex items-center gap-3 min-w-0 flex-1">
                   {t.clientImage && (
                     <div className="h-12 w-12 rounded-full overflow-hidden flex-shrink-0 border border-border">
                       <SafeImage src={t.clientImage} alt={t.clientName} className="h-full w-full object-cover" />

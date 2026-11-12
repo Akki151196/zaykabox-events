@@ -395,6 +395,19 @@ export const reviews = pgTable("reviews", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+export const dishReviews = pgTable("dish_reviews", {
+  id: serial("id").primaryKey(),
+  customerPhone: varchar("customer_phone", { length: 20 }),
+  customerName: varchar("customer_name", { length: 200 }),
+  orderId: integer("order_id"),
+  dishName: varchar("dish_name", { length: 200 }).notNull(),
+  dishCategory: varchar("dish_category", { length: 100 }),
+  rating: integer("rating").notNull().default(5),
+  comment: text("comment"),
+  status: varchar("status", { length: 20 }).notNull().default("pending"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
 export const addresses = pgTable("addresses", {
   id: serial("id").primaryKey(),
   customerPhone: varchar("customer_phone", { length: 20 }).notNull(),
@@ -627,6 +640,10 @@ export const insertCouponSchema = createInsertSchema(coupons).omit({ id: true, c
 export type Review = typeof reviews.$inferSelect;
 export type InsertReview = typeof reviews.$inferInsert;
 export const insertReviewSchema = createInsertSchema(reviews).omit({ id: true, createdAt: true });
+
+export type DishReview = typeof dishReviews.$inferSelect;
+export type InsertDishReview = typeof dishReviews.$inferInsert;
+export const insertDishReviewSchema = createInsertSchema(dishReviews).omit({ id: true, createdAt: true });
 
 export type Address = typeof addresses.$inferSelect;
 export type InsertAddress = typeof addresses.$inferInsert;

@@ -79,6 +79,7 @@ __export(schema_exports, {
   customers: () => customers,
   dailyDish: () => dailyDish,
   deliveries: () => deliveries,
+  dishReviews: () => dishReviews,
   eventExpenses: () => eventExpenses,
   expenseConfig: () => expenseConfig,
   extraMenuItems: () => extraMenuItems,
@@ -93,6 +94,7 @@ __export(schema_exports, {
   insertCustomerSchema: () => insertCustomerSchema,
   insertDailyDishSchema: () => insertDailyDishSchema,
   insertDeliverySchema: () => insertDeliverySchema,
+  insertDishReviewSchema: () => insertDishReviewSchema,
   insertEventExpenseSchema: () => insertEventExpenseSchema,
   insertExpenseConfigSchema: () => insertExpenseConfigSchema,
   insertExtraMenuItemSchema: () => insertExtraMenuItemSchema,
@@ -149,7 +151,7 @@ __export(schema_exports, {
   uploadedFiles: () => uploadedFiles,
   users: () => users
 });
-var import_pg_core2, import_drizzle_zod, cities, packages, complimentaryDishes, packageComplimentaryDishes, orders, payments, testimonials, galleryItems, orderStatusHistory, extraMenuItems, banners, promoBanners, dailyDish, siteSettings, otpVerifications, customerTokens, customers, companies, kitchenInventory, kitchenOrders, expenseConfig, loyaltyAccounts, liveEvents, menuCategories, menuItems, tastings, tastingCredits, quotations, refunds, coupons, reviews, addresses, notifications, supportTickets, eventExpenses, suppliers, ingredients, purchaseOrders, staff, attendance, deliveries, uploadedFiles, insertUploadedFileSchema, insertSiteSettingSchema, insertTestimonialSchema, insertGalleryItemSchema, insertOrderStatusHistorySchema, insertDailyDishSchema, insertExtraMenuItemSchema, insertBannerSchema, insertPromoBannerSchema, insertComplimentaryDishSchema, insertPackageComplimentaryDishSchema, insertCustomerSchema, insertCompanySchema, insertKitchenInventorySchema, insertKitchenOrderSchema, insertExpenseConfigSchema, insertLoyaltyAccountSchema, insertLiveEventSchema, insertMenuCategorySchema, insertMenuItemSchema, insertTastingSchema, insertTastingCreditSchema, insertQuotationSchema, insertRefundSchema, insertCouponSchema, insertReviewSchema, insertAddressSchema, insertNotificationSchema, insertSupportTicketSchema, insertEventExpenseSchema, insertSupplierSchema, insertIngredientSchema, insertPurchaseOrderSchema, insertStaffSchema, insertAttendanceSchema, insertDeliverySchema;
+var import_pg_core2, import_drizzle_zod, cities, packages, complimentaryDishes, packageComplimentaryDishes, orders, payments, testimonials, galleryItems, orderStatusHistory, extraMenuItems, banners, promoBanners, dailyDish, siteSettings, otpVerifications, customerTokens, customers, companies, kitchenInventory, kitchenOrders, expenseConfig, loyaltyAccounts, liveEvents, menuCategories, menuItems, tastings, tastingCredits, quotations, refunds, coupons, reviews, dishReviews, addresses, notifications, supportTickets, eventExpenses, suppliers, ingredients, purchaseOrders, staff, attendance, deliveries, uploadedFiles, insertUploadedFileSchema, insertSiteSettingSchema, insertTestimonialSchema, insertGalleryItemSchema, insertOrderStatusHistorySchema, insertDailyDishSchema, insertExtraMenuItemSchema, insertBannerSchema, insertPromoBannerSchema, insertComplimentaryDishSchema, insertPackageComplimentaryDishSchema, insertCustomerSchema, insertCompanySchema, insertKitchenInventorySchema, insertKitchenOrderSchema, insertExpenseConfigSchema, insertLoyaltyAccountSchema, insertLiveEventSchema, insertMenuCategorySchema, insertMenuItemSchema, insertTastingSchema, insertTastingCreditSchema, insertQuotationSchema, insertRefundSchema, insertCouponSchema, insertReviewSchema, insertDishReviewSchema, insertAddressSchema, insertNotificationSchema, insertSupportTicketSchema, insertEventExpenseSchema, insertSupplierSchema, insertIngredientSchema, insertPurchaseOrderSchema, insertStaffSchema, insertAttendanceSchema, insertDeliverySchema;
 var init_schema = __esm({
   "shared/schema.ts"() {
     import_pg_core2 = require("drizzle-orm/pg-core");
@@ -508,6 +510,18 @@ var init_schema = __esm({
       status: (0, import_pg_core2.varchar)("status", { length: 20 }).notNull().default("pending"),
       createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
     });
+    dishReviews = (0, import_pg_core2.pgTable)("dish_reviews", {
+      id: (0, import_pg_core2.serial)("id").primaryKey(),
+      customerPhone: (0, import_pg_core2.varchar)("customer_phone", { length: 20 }),
+      customerName: (0, import_pg_core2.varchar)("customer_name", { length: 200 }),
+      orderId: (0, import_pg_core2.integer)("order_id"),
+      dishName: (0, import_pg_core2.varchar)("dish_name", { length: 200 }).notNull(),
+      dishCategory: (0, import_pg_core2.varchar)("dish_category", { length: 100 }),
+      rating: (0, import_pg_core2.integer)("rating").notNull().default(5),
+      comment: (0, import_pg_core2.text)("comment"),
+      status: (0, import_pg_core2.varchar)("status", { length: 20 }).notNull().default("pending"),
+      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    });
     addresses = (0, import_pg_core2.pgTable)("addresses", {
       id: (0, import_pg_core2.serial)("id").primaryKey(),
       customerPhone: (0, import_pg_core2.varchar)("customer_phone", { length: 20 }).notNull(),
@@ -648,6 +662,7 @@ var init_schema = __esm({
     insertRefundSchema = (0, import_drizzle_zod.createInsertSchema)(refunds).omit({ id: true, createdAt: true });
     insertCouponSchema = (0, import_drizzle_zod.createInsertSchema)(coupons).omit({ id: true, createdAt: true });
     insertReviewSchema = (0, import_drizzle_zod.createInsertSchema)(reviews).omit({ id: true, createdAt: true });
+    insertDishReviewSchema = (0, import_drizzle_zod.createInsertSchema)(dishReviews).omit({ id: true, createdAt: true });
     insertAddressSchema = (0, import_drizzle_zod.createInsertSchema)(addresses).omit({ id: true, createdAt: true });
     insertNotificationSchema = (0, import_drizzle_zod.createInsertSchema)(notifications).omit({ id: true, createdAt: true });
     insertSupportTicketSchema = (0, import_drizzle_zod.createInsertSchema)(supportTickets).omit({ id: true, createdAt: true });
@@ -1291,7 +1306,10 @@ var init_storage = __esm({
             serviceType: o.serviceType,
             createdAt: o.createdAt,
             packageName: pkg?.name || null,
-            packageImage: pkg?.image || null
+            packageImage: pkg?.image || null,
+            customMenuItems: o.customMenuItems || [],
+            selectedAddOns: o.selectedAddOns || [],
+            packageMenuItems: pkg?.menuItems || []
           };
         }).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
       },
@@ -1633,6 +1651,37 @@ var init_storage = __esm({
       },
       async deleteReview(id) {
         await pgClient.remove("Reviews", id);
+      },
+      // ── Dish reviews ───────────────────────────────────────────────────────
+      async getDishReviews(approvedOnly = false) {
+        const rows = await pgClient.getAll("DishReviews");
+        return rows.filter((r) => !approvedOnly || r.status === "approved").sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      },
+      async getDishReviewsByPhone(phone) {
+        const rows = await pgClient.getAll("DishReviews");
+        const normalized = phone.replace(/\s/g, "");
+        return rows.filter((r) => r.customerPhone === normalized).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      },
+      async getDishRatingSummary() {
+        const rows = await pgClient.getAll("DishReviews");
+        const summary = /* @__PURE__ */ new Map();
+        for (const row of rows) {
+          if (row.status !== "approved") continue;
+          const current = summary.get(row.dishName) || { total: 0, count: 0 };
+          current.total += Number(row.rating) || 0;
+          current.count += 1;
+          summary.set(row.dishName, current);
+        }
+        return [...summary.entries()].map(([dishName, s]) => ({ dishName, count: s.count, averageRating: Math.round(s.total / s.count * 10) / 10 })).sort((a, b) => b.count - a.count);
+      },
+      async createDishReview(data) {
+        return pgClient.append("DishReviews", data);
+      },
+      async updateDishReview(id, data) {
+        return pgClient.update("DishReviews", id, data);
+      },
+      async deleteDishReview(id) {
+        await pgClient.remove("DishReviews", id);
       },
       // ── Addresses ──────────────────────────────────────────────────────────
       async getAddressesByPhone(phone) {
@@ -2082,6 +2131,12 @@ function registerAuthRoutes(app) {
       if (!user) {
         return res.status(404).json({ message: "User not found" });
       }
+      if (role && role !== "admin" && user.role === "admin") {
+        const admins = (await authStorage.getAllUsers()).filter((u) => u.role === "admin");
+        if (admins.length <= 1) {
+          return res.status(400).json({ message: "Cannot remove the last admin account" });
+        }
+      }
       const updates = { updatedAt: /* @__PURE__ */ new Date() };
       if (role) updates.role = role;
       if (firstName !== void 0) updates.firstName = firstName;
@@ -2106,6 +2161,16 @@ function registerAuthRoutes(app) {
       const { id } = req.params;
       if (id === req.user.id) {
         return res.status(400).json({ message: "Cannot delete your own account" });
+      }
+      const target = await authStorage.getUser(id);
+      if (!target) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      if (target.role === "admin") {
+        const admins = (await authStorage.getAllUsers()).filter((u) => u.role === "admin");
+        if (admins.length <= 1) {
+          return res.status(400).json({ message: "Cannot delete the last admin account" });
+        }
       }
       await authStorage.deleteUser(id);
       res.json({ message: "User deleted" });
@@ -2497,7 +2562,7 @@ function registerRoutes(app) {
     try {
       const customer = await getAuthedCustomer(req);
       if (!customer) return res.status(401).json({ error: "Authentication required" });
-      const [addresses2, orders2, tastings2, quotations2, refunds2, credits, reviews2, notifications2, coupons2, tickets] = await Promise.all([
+      const [addresses2, orders2, tastings2, quotations2, refunds2, credits, reviews2, dishReviews2, notifications2, coupons2, tickets] = await Promise.all([
         storage.getAddressesByPhone(customer.phone),
         storage.getCustomerOrders(customer.phone),
         storage.getTastingsByPhone(customer.phone),
@@ -2505,6 +2570,7 @@ function registerRoutes(app) {
         storage.getRefundsByPhone(customer.phone),
         storage.getTastingCreditsByPhone(customer.phone),
         storage.getReviews(),
+        storage.getDishReviewsByPhone(customer.phone),
         storage.getNotifications(customer.phone),
         storage.getActiveCoupons(),
         storage.getSupportTickets(customer.phone)
@@ -2518,6 +2584,7 @@ function registerRoutes(app) {
         refunds: refunds2,
         credits,
         reviews: reviews2.filter((r) => r.customerPhone === customer.phone),
+        dishReviews: dishReviews2,
         notifications: notifications2,
         coupons: coupons2,
         tickets
@@ -2802,6 +2869,56 @@ function registerRoutes(app) {
   app.get("/api/public/reviews", async (_req, res) => {
     try {
       res.json(await storage.getReviews(true));
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  app.get("/api/public/dish-reviews", async (req, res) => {
+    try {
+      const rows = await storage.getDishReviews(true);
+      const dish = typeof req.query.dish === "string" ? req.query.dish : "";
+      res.json(dish ? rows.filter((r) => r.dishName === dish) : rows);
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  app.get("/api/public/dish-reviews/summary", async (_req, res) => {
+    try {
+      res.json(await storage.getDishRatingSummary());
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  app.post("/api/public/dish-reviews", async (req, res) => {
+    try {
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      const dishName = typeof req.body.dishName === "string" ? req.body.dishName.trim() : "";
+      if (!dishName) return res.status(400).json({ error: "Dish name is required" });
+      const rating = Number(req.body.rating);
+      if (!Number.isFinite(rating) || rating < 1 || rating > 5) {
+        return res.status(400).json({ error: "Rating must be between 1 and 5" });
+      }
+      const review = await storage.createDishReview({
+        customerPhone: customer.phone,
+        customerName: req.body.customerName || customer.name || "Customer",
+        orderId: req.body.orderId ? Number(req.body.orderId) : null,
+        dishName,
+        dishCategory: req.body.dishCategory || null,
+        rating: Math.round(rating),
+        comment: req.body.comment || "",
+        status: "pending"
+      });
+      res.status(201).json(review);
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  app.get("/api/public/me/dish-reviews", async (req, res) => {
+    try {
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      res.json(await storage.getDishReviewsByPhone(customer.phone));
     } catch (e) {
       serverError(res, e);
     }
@@ -3688,6 +3805,12 @@ function registerRoutes(app) {
     create: (data) => storage.createReview({ ...data, status: data.status || "pending" }),
     update: (id, data) => storage.updateReview(id, data),
     remove: (id) => storage.deleteReview(id)
+  });
+  registerCrud(app, "/api/dish-reviews", {
+    getAll: () => storage.getDishReviews(false),
+    create: (data) => storage.createDishReview({ ...data, status: data.status || "pending" }),
+    update: (id, data) => storage.updateDishReview(id, data),
+    remove: (id) => storage.deleteDishReview(id)
   });
   registerCrud(app, "/api/event-expenses", {
     getAll: () => storage.getEventExpenses(),

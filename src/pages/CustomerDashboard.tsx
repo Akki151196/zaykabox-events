@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useCustomerAuth } from "@/contexts/CustomerAuthContext";
 import { useToast } from "@/hooks/use-toast";
 import { customerRequest } from "@/lib/customerApi";
+import OrderLiveTracking from "@/components/customer/OrderLiveTracking";
 import {
   User, MapPin, ShoppingBag, ChefHat, FileText, Wallet, Star, Bell, LifeBuoy,
   Loader2, Plus, Pencil, Trash2, Check, Calendar, Users,
@@ -51,6 +52,23 @@ const fmtDate = (d: string) => {
 
 const emptyAddress = { label: "Home", line1: "", line2: "", city: "Mumbai", pincode: "", isDefault: false };
 
+const orderDishes = (order: any): { name: string; category?: string }[] => {
+  const raw = [
+    ...(Array.isArray(order?.packageMenuItems) ? order.packageMenuItems : []),
+    ...(Array.isArray(order?.customMenuItems) ? order.customMenuItems : []),
+    ...(Array.isArray(order?.selectedAddOns) ? order.selectedAddOns : []),
+  ];
+  const seen = new Set<string>();
+  const dishes: { name: string; category?: string }[] = [];
+  for (const item of raw) {
+    const name = typeof item === "string" ? item : item?.name;
+    if (!name || seen.has(name)) continue;
+    seen.add(name);
+    dishes.push({ name, category: item?.category ? String(item.category) : undefined });
+  }
+  return dishes;
+};
+
 const CustomerDashboard = () => {
   const { customer, isAuthenticated, setShowLoginModal, setRedirectAfterLogin } = useCustomerAuth();
   const { toast } = useToast();
@@ -68,6 +86,10 @@ const CustomerDashboard = () => {
   const [reviewDialog, setReviewDialog] = useState(false);
   const [reviewForm, setReviewForm] = useState({ rating: 5, foodRating: 5, serviceRating: 5, comment: "", orderId: "" });
   const [savingReview, setSavingReview] = useState(false);
+
+  const [dishOrder, setDishOrder] = useState<any>(null);
+  const [dishRatings, setDishRatings] = useState<Record<string, { rating: number; comment: string }>>({});
+  const [savingDishes, setSavingDishes] = useState(false);
 
   const [ticketDialog, setTicketDialog] = useState(false);
   const [ticketForm, setTicketForm] = useState({ subject: "", message: "", priority: "normal" });
@@ -201,6 +223,46 @@ const CustomerDashboard = () => {
     }
   };
 
+  const openDishReview = (order: any) => {
+    const next: Record<string, { rating: number; comment: string }> = {};
+    for (const dish of orderDishes(order)) next[dish.name] = { rating: 5, comment: "" };
+    setDishRatings(next);
+    setDishOrder(order);
+  };
+
+  const submitDishReviews = async () => {
+    if (!dishOrder) return;
+    const existing = (data?.dishReviews || []).filter((r: any) => r.orderId === dishOrder.id);
+    const pending = orderDishes(dishOrder).filter(
+      (d) => !existing.some((r: any) => r.dishName === d.name)
+    );
+    if (pending.length === 0) {
+      setDishOrder(null);
+      return;
+    }
+    setSavingDishes(true);
+    try {
+      await Promise.all(
+        pending.map((dish) =>
+          customerRequest("POST", "/api/public/dish-reviews", {
+            orderId: dishOrder.id,
+            dishName: dish.name,
+            dishCategory: dish.category,
+            rating: dishRatings[dish.name]?.rating || 5,
+            comment: dishRatings[dish.name]?.comment || "",
+          })
+        )
+      );
+      toast({ title: "Dish reviews submitted", description: "They will appear once approved by our team." });
+      setDishOrder(null);
+      await load();
+    } catch (e: any) {
+      toast({ title: "Could not submit dish reviews", description: e.message, variant: "destructive" });
+    } finally {
+      setSavingDishes(false);
+    }
+  };
+
   const submitTicket = async () => {
     if (!ticketForm.subject.trim() || !ticketForm.message.trim()) {
       toast({ title: "Subject and message are required", variant: "destructive" });
@@ -236,11 +298,15 @@ const CustomerDashboard = () => {
 
   const addresses = data.addresses || [];
   const orders = data.orders || [];
+  const activeOrders = orders.filter(
+    (o: any) => !["delivered", "completed", "cancelled"].includes(o.status) && o.trackingStatus !== "delivered"
+  );
   const tastings = data.tastings || [];
   const quotations = data.quotations || [];
   const credits = data.credits || [];
   const refunds = data.refunds || [];
   const reviews = data.reviews || [];
+  const dishReviews = data.dishReviews || [];
   const notifications = data.notifications || [];
   const tickets = data.tickets || data.supportTickets || [];
   const coupons = data.coupons || [];
@@ -291,6 +357,25 @@ const CustomerDashboard = () => {
           </TabsList>
 
           <TabsContent value="overview" className="space-y-4">
+            {activeOrders.length > 0 && (
+              <Card className="border-primary/30">
+                <CardHeader><CardTitle className="text-lg flex items-center gap-2"><Truck className="h-4 w-4" /> Live order status</CardTitle></CardHeader>
+                <CardContent className="space-y-4">
+                  {activeOrders.slice(0, 2).map((o: any) => (
+                    <div key={o.id}>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-medium">Order #{o.id} · {fmtDate(o.eventDate)}</span>
+                        <Link to={`/track-order?id=${o.id}`} className="text-xs text-primary font-medium flex items-center gap-1">
+                          Full tracking <ArrowRight className="h-3 w-3" />
+                        </Link>
+                      </div>
+                      <OrderLiveTracking orderId={o.id} />
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            )}
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <Card>
                 <CardHeader><CardTitle className="text-lg flex items-center gap-2"><Tag className="h-4 w-4" /> Active offers</CardTitle></CardHeader>
@@ -344,19 +429,29 @@ const CustomerDashboard = () => {
               {orders.length === 0 ? <Empty text="No orders yet." /> : (
                 <div className="space-y-2">
                   {orders.map((o: any) => (
-                    <Card key={o.id}><CardContent className="p-4 flex flex-wrap items-center justify-between gap-3">
-                      <div>
-                        <p className="font-medium">Order #{o.id} · <span className="capitalize">{o.occasion || "event"}</span></p>
-                        <p className="text-sm text-muted-foreground flex items-center gap-3">
-                          <span className="flex items-center gap-1"><Calendar className="h-3 w-3" />{fmtDate(o.eventDate)}</span>
-                          <span className="flex items-center gap-1"><Users className="h-3 w-3" />{o.guestCount}</span>
-                        </p>
+                    <Card key={o.id}><CardContent className="p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <p className="font-medium">Order #{o.id} · <span className="capitalize">{o.occasion || "event"}</span></p>
+                          <p className="text-sm text-muted-foreground flex items-center gap-3">
+                            <span className="flex items-center gap-1"><Calendar className="h-3 w-3" />{fmtDate(o.eventDate)}</span>
+                            <span className="flex items-center gap-1"><Users className="h-3 w-3" />{o.guestCount}</span>
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold">{inr(o.totalAmount)}</span>
+                          <Badge className={statusColor(o.status)}>{o.status}</Badge>
+                          <Link to={`/track-order?id=${o.id}`}><Button size="sm" variant="outline">Track <ArrowRight className="h-3 w-3 ml-1" /></Button></Link>
+                          {(["delivered", "completed"].includes(o.status) || o.trackingStatus === "delivered") && orderDishes(o).length > 0 && (
+                            <Button size="sm" onClick={() => openDishReview(o)}>
+                              <Star className="h-3 w-3 mr-1" /> Rate dishes
+                            </Button>
+                          )}
+                        </div>
                       </div>
-                      <div className="flex items-center gap-3">
-                        <span className="font-semibold">{inr(o.totalAmount)}</span>
-                        <Badge className={statusColor(o.status)}>{o.status}</Badge>
-                        <Link to="/track-order"><Button size="sm" variant="outline">Track <ArrowRight className="h-3 w-3 ml-1" /></Button></Link>
-                      </div>
+                      {!["delivered", "completed", "cancelled"].includes(o.status) && o.trackingStatus !== "delivered" && (
+                        <OrderLiveTracking orderId={o.id} />
+                      )}
                     </CardContent></Card>
                   ))}
                 </div>
@@ -519,6 +614,29 @@ const CustomerDashboard = () => {
                 ))}
               </div>
             )}
+
+            <section className="pt-4">
+              <h3 className="font-display font-bold text-lg mb-3 flex items-center gap-2"><ChefHat className="h-4 w-4" /> Dish reviews</h3>
+              {dishReviews.length === 0 ? (
+                <Empty text="No dish reviews yet. Rate the dishes from a delivered order." />
+              ) : (
+                <div className="space-y-2">
+                  {dishReviews.map((r: any) => (
+                    <Card key={`dish-${r.id}`}><CardContent className="p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <Badge variant="outline">{r.dishName}</Badge>
+                          <div className="flex items-center gap-0.5">{[1, 2, 3, 4, 5].map(n => <Star key={n} className={`h-3.5 w-3.5 ${n <= r.rating ? "fill-primary text-primary" : "text-muted-foreground"}`} />)}</div>
+                        </div>
+                        <Badge className={statusColor(r.status)}>{r.status}</Badge>
+                      </div>
+                      {r.comment && <p className="text-sm mt-2">{r.comment}</p>}
+                      <p className="text-xs text-muted-foreground mt-1">{fmtDate(r.createdAt)}{r.orderId ? ` · order #${r.orderId}` : ""}</p>
+                    </CardContent></Card>
+                  ))}
+                </div>
+              )}
+            </section>
           </TabsContent>
 
           <TabsContent value="notifications" className="space-y-2">
@@ -618,6 +736,61 @@ const CustomerDashboard = () => {
           <DialogFooter>
             <Button variant="outline" onClick={() => setReviewDialog(false)}>Cancel</Button>
             <Button onClick={submitReview} disabled={savingReview}>{savingReview ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}Submit</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!dishOrder} onOpenChange={(v) => { if (!v) setDishOrder(null); }}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
+          <DialogHeader><DialogTitle>Rate dishes · Order #{dishOrder?.id}</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">Tap the stars for each dish. Reviews appear once approved by our team.</p>
+          <div className="space-y-3">
+            {dishOrder && orderDishes(dishOrder).map((dish) => {
+              const prior = (data?.dishReviews || []).find(
+                (r: any) => r.orderId === dishOrder.id && r.dishName === dish.name
+              );
+              const value = dishRatings[dish.name] || { rating: 5, comment: "" };
+              return (
+                <div key={dish.name} className="rounded-lg border p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-medium text-sm">{dish.name}</span>
+                    {dish.category && <Badge variant="outline" className="text-xs">{dish.category}</Badge>}
+                  </div>
+                  {prior ? (
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Already rated {prior.rating}/5 · {prior.status}
+                    </p>
+                  ) : (
+                    <>
+                      <div className="flex gap-1 mt-2">
+                        {[1, 2, 3, 4, 5].map((n) => (
+                          <button
+                            key={n}
+                            type="button"
+                            onClick={() => setDishRatings((prev) => ({ ...prev, [dish.name]: { ...value, rating: n } }))}
+                            aria-label={`${n} star${n === 1 ? "" : "s"} for ${dish.name}`}
+                          >
+                            <Star className={`h-5 w-5 ${n <= value.rating ? "fill-primary text-primary" : "text-muted-foreground"}`} />
+                          </button>
+                        ))}
+                      </div>
+                      <Input
+                        className="mt-2"
+                        placeholder="Optional note about this dish"
+                        value={value.comment}
+                        onChange={(e) => setDishRatings((prev) => ({ ...prev, [dish.name]: { ...value, comment: e.target.value } }))}
+                      />
+                    </>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDishOrder(null)}>Cancel</Button>
+            <Button onClick={submitDishReviews} disabled={savingDishes}>
+              {savingDishes ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}Submit reviews
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
