@@ -52,6 +52,13 @@ export async function createApp(options: { serveStatic?: boolean } = {}) {
   app.use("/api/login", loginLimiter);
   app.use(express.json({ limit: "2mb" }));
 
+  // Public content is admin-editable (stats, banners, packages, gallery...).
+  // Never let a browser or CDN serve a stale copy after an admin update.
+  app.use("/api/public", (_req, res, next) => {
+    res.set("Cache-Control", "no-store, max-age=0");
+    next();
+  });
+
   app.get("/api/health", async (_req, res) => {
     const config = envSnapshot();
     try {

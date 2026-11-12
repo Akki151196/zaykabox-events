@@ -4210,6 +4210,10 @@ async function createApp(options = {}) {
   app.use("/api/", apiLimiter);
   app.use("/api/login", loginLimiter);
   app.use(import_express.default.json({ limit: "2mb" }));
+  app.use("/api/public", (_req, res, next) => {
+    res.set("Cache-Control", "no-store, max-age=0");
+    next();
+  });
   app.get("/api/health", async (_req, res) => {
     const config = envSnapshot();
     try {
