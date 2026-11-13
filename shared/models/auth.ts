@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
-import { bigint, index, jsonb, pgTable, timestamp, varchar } from "drizzle-orm/pg-core";
+import { bigint, boolean, index, jsonb, pgTable, timestamp, varchar } from "drizzle-orm/pg-core";
+import { adminRoleEnum } from "../enums";
 
 export const sessions = pgTable(
   "sessions",
@@ -20,6 +21,10 @@ export const users = pgTable("users", {
   lastName: varchar("last_name"),
   profileImageUrl: varchar("profile_image_url"),
   role: varchar("role", { length: 20 }).default("user").notNull(),
+  adminRole: adminRoleEnum("admin_role").default("kitchen_staff").notNull(),
+  status: varchar("status", { length: 20 }).default("active").notNull(),
+  mustChangePassword: boolean("must_change_password").default(false).notNull(),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

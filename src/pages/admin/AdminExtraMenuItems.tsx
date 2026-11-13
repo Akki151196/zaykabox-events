@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api";
+import { bulkMutate } from "@/lib/adminBulk";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -107,11 +108,11 @@ const AdminExtraMenuItems = () => {
 
   const bulk = useBulkSelection(filteredItems);
   const bulkSetActive = async (ids: string[], active: boolean) => {
-    await Promise.all(ids.map((id) => apiRequest("PATCH", `/api/extra-menu-items/${id}`, { active })));
+    await bulkMutate("extra-menu-items", "update", ids, { active });
     queryClient.invalidateQueries({ queryKey: ["/api/extra-menu-items"] });
   };
   const bulkDelete = async (ids: string[]) => {
-    await Promise.all(ids.map((id) => apiRequest("DELETE", `/api/extra-menu-items/${id}`)));
+    await bulkMutate("extra-menu-items", "delete", ids);
     queryClient.invalidateQueries({ queryKey: ["/api/extra-menu-items"] });
   };
 

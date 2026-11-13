@@ -29,37 +29,56 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
 ));
 var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 
+// shared/enums.ts
+var import_pg_core, adminRoleEnum;
+var init_enums = __esm({
+  "shared/enums.ts"() {
+    import_pg_core = require("drizzle-orm/pg-core");
+    adminRoleEnum = (0, import_pg_core.pgEnum)("admin_role", [
+      "super_admin",
+      "operations_manager",
+      "kitchen_staff",
+      "finance_manager"
+    ]);
+  }
+});
+
 // shared/models/auth.ts
-var import_drizzle_orm, import_pg_core, sessions, users, authTokens;
+var import_drizzle_orm, import_pg_core2, sessions, users, authTokens;
 var init_auth = __esm({
   "shared/models/auth.ts"() {
     import_drizzle_orm = require("drizzle-orm");
-    import_pg_core = require("drizzle-orm/pg-core");
-    sessions = (0, import_pg_core.pgTable)(
+    import_pg_core2 = require("drizzle-orm/pg-core");
+    init_enums();
+    sessions = (0, import_pg_core2.pgTable)(
       "sessions",
       {
-        sid: (0, import_pg_core.varchar)("sid").primaryKey(),
-        sess: (0, import_pg_core.jsonb)("sess").notNull(),
-        expire: (0, import_pg_core.timestamp)("expire").notNull()
+        sid: (0, import_pg_core2.varchar)("sid").primaryKey(),
+        sess: (0, import_pg_core2.jsonb)("sess").notNull(),
+        expire: (0, import_pg_core2.timestamp)("expire").notNull()
       },
-      (table) => [(0, import_pg_core.index)("IDX_session_expire").on(table.expire)]
+      (table) => [(0, import_pg_core2.index)("IDX_session_expire").on(table.expire)]
     );
-    users = (0, import_pg_core.pgTable)("users", {
-      id: (0, import_pg_core.varchar)("id").primaryKey().default(import_drizzle_orm.sql`gen_random_uuid()`),
-      username: (0, import_pg_core.varchar)("username", { length: 50 }).unique(),
-      password: (0, import_pg_core.varchar)("password", { length: 255 }),
-      email: (0, import_pg_core.varchar)("email").unique(),
-      firstName: (0, import_pg_core.varchar)("first_name"),
-      lastName: (0, import_pg_core.varchar)("last_name"),
-      profileImageUrl: (0, import_pg_core.varchar)("profile_image_url"),
-      role: (0, import_pg_core.varchar)("role", { length: 20 }).default("user").notNull(),
-      createdAt: (0, import_pg_core.timestamp)("created_at").defaultNow(),
-      updatedAt: (0, import_pg_core.timestamp)("updated_at").defaultNow()
+    users = (0, import_pg_core2.pgTable)("users", {
+      id: (0, import_pg_core2.varchar)("id").primaryKey().default(import_drizzle_orm.sql`gen_random_uuid()`),
+      username: (0, import_pg_core2.varchar)("username", { length: 50 }).unique(),
+      password: (0, import_pg_core2.varchar)("password", { length: 255 }),
+      email: (0, import_pg_core2.varchar)("email").unique(),
+      firstName: (0, import_pg_core2.varchar)("first_name"),
+      lastName: (0, import_pg_core2.varchar)("last_name"),
+      profileImageUrl: (0, import_pg_core2.varchar)("profile_image_url"),
+      role: (0, import_pg_core2.varchar)("role", { length: 20 }).default("user").notNull(),
+      adminRole: adminRoleEnum("admin_role").default("kitchen_staff").notNull(),
+      status: (0, import_pg_core2.varchar)("status", { length: 20 }).default("active").notNull(),
+      mustChangePassword: (0, import_pg_core2.boolean)("must_change_password").default(false).notNull(),
+      deletedAt: (0, import_pg_core2.timestamp)("deleted_at", { withTimezone: true }),
+      createdAt: (0, import_pg_core2.timestamp)("created_at").defaultNow(),
+      updatedAt: (0, import_pg_core2.timestamp)("updated_at").defaultNow()
     });
-    authTokens = (0, import_pg_core.pgTable)("auth_tokens", {
-      token: (0, import_pg_core.varchar)("token", { length: 128 }).primaryKey(),
-      userId: (0, import_pg_core.varchar)("user_id").notNull(),
-      expiresAt: (0, import_pg_core.bigint)("expires_at", { mode: "number" }).notNull()
+    authTokens = (0, import_pg_core2.pgTable)("auth_tokens", {
+      token: (0, import_pg_core2.varchar)("token", { length: 128 }).primaryKey(),
+      userId: (0, import_pg_core2.varchar)("user_id").notNull(),
+      expiresAt: (0, import_pg_core2.bigint)("expires_at", { mode: "number" }).notNull()
     });
   }
 });
@@ -68,6 +87,7 @@ var init_auth = __esm({
 var schema_exports = {};
 __export(schema_exports, {
   addresses: () => addresses,
+  adminAuditLogs: () => adminAuditLogs,
   attendance: () => attendance,
   authTokens: () => authTokens,
   banners: () => banners,
@@ -102,6 +122,7 @@ __export(schema_exports, {
   insertIngredientSchema: () => insertIngredientSchema,
   insertKitchenInventorySchema: () => insertKitchenInventorySchema,
   insertKitchenOrderSchema: () => insertKitchenOrderSchema,
+  insertKitchenSchema: () => insertKitchenSchema,
   insertLiveEventSchema: () => insertLiveEventSchema,
   insertLoyaltyAccountSchema: () => insertLoyaltyAccountSchema,
   insertMenuCategorySchema: () => insertMenuCategorySchema,
@@ -124,11 +145,13 @@ __export(schema_exports, {
   insertUploadedFileSchema: () => insertUploadedFileSchema,
   kitchenInventory: () => kitchenInventory,
   kitchenOrders: () => kitchenOrders,
+  kitchens: () => kitchens,
   liveEvents: () => liveEvents,
   loyaltyAccounts: () => loyaltyAccounts,
   menuCategories: () => menuCategories,
   menuItems: () => menuItems,
   notifications: () => notifications,
+  orderStatusEvents: () => orderStatusEvents,
   orderStatusHistory: () => orderStatusHistory,
   orders: () => orders,
   otpVerifications: () => otpVerifications,
@@ -151,491 +174,549 @@ __export(schema_exports, {
   uploadedFiles: () => uploadedFiles,
   users: () => users
 });
-var import_pg_core2, import_drizzle_zod, cities, packages, complimentaryDishes, packageComplimentaryDishes, orders, payments, testimonials, galleryItems, orderStatusHistory, extraMenuItems, banners, promoBanners, dailyDish, siteSettings, otpVerifications, customerTokens, customers, companies, kitchenInventory, kitchenOrders, expenseConfig, loyaltyAccounts, liveEvents, menuCategories, menuItems, tastings, tastingCredits, quotations, refunds, coupons, reviews, dishReviews, addresses, notifications, supportTickets, eventExpenses, suppliers, ingredients, purchaseOrders, staff, attendance, deliveries, uploadedFiles, insertUploadedFileSchema, insertSiteSettingSchema, insertTestimonialSchema, insertGalleryItemSchema, insertOrderStatusHistorySchema, insertDailyDishSchema, insertExtraMenuItemSchema, insertBannerSchema, insertPromoBannerSchema, insertComplimentaryDishSchema, insertPackageComplimentaryDishSchema, insertCustomerSchema, insertCompanySchema, insertKitchenInventorySchema, insertKitchenOrderSchema, insertExpenseConfigSchema, insertLoyaltyAccountSchema, insertLiveEventSchema, insertMenuCategorySchema, insertMenuItemSchema, insertTastingSchema, insertTastingCreditSchema, insertQuotationSchema, insertRefundSchema, insertCouponSchema, insertReviewSchema, insertDishReviewSchema, insertAddressSchema, insertNotificationSchema, insertSupportTicketSchema, insertEventExpenseSchema, insertSupplierSchema, insertIngredientSchema, insertPurchaseOrderSchema, insertStaffSchema, insertAttendanceSchema, insertDeliverySchema;
+var import_pg_core3, import_drizzle_zod, cities, packages, complimentaryDishes, packageComplimentaryDishes, orders, orderStatusEvents, payments, testimonials, galleryItems, orderStatusHistory, extraMenuItems, banners, promoBanners, dailyDish, siteSettings, otpVerifications, customerTokens, customers, companies, kitchenInventory, kitchens, kitchenOrders, expenseConfig, loyaltyAccounts, liveEvents, menuCategories, menuItems, tastings, tastingCredits, quotations, refunds, coupons, reviews, dishReviews, addresses, notifications, supportTickets, eventExpenses, suppliers, ingredients, purchaseOrders, staff, attendance, deliveries, adminAuditLogs, uploadedFiles, insertKitchenSchema, insertUploadedFileSchema, insertSiteSettingSchema, insertTestimonialSchema, insertGalleryItemSchema, insertOrderStatusHistorySchema, insertDailyDishSchema, insertExtraMenuItemSchema, insertBannerSchema, insertPromoBannerSchema, insertComplimentaryDishSchema, insertPackageComplimentaryDishSchema, insertCustomerSchema, insertCompanySchema, insertKitchenInventorySchema, insertKitchenOrderSchema, insertExpenseConfigSchema, insertLoyaltyAccountSchema, insertLiveEventSchema, insertMenuCategorySchema, insertMenuItemSchema, insertTastingSchema, insertTastingCreditSchema, insertQuotationSchema, insertRefundSchema, insertCouponSchema, insertReviewSchema, insertDishReviewSchema, insertAddressSchema, insertNotificationSchema, insertSupportTicketSchema, insertEventExpenseSchema, insertSupplierSchema, insertIngredientSchema, insertPurchaseOrderSchema, insertStaffSchema, insertAttendanceSchema, insertDeliverySchema;
 var init_schema = __esm({
   "shared/schema.ts"() {
-    import_pg_core2 = require("drizzle-orm/pg-core");
+    import_pg_core3 = require("drizzle-orm/pg-core");
     import_drizzle_zod = require("drizzle-zod");
     init_auth();
-    cities = (0, import_pg_core2.pgTable)("cities", {
-      id: (0, import_pg_core2.serial)("id").primaryKey(),
-      name: (0, import_pg_core2.varchar)("name", { length: 100 }).notNull(),
-      slug: (0, import_pg_core2.varchar)("slug", { length: 100 }).notNull().unique(),
-      active: (0, import_pg_core2.boolean)("active").notNull().default(true)
+    cities = (0, import_pg_core3.pgTable)("cities", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      name: (0, import_pg_core3.varchar)("name", { length: 100 }).notNull(),
+      slug: (0, import_pg_core3.varchar)("slug", { length: 100 }).notNull().unique(),
+      active: (0, import_pg_core3.boolean)("active").notNull().default(true)
     });
-    packages = (0, import_pg_core2.pgTable)("packages", {
-      id: (0, import_pg_core2.serial)("id").primaryKey(),
-      name: (0, import_pg_core2.varchar)("name", { length: 200 }).notNull(),
-      description: (0, import_pg_core2.text)("description").notNull(),
-      image: (0, import_pg_core2.text)("image"),
-      cityId: (0, import_pg_core2.integer)("city_id").references(() => cities.id),
-      serviceType: (0, import_pg_core2.varchar)("service_type", { length: 50 }).notNull(),
-      tier: (0, import_pg_core2.varchar)("tier", { length: 30 }).notNull().default("silver"),
-      pricePerPerson: (0, import_pg_core2.integer)("price_per_person").notNull(),
-      minGuests: (0, import_pg_core2.integer)("min_guests").notNull().default(10),
-      maxGuests: (0, import_pg_core2.integer)("max_guests").notNull().default(500),
-      isVeg: (0, import_pg_core2.boolean)("is_veg").notNull().default(true),
-      occasion: (0, import_pg_core2.text)("occasion").array().notNull().default([]),
-      menuItems: (0, import_pg_core2.jsonb)("menu_items").notNull().default([]),
-      addOns: (0, import_pg_core2.jsonb)("add_ons").notNull().default([]),
-      staffCount: (0, import_pg_core2.integer)("staff_count").notNull().default(0),
-      includesDecoration: (0, import_pg_core2.boolean)("includes_decoration").notNull().default(false),
-      priceSlab1: (0, import_pg_core2.integer)("price_slab_1"),
-      priceSlab2: (0, import_pg_core2.integer)("price_slab_2"),
-      serviceFee: (0, import_pg_core2.integer)("service_fee").notNull().default(0),
-      deliveryFee: (0, import_pg_core2.integer)("delivery_fee").notNull().default(0),
-      piecesInBox: (0, import_pg_core2.integer)("pieces_in_box"),
-      active: (0, import_pg_core2.boolean)("active").notNull().default(true),
-      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    packages = (0, import_pg_core3.pgTable)("packages", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      name: (0, import_pg_core3.varchar)("name", { length: 200 }).notNull(),
+      description: (0, import_pg_core3.text)("description").notNull(),
+      image: (0, import_pg_core3.text)("image"),
+      cityId: (0, import_pg_core3.integer)("city_id").references(() => cities.id),
+      serviceType: (0, import_pg_core3.varchar)("service_type", { length: 50 }).notNull(),
+      tier: (0, import_pg_core3.varchar)("tier", { length: 30 }).notNull().default("silver"),
+      pricePerPerson: (0, import_pg_core3.integer)("price_per_person").notNull(),
+      minGuests: (0, import_pg_core3.integer)("min_guests").notNull().default(10),
+      maxGuests: (0, import_pg_core3.integer)("max_guests").notNull().default(500),
+      isVeg: (0, import_pg_core3.boolean)("is_veg").notNull().default(true),
+      occasion: (0, import_pg_core3.text)("occasion").array().notNull().default([]),
+      menuItems: (0, import_pg_core3.jsonb)("menu_items").notNull().default([]),
+      addOns: (0, import_pg_core3.jsonb)("add_ons").notNull().default([]),
+      staffCount: (0, import_pg_core3.integer)("staff_count").notNull().default(0),
+      includesDecoration: (0, import_pg_core3.boolean)("includes_decoration").notNull().default(false),
+      priceSlab1: (0, import_pg_core3.integer)("price_slab_1"),
+      priceSlab2: (0, import_pg_core3.integer)("price_slab_2"),
+      serviceFee: (0, import_pg_core3.integer)("service_fee").notNull().default(0),
+      deliveryFee: (0, import_pg_core3.integer)("delivery_fee").notNull().default(0),
+      piecesInBox: (0, import_pg_core3.integer)("pieces_in_box"),
+      discountPercent: (0, import_pg_core3.integer)("discount_percent").notNull().default(0),
+      gstPercent: (0, import_pg_core3.integer)("gst_percent").notNull().default(5),
+      active: (0, import_pg_core3.boolean)("active").notNull().default(true),
+      deletedAt: (0, import_pg_core3.timestamp)("deleted_at", { withTimezone: true }),
+      createdAt: (0, import_pg_core3.timestamp)("created_at").notNull().defaultNow()
     });
-    complimentaryDishes = (0, import_pg_core2.pgTable)("complimentary_dishes", {
-      id: (0, import_pg_core2.serial)("id").primaryKey(),
-      name: (0, import_pg_core2.varchar)("name", { length: 200 }).notNull(),
-      description: (0, import_pg_core2.text)("description").notNull().default(""),
-      imageUrl: (0, import_pg_core2.text)("image_url"),
-      isActive: (0, import_pg_core2.boolean)("is_active").notNull().default(true),
-      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    complimentaryDishes = (0, import_pg_core3.pgTable)("complimentary_dishes", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      name: (0, import_pg_core3.varchar)("name", { length: 200 }).notNull(),
+      description: (0, import_pg_core3.text)("description").notNull().default(""),
+      imageUrl: (0, import_pg_core3.text)("image_url"),
+      isActive: (0, import_pg_core3.boolean)("is_active").notNull().default(true),
+      createdAt: (0, import_pg_core3.timestamp)("created_at").notNull().defaultNow()
     });
-    packageComplimentaryDishes = (0, import_pg_core2.pgTable)("package_complimentary_dishes", {
-      id: (0, import_pg_core2.serial)("id").primaryKey(),
-      packageId: (0, import_pg_core2.integer)("package_id").references(() => packages.id).notNull(),
-      complimentaryDishId: (0, import_pg_core2.integer)("complimentary_dish_id").references(() => complimentaryDishes.id).notNull()
+    packageComplimentaryDishes = (0, import_pg_core3.pgTable)("package_complimentary_dishes", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      packageId: (0, import_pg_core3.integer)("package_id").references(() => packages.id).notNull(),
+      complimentaryDishId: (0, import_pg_core3.integer)("complimentary_dish_id").references(() => complimentaryDishes.id).notNull()
     });
-    orders = (0, import_pg_core2.pgTable)("orders", {
-      id: (0, import_pg_core2.serial)("id").primaryKey(),
-      packageId: (0, import_pg_core2.integer)("package_id").references(() => packages.id),
-      cityId: (0, import_pg_core2.integer)("city_id").references(() => cities.id),
-      customerName: (0, import_pg_core2.varchar)("customer_name", { length: 200 }).notNull(),
-      customerEmail: (0, import_pg_core2.varchar)("customer_email", { length: 200 }).notNull(),
-      customerPhone: (0, import_pg_core2.varchar)("customer_phone", { length: 20 }).notNull(),
-      eventDate: (0, import_pg_core2.varchar)("event_date", { length: 20 }).notNull(),
-      guestCount: (0, import_pg_core2.integer)("guest_count").notNull(),
-      occasion: (0, import_pg_core2.varchar)("occasion", { length: 100 }),
-      serviceType: (0, import_pg_core2.varchar)("service_type", { length: 50 }),
-      specialRequests: (0, import_pg_core2.text)("special_requests"),
-      selectedAddOns: (0, import_pg_core2.jsonb)("selected_add_ons").notNull().default([]),
-      customMenuItems: (0, import_pg_core2.jsonb)("custom_menu_items").notNull().default([]),
-      selectedComplimentaryDishId: (0, import_pg_core2.integer)("selected_complimentary_dish_id").references(() => complimentaryDishes.id),
-      totalAmount: (0, import_pg_core2.integer)("total_amount").notNull(),
-      estimatedRawCost: (0, import_pg_core2.integer)("estimated_raw_cost").default(0),
-      staffCost: (0, import_pg_core2.integer)("staff_cost").default(0),
-      transportCost: (0, import_pg_core2.integer)("transport_cost").default(0),
-      status: (0, import_pg_core2.varchar)("status", { length: 30 }).notNull().default("pending"),
-      trackingStatus: (0, import_pg_core2.varchar)("tracking_status", { length: 30 }).notNull().default("confirmed"),
-      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    orders = (0, import_pg_core3.pgTable)("orders", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      packageId: (0, import_pg_core3.integer)("package_id").references(() => packages.id),
+      cityId: (0, import_pg_core3.integer)("city_id").references(() => cities.id),
+      customerName: (0, import_pg_core3.varchar)("customer_name", { length: 200 }).notNull(),
+      customerEmail: (0, import_pg_core3.varchar)("customer_email", { length: 200 }).notNull(),
+      customerPhone: (0, import_pg_core3.varchar)("customer_phone", { length: 20 }).notNull(),
+      eventDate: (0, import_pg_core3.varchar)("event_date", { length: 20 }).notNull(),
+      guestCount: (0, import_pg_core3.integer)("guest_count").notNull(),
+      occasion: (0, import_pg_core3.varchar)("occasion", { length: 100 }),
+      serviceType: (0, import_pg_core3.varchar)("service_type", { length: 50 }),
+      specialRequests: (0, import_pg_core3.text)("special_requests"),
+      selectedAddOns: (0, import_pg_core3.jsonb)("selected_add_ons").notNull().default([]),
+      customMenuItems: (0, import_pg_core3.jsonb)("custom_menu_items").notNull().default([]),
+      selectedComplimentaryDishId: (0, import_pg_core3.integer)("selected_complimentary_dish_id").references(() => complimentaryDishes.id),
+      totalAmount: (0, import_pg_core3.integer)("total_amount").notNull(),
+      estimatedRawCost: (0, import_pg_core3.integer)("estimated_raw_cost").default(0),
+      staffCost: (0, import_pg_core3.integer)("staff_cost").default(0),
+      transportCost: (0, import_pg_core3.integer)("transport_cost").default(0),
+      status: (0, import_pg_core3.varchar)("status", { length: 30 }).notNull().default("pending"),
+      trackingStatus: (0, import_pg_core3.varchar)("tracking_status", { length: 30 }).notNull().default("confirmed"),
+      assignedKitchenId: (0, import_pg_core3.integer)("assigned_kitchen_id"),
+      assignedStaffId: (0, import_pg_core3.integer)("assigned_staff_id"),
+      etaMinutes: (0, import_pg_core3.integer)("eta_minutes"),
+      deliveryContactName: (0, import_pg_core3.varchar)("delivery_contact_name", { length: 200 }),
+      deliveryContactPhone: (0, import_pg_core3.varchar)("delivery_contact_phone", { length: 20 }),
+      createdAt: (0, import_pg_core3.timestamp)("created_at").notNull().defaultNow()
     });
-    payments = (0, import_pg_core2.pgTable)("payments", {
-      id: (0, import_pg_core2.serial)("id").primaryKey(),
-      orderId: (0, import_pg_core2.integer)("order_id").references(() => orders.id),
-      amount: (0, import_pg_core2.integer)("amount").notNull(),
-      method: (0, import_pg_core2.varchar)("method", { length: 50 }).notNull().default("online"),
-      status: (0, import_pg_core2.varchar)("status", { length: 30 }).notNull().default("pending"),
-      transactionId: (0, import_pg_core2.varchar)("transaction_id", { length: 200 }),
-      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    orderStatusEvents = (0, import_pg_core3.pgTable)("order_status_events", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      orderId: (0, import_pg_core3.integer)("order_id").references(() => orders.id).notNull(),
+      status: (0, import_pg_core3.varchar)("status", { length: 30 }).notNull(),
+      note: (0, import_pg_core3.text)("note"),
+      updatedBy: (0, import_pg_core3.varchar)("updated_by", { length: 200 }),
+      createdAt: (0, import_pg_core3.timestamp)("created_at", { withTimezone: true }).notNull().defaultNow()
     });
-    testimonials = (0, import_pg_core2.pgTable)("testimonials", {
-      id: (0, import_pg_core2.serial)("id").primaryKey(),
-      clientName: (0, import_pg_core2.varchar)("client_name", { length: 200 }).notNull(),
-      clientImage: (0, import_pg_core2.text)("client_image"),
-      eventType: (0, import_pg_core2.varchar)("event_type", { length: 50 }).notNull(),
-      rating: (0, import_pg_core2.integer)("rating").notNull().default(5),
-      quote: (0, import_pg_core2.text)("quote").notNull(),
-      videoUrl: (0, import_pg_core2.text)("video_url"),
-      active: (0, import_pg_core2.boolean)("active").notNull().default(true),
-      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    payments = (0, import_pg_core3.pgTable)("payments", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      orderId: (0, import_pg_core3.integer)("order_id").references(() => orders.id),
+      amount: (0, import_pg_core3.integer)("amount").notNull(),
+      method: (0, import_pg_core3.varchar)("method", { length: 50 }).notNull().default("online"),
+      status: (0, import_pg_core3.varchar)("status", { length: 30 }).notNull().default("pending"),
+      transactionId: (0, import_pg_core3.varchar)("transaction_id", { length: 200 }),
+      createdAt: (0, import_pg_core3.timestamp)("created_at").notNull().defaultNow()
     });
-    galleryItems = (0, import_pg_core2.pgTable)("gallery_items", {
-      id: (0, import_pg_core2.serial)("id").primaryKey(),
-      imageUrl: (0, import_pg_core2.text)("image_url").notNull(),
-      caption: (0, import_pg_core2.varchar)("caption", { length: 300 }),
-      eventType: (0, import_pg_core2.varchar)("event_type", { length: 50 }).notNull(),
-      active: (0, import_pg_core2.boolean)("active").notNull().default(true),
-      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    testimonials = (0, import_pg_core3.pgTable)("testimonials", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      clientName: (0, import_pg_core3.varchar)("client_name", { length: 200 }).notNull(),
+      clientImage: (0, import_pg_core3.text)("client_image"),
+      eventType: (0, import_pg_core3.varchar)("event_type", { length: 50 }).notNull(),
+      rating: (0, import_pg_core3.integer)("rating").notNull().default(5),
+      quote: (0, import_pg_core3.text)("quote").notNull(),
+      videoUrl: (0, import_pg_core3.text)("video_url"),
+      status: (0, import_pg_core3.varchar)("status", { length: 20 }).notNull().default("approved"),
+      featured: (0, import_pg_core3.boolean)("featured").notNull().default(false),
+      active: (0, import_pg_core3.boolean)("active").notNull().default(true),
+      deletedAt: (0, import_pg_core3.timestamp)("deleted_at", { withTimezone: true }),
+      createdAt: (0, import_pg_core3.timestamp)("created_at").notNull().defaultNow()
     });
-    orderStatusHistory = (0, import_pg_core2.pgTable)("order_status_history", {
-      id: (0, import_pg_core2.serial)("id").primaryKey(),
-      orderId: (0, import_pg_core2.integer)("order_id").references(() => orders.id).notNull(),
-      status: (0, import_pg_core2.varchar)("status", { length: 30 }).notNull(),
-      note: (0, import_pg_core2.text)("note"),
-      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    galleryItems = (0, import_pg_core3.pgTable)("gallery_items", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      imageUrl: (0, import_pg_core3.text)("image_url").notNull(),
+      caption: (0, import_pg_core3.varchar)("caption", { length: 300 }),
+      eventType: (0, import_pg_core3.varchar)("event_type", { length: 50 }).notNull(),
+      active: (0, import_pg_core3.boolean)("active").notNull().default(true),
+      createdAt: (0, import_pg_core3.timestamp)("created_at").notNull().defaultNow()
     });
-    extraMenuItems = (0, import_pg_core2.pgTable)("extra_menu_items", {
-      id: (0, import_pg_core2.serial)("id").primaryKey(),
-      name: (0, import_pg_core2.varchar)("name", { length: 200 }).notNull(),
-      category: (0, import_pg_core2.varchar)("category", { length: 100 }).notNull(),
-      isVeg: (0, import_pg_core2.boolean)("is_veg").notNull().default(true),
-      pricePerPerson: (0, import_pg_core2.integer)("price_per_person").notNull(),
-      active: (0, import_pg_core2.boolean)("active").notNull().default(true),
-      sortOrder: (0, import_pg_core2.integer)("sort_order").notNull().default(0)
+    orderStatusHistory = (0, import_pg_core3.pgTable)("order_status_history", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      orderId: (0, import_pg_core3.integer)("order_id").references(() => orders.id).notNull(),
+      status: (0, import_pg_core3.varchar)("status", { length: 30 }).notNull(),
+      note: (0, import_pg_core3.text)("note"),
+      createdAt: (0, import_pg_core3.timestamp)("created_at").notNull().defaultNow()
     });
-    banners = (0, import_pg_core2.pgTable)("banners", {
-      id: (0, import_pg_core2.serial)("id").primaryKey(),
-      title: (0, import_pg_core2.varchar)("title", { length: 300 }).notNull(),
-      subtitle: (0, import_pg_core2.text)("subtitle"),
-      imageUrl: (0, import_pg_core2.text)("image_url").notNull(),
-      buttonText: (0, import_pg_core2.varchar)("button_text", { length: 100 }),
-      buttonLink: (0, import_pg_core2.varchar)("button_link", { length: 300 }),
-      active: (0, import_pg_core2.boolean)("active").notNull().default(true),
-      sortOrder: (0, import_pg_core2.integer)("sort_order").notNull().default(0),
-      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    extraMenuItems = (0, import_pg_core3.pgTable)("extra_menu_items", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      name: (0, import_pg_core3.varchar)("name", { length: 200 }).notNull(),
+      category: (0, import_pg_core3.varchar)("category", { length: 100 }).notNull(),
+      isVeg: (0, import_pg_core3.boolean)("is_veg").notNull().default(true),
+      pricePerPerson: (0, import_pg_core3.integer)("price_per_person").notNull(),
+      active: (0, import_pg_core3.boolean)("active").notNull().default(true),
+      sortOrder: (0, import_pg_core3.integer)("sort_order").notNull().default(0),
+      deletedAt: (0, import_pg_core3.timestamp)("deleted_at", { withTimezone: true })
     });
-    promoBanners = (0, import_pg_core2.pgTable)("promo_banners", {
-      id: (0, import_pg_core2.serial)("id").primaryKey(),
-      title: (0, import_pg_core2.varchar)("title", { length: 300 }).notNull(),
-      imageUrl: (0, import_pg_core2.text)("image_url").notNull(),
-      linkUrl: (0, import_pg_core2.text)("link_url"),
-      position: (0, import_pg_core2.varchar)("position", { length: 50 }).notNull().default("after-trust-badges"),
-      active: (0, import_pg_core2.boolean)("active").notNull().default(true),
-      sortOrder: (0, import_pg_core2.integer)("sort_order").notNull().default(0),
-      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    banners = (0, import_pg_core3.pgTable)("banners", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      title: (0, import_pg_core3.varchar)("title", { length: 300 }).notNull(),
+      subtitle: (0, import_pg_core3.text)("subtitle"),
+      imageUrl: (0, import_pg_core3.text)("image_url").notNull(),
+      buttonText: (0, import_pg_core3.varchar)("button_text", { length: 100 }),
+      buttonLink: (0, import_pg_core3.varchar)("button_link", { length: 300 }),
+      active: (0, import_pg_core3.boolean)("active").notNull().default(true),
+      sortOrder: (0, import_pg_core3.integer)("sort_order").notNull().default(0),
+      createdAt: (0, import_pg_core3.timestamp)("created_at").notNull().defaultNow()
     });
-    dailyDish = (0, import_pg_core2.pgTable)("daily_dish", {
-      id: (0, import_pg_core2.serial)("id").primaryKey(),
-      name: (0, import_pg_core2.varchar)("name", { length: 200 }).notNull(),
-      description: (0, import_pg_core2.text)("description").notNull(),
-      image: (0, import_pg_core2.text)("image"),
-      isVeg: (0, import_pg_core2.boolean)("is_veg").notNull().default(true),
-      updatedAt: (0, import_pg_core2.timestamp)("updated_at").notNull().defaultNow()
+    promoBanners = (0, import_pg_core3.pgTable)("promo_banners", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      title: (0, import_pg_core3.varchar)("title", { length: 300 }).notNull(),
+      imageUrl: (0, import_pg_core3.text)("image_url").notNull(),
+      linkUrl: (0, import_pg_core3.text)("link_url"),
+      position: (0, import_pg_core3.varchar)("position", { length: 50 }).notNull().default("after-trust-badges"),
+      active: (0, import_pg_core3.boolean)("active").notNull().default(true),
+      sortOrder: (0, import_pg_core3.integer)("sort_order").notNull().default(0),
+      createdAt: (0, import_pg_core3.timestamp)("created_at").notNull().defaultNow()
     });
-    siteSettings = (0, import_pg_core2.pgTable)("site_settings", {
-      id: (0, import_pg_core2.serial)("id").primaryKey(),
-      key: (0, import_pg_core2.varchar)("key", { length: 100 }).notNull().unique(),
-      value: (0, import_pg_core2.text)("value").notNull(),
-      label: (0, import_pg_core2.varchar)("label", { length: 200 }).notNull()
+    dailyDish = (0, import_pg_core3.pgTable)("daily_dish", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      name: (0, import_pg_core3.varchar)("name", { length: 200 }).notNull(),
+      description: (0, import_pg_core3.text)("description").notNull(),
+      image: (0, import_pg_core3.text)("image"),
+      isVeg: (0, import_pg_core3.boolean)("is_veg").notNull().default(true),
+      updatedAt: (0, import_pg_core3.timestamp)("updated_at").notNull().defaultNow()
     });
-    otpVerifications = (0, import_pg_core2.pgTable)("otp_verifications", {
-      id: (0, import_pg_core2.serial)("id").primaryKey(),
-      phone: (0, import_pg_core2.varchar)("phone", { length: 20 }).notNull(),
-      otpCode: (0, import_pg_core2.varchar)("otp_code", { length: 6 }).notNull(),
-      expiresAt: (0, import_pg_core2.timestamp)("expires_at").notNull(),
-      isVerified: (0, import_pg_core2.boolean)("is_verified").notNull().default(false),
-      attempts: (0, import_pg_core2.integer)("attempts").notNull().default(0),
-      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    siteSettings = (0, import_pg_core3.pgTable)("site_settings", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      key: (0, import_pg_core3.varchar)("key", { length: 100 }).notNull().unique(),
+      value: (0, import_pg_core3.text)("value").notNull(),
+      label: (0, import_pg_core3.varchar)("label", { length: 200 }).notNull()
     });
-    customerTokens = (0, import_pg_core2.pgTable)("customer_tokens", {
-      id: (0, import_pg_core2.serial)("id").primaryKey(),
-      token: (0, import_pg_core2.varchar)("token", { length: 128 }).notNull().unique(),
-      phone: (0, import_pg_core2.varchar)("phone", { length: 20 }).notNull(),
-      expiresAt: (0, import_pg_core2.timestamp)("expires_at").notNull(),
-      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    otpVerifications = (0, import_pg_core3.pgTable)("otp_verifications", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      phone: (0, import_pg_core3.varchar)("phone", { length: 20 }).notNull(),
+      otpCode: (0, import_pg_core3.varchar)("otp_code", { length: 6 }).notNull(),
+      expiresAt: (0, import_pg_core3.timestamp)("expires_at").notNull(),
+      isVerified: (0, import_pg_core3.boolean)("is_verified").notNull().default(false),
+      attempts: (0, import_pg_core3.integer)("attempts").notNull().default(0),
+      createdAt: (0, import_pg_core3.timestamp)("created_at").notNull().defaultNow()
     });
-    customers = (0, import_pg_core2.pgTable)("customers", {
-      id: (0, import_pg_core2.serial)("id").primaryKey(),
-      name: (0, import_pg_core2.varchar)("name", { length: 200 }).notNull(),
-      phone: (0, import_pg_core2.varchar)("phone", { length: 20 }).notNull().unique(),
-      email: (0, import_pg_core2.varchar)("email", { length: 200 }),
-      address: (0, import_pg_core2.text)("address"),
-      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    customerTokens = (0, import_pg_core3.pgTable)("customer_tokens", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      token: (0, import_pg_core3.varchar)("token", { length: 128 }).notNull().unique(),
+      phone: (0, import_pg_core3.varchar)("phone", { length: 20 }).notNull(),
+      expiresAt: (0, import_pg_core3.timestamp)("expires_at").notNull(),
+      createdAt: (0, import_pg_core3.timestamp)("created_at").notNull().defaultNow()
     });
-    companies = (0, import_pg_core2.pgTable)("companies", {
-      id: (0, import_pg_core2.serial)("id").primaryKey(),
-      name: (0, import_pg_core2.varchar)("name", { length: 255 }).notNull(),
-      contactName: (0, import_pg_core2.varchar)("contact_name", { length: 200 }),
-      contactPhone: (0, import_pg_core2.varchar)("contact_phone", { length: 20 }),
-      contactEmail: (0, import_pg_core2.varchar)("contact_email", { length: 200 }),
-      monthlyBudget: (0, import_pg_core2.integer)("monthly_budget").default(0),
-      employeeCount: (0, import_pg_core2.integer)("employee_count"),
-      satisfactionAvg: (0, import_pg_core2.integer)("satisfaction_avg").default(0),
-      notes: (0, import_pg_core2.text)("notes"),
-      active: (0, import_pg_core2.boolean)("active").notNull().default(true),
-      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    customers = (0, import_pg_core3.pgTable)("customers", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      name: (0, import_pg_core3.varchar)("name", { length: 200 }).notNull(),
+      phone: (0, import_pg_core3.varchar)("phone", { length: 20 }).notNull().unique(),
+      email: (0, import_pg_core3.varchar)("email", { length: 200 }),
+      address: (0, import_pg_core3.text)("address"),
+      createdAt: (0, import_pg_core3.timestamp)("created_at").notNull().defaultNow()
     });
-    kitchenInventory = (0, import_pg_core2.pgTable)("kitchen_inventory", {
-      id: (0, import_pg_core2.serial)("id").primaryKey(),
-      itemName: (0, import_pg_core2.varchar)("item_name", { length: 255 }).notNull(),
-      quantityAvailable: (0, import_pg_core2.integer)("quantity_available").notNull().default(0),
-      pricePerPerson: (0, import_pg_core2.integer)("price_per_person").notNull().default(0),
-      cuisineType: (0, import_pg_core2.varchar)("cuisine_type", { length: 50 }),
-      prepTimeMinutes: (0, import_pg_core2.integer)("prep_time_minutes").default(30),
-      isVeg: (0, import_pg_core2.boolean)("is_veg").notNull().default(true),
-      active: (0, import_pg_core2.boolean)("active").notNull().default(true),
-      updatedAt: (0, import_pg_core2.timestamp)("updated_at").notNull().defaultNow()
+    companies = (0, import_pg_core3.pgTable)("companies", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      name: (0, import_pg_core3.varchar)("name", { length: 255 }).notNull(),
+      contactName: (0, import_pg_core3.varchar)("contact_name", { length: 200 }),
+      contactPhone: (0, import_pg_core3.varchar)("contact_phone", { length: 20 }),
+      contactEmail: (0, import_pg_core3.varchar)("contact_email", { length: 200 }),
+      monthlyBudget: (0, import_pg_core3.integer)("monthly_budget").default(0),
+      employeeCount: (0, import_pg_core3.integer)("employee_count"),
+      satisfactionAvg: (0, import_pg_core3.integer)("satisfaction_avg").default(0),
+      notes: (0, import_pg_core3.text)("notes"),
+      status: (0, import_pg_core3.varchar)("status", { length: 20 }).notNull().default("active"),
+      creditLimit: (0, import_pg_core3.integer)("credit_limit").notNull().default(0),
+      paymentTerms: (0, import_pg_core3.varchar)("payment_terms", { length: 20 }).notNull().default("net_30"),
+      accountManager: (0, import_pg_core3.varchar)("account_manager", { length: 200 }),
+      active: (0, import_pg_core3.boolean)("active").notNull().default(true),
+      deletedAt: (0, import_pg_core3.timestamp)("deleted_at", { withTimezone: true }),
+      createdAt: (0, import_pg_core3.timestamp)("created_at").notNull().defaultNow()
     });
-    kitchenOrders = (0, import_pg_core2.pgTable)("kitchen_orders", {
-      id: (0, import_pg_core2.serial)("id").primaryKey(),
-      orderId: (0, import_pg_core2.integer)("order_id").references(() => orders.id),
-      status: (0, import_pg_core2.varchar)("status", { length: 50 }).notNull().default("pending"),
-      prepStart: (0, import_pg_core2.timestamp)("prep_start"),
-      deliveryTime: (0, import_pg_core2.timestamp)("delivery_time"),
-      qualityScore: (0, import_pg_core2.integer)("quality_score"),
-      notes: (0, import_pg_core2.text)("notes"),
-      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow(),
-      updatedAt: (0, import_pg_core2.timestamp)("updated_at").notNull().defaultNow()
+    kitchenInventory = (0, import_pg_core3.pgTable)("kitchen_inventory", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      itemName: (0, import_pg_core3.varchar)("item_name", { length: 255 }).notNull(),
+      quantityAvailable: (0, import_pg_core3.integer)("quantity_available").notNull().default(0),
+      pricePerPerson: (0, import_pg_core3.integer)("price_per_person").notNull().default(0),
+      cuisineType: (0, import_pg_core3.varchar)("cuisine_type", { length: 50 }),
+      prepTimeMinutes: (0, import_pg_core3.integer)("prep_time_minutes").default(30),
+      isVeg: (0, import_pg_core3.boolean)("is_veg").notNull().default(true),
+      active: (0, import_pg_core3.boolean)("active").notNull().default(true),
+      deletedAt: (0, import_pg_core3.timestamp)("deleted_at", { withTimezone: true }),
+      updatedAt: (0, import_pg_core3.timestamp)("updated_at").notNull().defaultNow()
     });
-    expenseConfig = (0, import_pg_core2.pgTable)("expense_config", {
-      id: (0, import_pg_core2.serial)("id").primaryKey(),
-      companyId: (0, import_pg_core2.integer)("company_id").references(() => companies.id),
-      department: (0, import_pg_core2.varchar)("department", { length: 100 }).notNull(),
-      monthlyBudget: (0, import_pg_core2.integer)("monthly_budget").notNull().default(0),
-      currentSpend: (0, import_pg_core2.integer)("current_spend").notNull().default(0),
-      alertThreshold: (0, import_pg_core2.integer)("alert_threshold").notNull().default(80),
-      updatedAt: (0, import_pg_core2.timestamp)("updated_at").notNull().defaultNow()
+    kitchens = (0, import_pg_core3.pgTable)("kitchens", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      name: (0, import_pg_core3.varchar)("name", { length: 200 }).notNull(),
+      cityId: (0, import_pg_core3.integer)("city_id").references(() => cities.id),
+      address: (0, import_pg_core3.text)("address"),
+      status: (0, import_pg_core3.varchar)("status", { length: 20 }).notNull().default("open"),
+      capacity: (0, import_pg_core3.integer)("capacity").notNull().default(0),
+      operatingHours: (0, import_pg_core3.jsonb)("operating_hours").notNull().default({ open: "09:00", close: "22:00" }),
+      assignedStaff: (0, import_pg_core3.jsonb)("assigned_staff").notNull().default([]),
+      menuTemplate: (0, import_pg_core3.varchar)("menu_template", { length: 200 }),
+      deletedAt: (0, import_pg_core3.timestamp)("deleted_at", { withTimezone: true }),
+      createdAt: (0, import_pg_core3.timestamp)("created_at").notNull().defaultNow()
     });
-    loyaltyAccounts = (0, import_pg_core2.pgTable)("loyalty_accounts", {
-      id: (0, import_pg_core2.serial)("id").primaryKey(),
-      customerId: (0, import_pg_core2.integer)("customer_id").references(() => customers.id).unique(),
-      pointsBalance: (0, import_pg_core2.integer)("points_balance").notNull().default(0),
-      tier: (0, import_pg_core2.varchar)("tier", { length: 20 }).notNull().default("Silver"),
-      referralCode: (0, import_pg_core2.varchar)("referral_code", { length: 20 }).unique(),
-      totalOrders: (0, import_pg_core2.integer)("total_orders").notNull().default(0),
-      totalSpend: (0, import_pg_core2.integer)("total_spend").notNull().default(0),
-      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow(),
-      updatedAt: (0, import_pg_core2.timestamp)("updated_at").notNull().defaultNow()
+    kitchenOrders = (0, import_pg_core3.pgTable)("kitchen_orders", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      orderId: (0, import_pg_core3.integer)("order_id").references(() => orders.id),
+      status: (0, import_pg_core3.varchar)("status", { length: 50 }).notNull().default("pending"),
+      prepStart: (0, import_pg_core3.timestamp)("prep_start"),
+      deliveryTime: (0, import_pg_core3.timestamp)("delivery_time"),
+      qualityScore: (0, import_pg_core3.integer)("quality_score"),
+      notes: (0, import_pg_core3.text)("notes"),
+      createdAt: (0, import_pg_core3.timestamp)("created_at").notNull().defaultNow(),
+      updatedAt: (0, import_pg_core3.timestamp)("updated_at").notNull().defaultNow()
     });
-    liveEvents = (0, import_pg_core2.pgTable)("live_events", {
-      id: (0, import_pg_core2.serial)("id").primaryKey(),
-      orderId: (0, import_pg_core2.integer)("order_id").references(() => orders.id).unique(),
-      currentStatus: (0, import_pg_core2.varchar)("current_status", { length: 50 }).notNull().default("scheduled"),
-      catererLocation: (0, import_pg_core2.jsonb)("caterer_location"),
-      photos: (0, import_pg_core2.jsonb)("photos").default([]),
-      guestFeedback: (0, import_pg_core2.text)("guest_feedback"),
-      guestRating: (0, import_pg_core2.integer)("guest_rating"),
-      updatedAt: (0, import_pg_core2.timestamp)("updated_at").notNull().defaultNow()
+    expenseConfig = (0, import_pg_core3.pgTable)("expense_config", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      companyId: (0, import_pg_core3.integer)("company_id").references(() => companies.id),
+      department: (0, import_pg_core3.varchar)("department", { length: 100 }).notNull(),
+      monthlyBudget: (0, import_pg_core3.integer)("monthly_budget").notNull().default(0),
+      currentSpend: (0, import_pg_core3.integer)("current_spend").notNull().default(0),
+      alertThreshold: (0, import_pg_core3.integer)("alert_threshold").notNull().default(80),
+      status: (0, import_pg_core3.varchar)("status", { length: 20 }).notNull().default("pending"),
+      reimbursementStatus: (0, import_pg_core3.varchar)("reimbursement_status", { length: 20 }).notNull().default("unpaid"),
+      costCenter: (0, import_pg_core3.varchar)("cost_center", { length: 100 }),
+      deletedAt: (0, import_pg_core3.timestamp)("deleted_at", { withTimezone: true }),
+      updatedAt: (0, import_pg_core3.timestamp)("updated_at").notNull().defaultNow()
     });
-    menuCategories = (0, import_pg_core2.pgTable)("menu_categories", {
-      id: (0, import_pg_core2.serial)("id").primaryKey(),
-      name: (0, import_pg_core2.varchar)("name", { length: 120 }).notNull(),
-      slug: (0, import_pg_core2.varchar)("slug", { length: 120 }).notNull(),
-      description: (0, import_pg_core2.text)("description"),
-      sortOrder: (0, import_pg_core2.integer)("sort_order").notNull().default(0),
-      active: (0, import_pg_core2.boolean)("active").notNull().default(true),
-      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    loyaltyAccounts = (0, import_pg_core3.pgTable)("loyalty_accounts", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      customerId: (0, import_pg_core3.integer)("customer_id").references(() => customers.id).unique(),
+      pointsBalance: (0, import_pg_core3.integer)("points_balance").notNull().default(0),
+      tier: (0, import_pg_core3.varchar)("tier", { length: 20 }).notNull().default("Silver"),
+      referralCode: (0, import_pg_core3.varchar)("referral_code", { length: 20 }).unique(),
+      totalOrders: (0, import_pg_core3.integer)("total_orders").notNull().default(0),
+      totalSpend: (0, import_pg_core3.integer)("total_spend").notNull().default(0),
+      createdAt: (0, import_pg_core3.timestamp)("created_at").notNull().defaultNow(),
+      updatedAt: (0, import_pg_core3.timestamp)("updated_at").notNull().defaultNow()
     });
-    menuItems = (0, import_pg_core2.pgTable)("menu_items", {
-      id: (0, import_pg_core2.serial)("id").primaryKey(),
-      categoryId: (0, import_pg_core2.integer)("category_id").references(() => menuCategories.id),
-      name: (0, import_pg_core2.varchar)("name", { length: 200 }).notNull(),
-      description: (0, import_pg_core2.text)("description"),
-      ingredients: (0, import_pg_core2.text)("ingredients"),
-      allergens: (0, import_pg_core2.text)("allergens"),
-      dietType: (0, import_pg_core2.varchar)("diet_type", { length: 20 }).notNull().default("veg"),
-      price: (0, import_pg_core2.integer)("price").notNull().default(0),
-      pricingUnit: (0, import_pg_core2.varchar)("pricing_unit", { length: 20 }).notNull().default("per-person"),
-      minQuantity: (0, import_pg_core2.integer)("min_quantity").notNull().default(1),
-      recommendedPerGuest: (0, import_pg_core2.integer)("recommended_per_guest").notNull().default(1),
-      imageUrl: (0, import_pg_core2.text)("image_url"),
-      available: (0, import_pg_core2.boolean)("available").notNull().default(true),
-      active: (0, import_pg_core2.boolean)("active").notNull().default(true),
-      sortOrder: (0, import_pg_core2.integer)("sort_order").notNull().default(0),
-      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    liveEvents = (0, import_pg_core3.pgTable)("live_events", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      orderId: (0, import_pg_core3.integer)("order_id").references(() => orders.id).unique(),
+      currentStatus: (0, import_pg_core3.varchar)("current_status", { length: 50 }).notNull().default("scheduled"),
+      catererLocation: (0, import_pg_core3.jsonb)("caterer_location"),
+      photos: (0, import_pg_core3.jsonb)("photos").default([]),
+      guestFeedback: (0, import_pg_core3.text)("guest_feedback"),
+      guestRating: (0, import_pg_core3.integer)("guest_rating"),
+      updatedAt: (0, import_pg_core3.timestamp)("updated_at").notNull().defaultNow()
     });
-    tastings = (0, import_pg_core2.pgTable)("tastings", {
-      id: (0, import_pg_core2.serial)("id").primaryKey(),
-      customerPhone: (0, import_pg_core2.varchar)("customer_phone", { length: 20 }).notNull(),
-      customerName: (0, import_pg_core2.varchar)("customer_name", { length: 200 }).notNull(),
-      customerEmail: (0, import_pg_core2.varchar)("customer_email", { length: 200 }),
-      eventType: (0, import_pg_core2.varchar)("event_type", { length: 100 }).notNull(),
-      tentativeEventDate: (0, import_pg_core2.varchar)("tentative_event_date", { length: 20 }),
-      guestCount: (0, import_pg_core2.integer)("guest_count").notNull().default(10),
-      tastingDate: (0, import_pg_core2.varchar)("tasting_date", { length: 20 }).notNull(),
-      deliveryMode: (0, import_pg_core2.varchar)("delivery_mode", { length: 20 }).notNull().default("pickup"),
-      address: (0, import_pg_core2.text)("address"),
-      selectedDishes: (0, import_pg_core2.jsonb)("selected_dishes").notNull().default([]),
-      tastingFee: (0, import_pg_core2.integer)("tasting_fee").notNull().default(499),
-      paymentStatus: (0, import_pg_core2.varchar)("payment_status", { length: 20 }).notNull().default("pending"),
-      status: (0, import_pg_core2.varchar)("status", { length: 30 }).notNull().default("requested"),
-      feedback: (0, import_pg_core2.text)("feedback"),
-      rating: (0, import_pg_core2.integer)("rating"),
-      creditEligible: (0, import_pg_core2.boolean)("credit_eligible").notNull().default(false),
-      creditAmount: (0, import_pg_core2.integer)("credit_amount").notNull().default(0),
-      creditExpiry: (0, import_pg_core2.varchar)("credit_expiry", { length: 20 }),
-      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    menuCategories = (0, import_pg_core3.pgTable)("menu_categories", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      name: (0, import_pg_core3.varchar)("name", { length: 120 }).notNull(),
+      slug: (0, import_pg_core3.varchar)("slug", { length: 120 }).notNull(),
+      description: (0, import_pg_core3.text)("description"),
+      sortOrder: (0, import_pg_core3.integer)("sort_order").notNull().default(0),
+      active: (0, import_pg_core3.boolean)("active").notNull().default(true),
+      createdAt: (0, import_pg_core3.timestamp)("created_at").notNull().defaultNow()
     });
-    tastingCredits = (0, import_pg_core2.pgTable)("tasting_credits", {
-      id: (0, import_pg_core2.serial)("id").primaryKey(),
-      customerPhone: (0, import_pg_core2.varchar)("customer_phone", { length: 20 }).notNull(),
-      tastingId: (0, import_pg_core2.integer)("tasting_id").references(() => tastings.id),
-      amount: (0, import_pg_core2.integer)("amount").notNull().default(0),
-      status: (0, import_pg_core2.varchar)("status", { length: 30 }).notNull().default("pending"),
-      expiresAt: (0, import_pg_core2.varchar)("expires_at", { length: 20 }),
-      usedOrderId: (0, import_pg_core2.integer)("used_order_id"),
-      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    menuItems = (0, import_pg_core3.pgTable)("menu_items", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      categoryId: (0, import_pg_core3.integer)("category_id").references(() => menuCategories.id),
+      name: (0, import_pg_core3.varchar)("name", { length: 200 }).notNull(),
+      description: (0, import_pg_core3.text)("description"),
+      ingredients: (0, import_pg_core3.text)("ingredients"),
+      allergens: (0, import_pg_core3.text)("allergens"),
+      dietType: (0, import_pg_core3.varchar)("diet_type", { length: 20 }).notNull().default("veg"),
+      price: (0, import_pg_core3.integer)("price").notNull().default(0),
+      pricingUnit: (0, import_pg_core3.varchar)("pricing_unit", { length: 20 }).notNull().default("per-person"),
+      minQuantity: (0, import_pg_core3.integer)("min_quantity").notNull().default(1),
+      recommendedPerGuest: (0, import_pg_core3.integer)("recommended_per_guest").notNull().default(1),
+      imageUrl: (0, import_pg_core3.text)("image_url"),
+      available: (0, import_pg_core3.boolean)("available").notNull().default(true),
+      active: (0, import_pg_core3.boolean)("active").notNull().default(true),
+      sortOrder: (0, import_pg_core3.integer)("sort_order").notNull().default(0),
+      createdAt: (0, import_pg_core3.timestamp)("created_at").notNull().defaultNow()
     });
-    quotations = (0, import_pg_core2.pgTable)("quotations", {
-      id: (0, import_pg_core2.serial)("id").primaryKey(),
-      customerPhone: (0, import_pg_core2.varchar)("customer_phone", { length: 20 }).notNull(),
-      customerName: (0, import_pg_core2.varchar)("customer_name", { length: 200 }).notNull(),
-      customerEmail: (0, import_pg_core2.varchar)("customer_email", { length: 200 }),
-      eventDate: (0, import_pg_core2.varchar)("event_date", { length: 20 }),
-      guestCount: (0, import_pg_core2.integer)("guest_count").notNull().default(10),
-      occasion: (0, import_pg_core2.varchar)("occasion", { length: 100 }),
-      items: (0, import_pg_core2.jsonb)("items").notNull().default([]),
-      subtotal: (0, import_pg_core2.integer)("subtotal").notNull().default(0),
-      serviceCharge: (0, import_pg_core2.integer)("service_charge").notNull().default(0),
-      deliveryFee: (0, import_pg_core2.integer)("delivery_fee").notNull().default(0),
-      tax: (0, import_pg_core2.integer)("tax").notNull().default(0),
-      discount: (0, import_pg_core2.integer)("discount").notNull().default(0),
-      total: (0, import_pg_core2.integer)("total").notNull().default(0),
-      advanceAmount: (0, import_pg_core2.integer)("advance_amount").notNull().default(0),
-      status: (0, import_pg_core2.varchar)("status", { length: 30 }).notNull().default("requested"),
-      validUntil: (0, import_pg_core2.varchar)("valid_until", { length: 20 }),
-      notes: (0, import_pg_core2.text)("notes"),
-      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    tastings = (0, import_pg_core3.pgTable)("tastings", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      customerPhone: (0, import_pg_core3.varchar)("customer_phone", { length: 20 }).notNull(),
+      customerName: (0, import_pg_core3.varchar)("customer_name", { length: 200 }).notNull(),
+      customerEmail: (0, import_pg_core3.varchar)("customer_email", { length: 200 }),
+      eventType: (0, import_pg_core3.varchar)("event_type", { length: 100 }).notNull(),
+      tentativeEventDate: (0, import_pg_core3.varchar)("tentative_event_date", { length: 20 }),
+      guestCount: (0, import_pg_core3.integer)("guest_count").notNull().default(10),
+      tastingDate: (0, import_pg_core3.varchar)("tasting_date", { length: 20 }).notNull(),
+      deliveryMode: (0, import_pg_core3.varchar)("delivery_mode", { length: 20 }).notNull().default("pickup"),
+      address: (0, import_pg_core3.text)("address"),
+      selectedDishes: (0, import_pg_core3.jsonb)("selected_dishes").notNull().default([]),
+      tastingFee: (0, import_pg_core3.integer)("tasting_fee").notNull().default(499),
+      paymentStatus: (0, import_pg_core3.varchar)("payment_status", { length: 20 }).notNull().default("pending"),
+      status: (0, import_pg_core3.varchar)("status", { length: 30 }).notNull().default("requested"),
+      feedback: (0, import_pg_core3.text)("feedback"),
+      rating: (0, import_pg_core3.integer)("rating"),
+      creditEligible: (0, import_pg_core3.boolean)("credit_eligible").notNull().default(false),
+      creditAmount: (0, import_pg_core3.integer)("credit_amount").notNull().default(0),
+      creditExpiry: (0, import_pg_core3.varchar)("credit_expiry", { length: 20 }),
+      createdAt: (0, import_pg_core3.timestamp)("created_at").notNull().defaultNow()
     });
-    refunds = (0, import_pg_core2.pgTable)("refunds", {
-      id: (0, import_pg_core2.serial)("id").primaryKey(),
-      orderId: (0, import_pg_core2.integer)("order_id"),
-      paymentId: (0, import_pg_core2.integer)("payment_id"),
-      customerPhone: (0, import_pg_core2.varchar)("customer_phone", { length: 20 }),
-      amount: (0, import_pg_core2.integer)("amount").notNull().default(0),
-      refundType: (0, import_pg_core2.varchar)("refund_type", { length: 20 }).notNull().default("cash"),
-      status: (0, import_pg_core2.varchar)("status", { length: 30 }).notNull().default("requested"),
-      providerRef: (0, import_pg_core2.varchar)("provider_ref", { length: 200 }),
-      reason: (0, import_pg_core2.text)("reason"),
-      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    tastingCredits = (0, import_pg_core3.pgTable)("tasting_credits", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      customerPhone: (0, import_pg_core3.varchar)("customer_phone", { length: 20 }).notNull(),
+      tastingId: (0, import_pg_core3.integer)("tasting_id").references(() => tastings.id),
+      amount: (0, import_pg_core3.integer)("amount").notNull().default(0),
+      status: (0, import_pg_core3.varchar)("status", { length: 30 }).notNull().default("pending"),
+      expiresAt: (0, import_pg_core3.varchar)("expires_at", { length: 20 }),
+      usedOrderId: (0, import_pg_core3.integer)("used_order_id"),
+      createdAt: (0, import_pg_core3.timestamp)("created_at").notNull().defaultNow()
     });
-    coupons = (0, import_pg_core2.pgTable)("coupons", {
-      id: (0, import_pg_core2.serial)("id").primaryKey(),
-      code: (0, import_pg_core2.varchar)("code", { length: 50 }).notNull(),
-      description: (0, import_pg_core2.text)("description"),
-      discountType: (0, import_pg_core2.varchar)("discount_type", { length: 20 }).notNull().default("percent"),
-      discountValue: (0, import_pg_core2.integer)("discount_value").notNull().default(0),
-      minOrderValue: (0, import_pg_core2.integer)("min_order_value").notNull().default(0),
-      maxDiscount: (0, import_pg_core2.integer)("max_discount").notNull().default(0),
-      usageLimit: (0, import_pg_core2.integer)("usage_limit").notNull().default(0),
-      usedCount: (0, import_pg_core2.integer)("used_count").notNull().default(0),
-      active: (0, import_pg_core2.boolean)("active").notNull().default(true),
-      expiresAt: (0, import_pg_core2.varchar)("expires_at", { length: 20 }),
-      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    quotations = (0, import_pg_core3.pgTable)("quotations", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      customerPhone: (0, import_pg_core3.varchar)("customer_phone", { length: 20 }).notNull(),
+      customerName: (0, import_pg_core3.varchar)("customer_name", { length: 200 }).notNull(),
+      customerEmail: (0, import_pg_core3.varchar)("customer_email", { length: 200 }),
+      eventDate: (0, import_pg_core3.varchar)("event_date", { length: 20 }),
+      guestCount: (0, import_pg_core3.integer)("guest_count").notNull().default(10),
+      occasion: (0, import_pg_core3.varchar)("occasion", { length: 100 }),
+      items: (0, import_pg_core3.jsonb)("items").notNull().default([]),
+      subtotal: (0, import_pg_core3.integer)("subtotal").notNull().default(0),
+      serviceCharge: (0, import_pg_core3.integer)("service_charge").notNull().default(0),
+      deliveryFee: (0, import_pg_core3.integer)("delivery_fee").notNull().default(0),
+      tax: (0, import_pg_core3.integer)("tax").notNull().default(0),
+      discount: (0, import_pg_core3.integer)("discount").notNull().default(0),
+      total: (0, import_pg_core3.integer)("total").notNull().default(0),
+      advanceAmount: (0, import_pg_core3.integer)("advance_amount").notNull().default(0),
+      status: (0, import_pg_core3.varchar)("status", { length: 30 }).notNull().default("requested"),
+      validUntil: (0, import_pg_core3.varchar)("valid_until", { length: 20 }),
+      notes: (0, import_pg_core3.text)("notes"),
+      createdAt: (0, import_pg_core3.timestamp)("created_at").notNull().defaultNow()
     });
-    reviews = (0, import_pg_core2.pgTable)("reviews", {
-      id: (0, import_pg_core2.serial)("id").primaryKey(),
-      customerPhone: (0, import_pg_core2.varchar)("customer_phone", { length: 20 }),
-      customerName: (0, import_pg_core2.varchar)("customer_name", { length: 200 }),
-      orderId: (0, import_pg_core2.integer)("order_id"),
-      rating: (0, import_pg_core2.integer)("rating").notNull().default(5),
-      foodRating: (0, import_pg_core2.integer)("food_rating").notNull().default(5),
-      serviceRating: (0, import_pg_core2.integer)("service_rating").notNull().default(5),
-      comment: (0, import_pg_core2.text)("comment"),
-      status: (0, import_pg_core2.varchar)("status", { length: 20 }).notNull().default("pending"),
-      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    refunds = (0, import_pg_core3.pgTable)("refunds", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      orderId: (0, import_pg_core3.integer)("order_id"),
+      paymentId: (0, import_pg_core3.integer)("payment_id"),
+      customerPhone: (0, import_pg_core3.varchar)("customer_phone", { length: 20 }),
+      amount: (0, import_pg_core3.integer)("amount").notNull().default(0),
+      refundType: (0, import_pg_core3.varchar)("refund_type", { length: 20 }).notNull().default("cash"),
+      status: (0, import_pg_core3.varchar)("status", { length: 30 }).notNull().default("requested"),
+      providerRef: (0, import_pg_core3.varchar)("provider_ref", { length: 200 }),
+      reason: (0, import_pg_core3.text)("reason"),
+      createdAt: (0, import_pg_core3.timestamp)("created_at").notNull().defaultNow()
     });
-    dishReviews = (0, import_pg_core2.pgTable)("dish_reviews", {
-      id: (0, import_pg_core2.serial)("id").primaryKey(),
-      customerPhone: (0, import_pg_core2.varchar)("customer_phone", { length: 20 }),
-      customerName: (0, import_pg_core2.varchar)("customer_name", { length: 200 }),
-      orderId: (0, import_pg_core2.integer)("order_id"),
-      dishName: (0, import_pg_core2.varchar)("dish_name", { length: 200 }).notNull(),
-      dishCategory: (0, import_pg_core2.varchar)("dish_category", { length: 100 }),
-      rating: (0, import_pg_core2.integer)("rating").notNull().default(5),
-      comment: (0, import_pg_core2.text)("comment"),
-      status: (0, import_pg_core2.varchar)("status", { length: 20 }).notNull().default("pending"),
-      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    coupons = (0, import_pg_core3.pgTable)("coupons", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      code: (0, import_pg_core3.varchar)("code", { length: 50 }).notNull(),
+      description: (0, import_pg_core3.text)("description"),
+      discountType: (0, import_pg_core3.varchar)("discount_type", { length: 20 }).notNull().default("percent"),
+      discountValue: (0, import_pg_core3.integer)("discount_value").notNull().default(0),
+      minOrderValue: (0, import_pg_core3.integer)("min_order_value").notNull().default(0),
+      maxDiscount: (0, import_pg_core3.integer)("max_discount").notNull().default(0),
+      usageLimit: (0, import_pg_core3.integer)("usage_limit").notNull().default(0),
+      usedCount: (0, import_pg_core3.integer)("used_count").notNull().default(0),
+      active: (0, import_pg_core3.boolean)("active").notNull().default(true),
+      expiresAt: (0, import_pg_core3.varchar)("expires_at", { length: 20 }),
+      createdAt: (0, import_pg_core3.timestamp)("created_at").notNull().defaultNow()
     });
-    addresses = (0, import_pg_core2.pgTable)("addresses", {
-      id: (0, import_pg_core2.serial)("id").primaryKey(),
-      customerPhone: (0, import_pg_core2.varchar)("customer_phone", { length: 20 }).notNull(),
-      label: (0, import_pg_core2.varchar)("label", { length: 50 }).notNull().default("Home"),
-      line1: (0, import_pg_core2.text)("line1").notNull(),
-      line2: (0, import_pg_core2.text)("line2"),
-      city: (0, import_pg_core2.varchar)("city", { length: 100 }),
-      pincode: (0, import_pg_core2.varchar)("pincode", { length: 10 }),
-      isDefault: (0, import_pg_core2.boolean)("is_default").notNull().default(false),
-      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    reviews = (0, import_pg_core3.pgTable)("reviews", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      customerPhone: (0, import_pg_core3.varchar)("customer_phone", { length: 20 }),
+      customerName: (0, import_pg_core3.varchar)("customer_name", { length: 200 }),
+      orderId: (0, import_pg_core3.integer)("order_id"),
+      rating: (0, import_pg_core3.integer)("rating").notNull().default(5),
+      foodRating: (0, import_pg_core3.integer)("food_rating").notNull().default(5),
+      serviceRating: (0, import_pg_core3.integer)("service_rating").notNull().default(5),
+      comment: (0, import_pg_core3.text)("comment"),
+      status: (0, import_pg_core3.varchar)("status", { length: 20 }).notNull().default("pending"),
+      createdAt: (0, import_pg_core3.timestamp)("created_at").notNull().defaultNow()
     });
-    notifications = (0, import_pg_core2.pgTable)("notifications", {
-      id: (0, import_pg_core2.serial)("id").primaryKey(),
-      audience: (0, import_pg_core2.varchar)("audience", { length: 20 }).notNull().default("customer"),
-      customerPhone: (0, import_pg_core2.varchar)("customer_phone", { length: 20 }),
-      title: (0, import_pg_core2.varchar)("title", { length: 200 }).notNull(),
-      message: (0, import_pg_core2.text)("message").notNull(),
-      channel: (0, import_pg_core2.varchar)("channel", { length: 20 }).notNull().default("in-app"),
-      isRead: (0, import_pg_core2.boolean)("is_read").notNull().default(false),
-      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    dishReviews = (0, import_pg_core3.pgTable)("dish_reviews", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      customerPhone: (0, import_pg_core3.varchar)("customer_phone", { length: 20 }),
+      customerName: (0, import_pg_core3.varchar)("customer_name", { length: 200 }),
+      orderId: (0, import_pg_core3.integer)("order_id"),
+      orderItemId: (0, import_pg_core3.integer)("order_item_id"),
+      dishId: (0, import_pg_core3.integer)("dish_id").references(() => menuItems.id),
+      userId: (0, import_pg_core3.varchar)("user_id", { length: 64 }),
+      dishName: (0, import_pg_core3.varchar)("dish_name", { length: 200 }).notNull(),
+      dishCategory: (0, import_pg_core3.varchar)("dish_category", { length: 100 }),
+      rating: (0, import_pg_core3.integer)("rating").notNull().default(5),
+      comment: (0, import_pg_core3.text)("comment"),
+      isApproved: (0, import_pg_core3.boolean)("is_approved").notNull().default(false),
+      status: (0, import_pg_core3.varchar)("status", { length: 20 }).notNull().default("pending"),
+      createdAt: (0, import_pg_core3.timestamp)("created_at").notNull().defaultNow()
     });
-    supportTickets = (0, import_pg_core2.pgTable)("support_tickets", {
-      id: (0, import_pg_core2.serial)("id").primaryKey(),
-      customerPhone: (0, import_pg_core2.varchar)("customer_phone", { length: 20 }),
-      orderId: (0, import_pg_core2.integer)("order_id"),
-      subject: (0, import_pg_core2.varchar)("subject", { length: 200 }).notNull(),
-      message: (0, import_pg_core2.text)("message").notNull(),
-      priority: (0, import_pg_core2.varchar)("priority", { length: 20 }).notNull().default("normal"),
-      status: (0, import_pg_core2.varchar)("status", { length: 20 }).notNull().default("open"),
-      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    addresses = (0, import_pg_core3.pgTable)("addresses", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      customerPhone: (0, import_pg_core3.varchar)("customer_phone", { length: 20 }).notNull(),
+      label: (0, import_pg_core3.varchar)("label", { length: 50 }).notNull().default("Home"),
+      line1: (0, import_pg_core3.text)("line1").notNull(),
+      line2: (0, import_pg_core3.text)("line2"),
+      city: (0, import_pg_core3.varchar)("city", { length: 100 }),
+      pincode: (0, import_pg_core3.varchar)("pincode", { length: 10 }),
+      isDefault: (0, import_pg_core3.boolean)("is_default").notNull().default(false),
+      createdAt: (0, import_pg_core3.timestamp)("created_at").notNull().defaultNow()
     });
-    eventExpenses = (0, import_pg_core2.pgTable)("event_expenses", {
-      id: (0, import_pg_core2.serial)("id").primaryKey(),
-      orderId: (0, import_pg_core2.integer)("order_id"),
-      category: (0, import_pg_core2.varchar)("category", { length: 50 }).notNull().default("other"),
-      description: (0, import_pg_core2.text)("description"),
-      amount: (0, import_pg_core2.integer)("amount").notNull().default(0),
-      vendor: (0, import_pg_core2.varchar)("vendor", { length: 200 }),
-      receiptUrl: (0, import_pg_core2.text)("receipt_url"),
-      status: (0, import_pg_core2.varchar)("status", { length: 20 }).notNull().default("pending"),
-      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    notifications = (0, import_pg_core3.pgTable)("notifications", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      audience: (0, import_pg_core3.varchar)("audience", { length: 20 }).notNull().default("customer"),
+      customerPhone: (0, import_pg_core3.varchar)("customer_phone", { length: 20 }),
+      title: (0, import_pg_core3.varchar)("title", { length: 200 }).notNull(),
+      message: (0, import_pg_core3.text)("message").notNull(),
+      channel: (0, import_pg_core3.varchar)("channel", { length: 20 }).notNull().default("in-app"),
+      isRead: (0, import_pg_core3.boolean)("is_read").notNull().default(false),
+      createdAt: (0, import_pg_core3.timestamp)("created_at").notNull().defaultNow()
     });
-    suppliers = (0, import_pg_core2.pgTable)("suppliers", {
-      id: (0, import_pg_core2.serial)("id").primaryKey(),
-      name: (0, import_pg_core2.varchar)("name", { length: 200 }).notNull(),
-      contactName: (0, import_pg_core2.varchar)("contact_name", { length: 200 }),
-      phone: (0, import_pg_core2.varchar)("phone", { length: 20 }),
-      email: (0, import_pg_core2.varchar)("email", { length: 200 }),
-      category: (0, import_pg_core2.varchar)("category", { length: 100 }),
-      active: (0, import_pg_core2.boolean)("active").notNull().default(true),
-      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    supportTickets = (0, import_pg_core3.pgTable)("support_tickets", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      customerPhone: (0, import_pg_core3.varchar)("customer_phone", { length: 20 }),
+      orderId: (0, import_pg_core3.integer)("order_id"),
+      subject: (0, import_pg_core3.varchar)("subject", { length: 200 }).notNull(),
+      message: (0, import_pg_core3.text)("message").notNull(),
+      priority: (0, import_pg_core3.varchar)("priority", { length: 20 }).notNull().default("normal"),
+      status: (0, import_pg_core3.varchar)("status", { length: 20 }).notNull().default("open"),
+      createdAt: (0, import_pg_core3.timestamp)("created_at").notNull().defaultNow()
     });
-    ingredients = (0, import_pg_core2.pgTable)("ingredients", {
-      id: (0, import_pg_core2.serial)("id").primaryKey(),
-      name: (0, import_pg_core2.varchar)("name", { length: 200 }).notNull(),
-      unit: (0, import_pg_core2.varchar)("unit", { length: 20 }).notNull().default("kg"),
-      stockQuantity: (0, import_pg_core2.integer)("stock_quantity").notNull().default(0),
-      reorderLevel: (0, import_pg_core2.integer)("reorder_level").notNull().default(0),
-      costPerUnit: (0, import_pg_core2.integer)("cost_per_unit").notNull().default(0),
-      supplierId: (0, import_pg_core2.integer)("supplier_id").references(() => suppliers.id),
-      active: (0, import_pg_core2.boolean)("active").notNull().default(true),
-      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    eventExpenses = (0, import_pg_core3.pgTable)("event_expenses", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      orderId: (0, import_pg_core3.integer)("order_id"),
+      category: (0, import_pg_core3.varchar)("category", { length: 50 }).notNull().default("other"),
+      description: (0, import_pg_core3.text)("description"),
+      amount: (0, import_pg_core3.integer)("amount").notNull().default(0),
+      vendor: (0, import_pg_core3.varchar)("vendor", { length: 200 }),
+      receiptUrl: (0, import_pg_core3.text)("receipt_url"),
+      status: (0, import_pg_core3.varchar)("status", { length: 20 }).notNull().default("pending"),
+      createdAt: (0, import_pg_core3.timestamp)("created_at").notNull().defaultNow()
     });
-    purchaseOrders = (0, import_pg_core2.pgTable)("purchase_orders", {
-      id: (0, import_pg_core2.serial)("id").primaryKey(),
-      supplierId: (0, import_pg_core2.integer)("supplier_id").references(() => suppliers.id),
-      ingredientId: (0, import_pg_core2.integer)("ingredient_id").references(() => ingredients.id),
-      quantity: (0, import_pg_core2.integer)("quantity").notNull().default(0),
-      unitCost: (0, import_pg_core2.integer)("unit_cost").notNull().default(0),
-      total: (0, import_pg_core2.integer)("total").notNull().default(0),
-      status: (0, import_pg_core2.varchar)("status", { length: 20 }).notNull().default("draft"),
-      expectedDate: (0, import_pg_core2.varchar)("expected_date", { length: 20 }),
-      notes: (0, import_pg_core2.text)("notes"),
-      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    suppliers = (0, import_pg_core3.pgTable)("suppliers", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      name: (0, import_pg_core3.varchar)("name", { length: 200 }).notNull(),
+      contactName: (0, import_pg_core3.varchar)("contact_name", { length: 200 }),
+      phone: (0, import_pg_core3.varchar)("phone", { length: 20 }),
+      email: (0, import_pg_core3.varchar)("email", { length: 200 }),
+      category: (0, import_pg_core3.varchar)("category", { length: 100 }),
+      active: (0, import_pg_core3.boolean)("active").notNull().default(true),
+      createdAt: (0, import_pg_core3.timestamp)("created_at").notNull().defaultNow()
     });
-    staff = (0, import_pg_core2.pgTable)("staff", {
-      id: (0, import_pg_core2.serial)("id").primaryKey(),
-      name: (0, import_pg_core2.varchar)("name", { length: 200 }).notNull(),
-      phone: (0, import_pg_core2.varchar)("phone", { length: 20 }),
-      role: (0, import_pg_core2.varchar)("role", { length: 50 }).notNull().default("server"),
-      dailyRate: (0, import_pg_core2.integer)("daily_rate").notNull().default(0),
-      active: (0, import_pg_core2.boolean)("active").notNull().default(true),
-      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    ingredients = (0, import_pg_core3.pgTable)("ingredients", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      name: (0, import_pg_core3.varchar)("name", { length: 200 }).notNull(),
+      unit: (0, import_pg_core3.varchar)("unit", { length: 20 }).notNull().default("kg"),
+      stockQuantity: (0, import_pg_core3.integer)("stock_quantity").notNull().default(0),
+      reorderLevel: (0, import_pg_core3.integer)("reorder_level").notNull().default(0),
+      costPerUnit: (0, import_pg_core3.integer)("cost_per_unit").notNull().default(0),
+      supplierId: (0, import_pg_core3.integer)("supplier_id").references(() => suppliers.id),
+      active: (0, import_pg_core3.boolean)("active").notNull().default(true),
+      createdAt: (0, import_pg_core3.timestamp)("created_at").notNull().defaultNow()
     });
-    attendance = (0, import_pg_core2.pgTable)("attendance", {
-      id: (0, import_pg_core2.serial)("id").primaryKey(),
-      staffId: (0, import_pg_core2.integer)("staff_id").references(() => staff.id),
-      date: (0, import_pg_core2.varchar)("date", { length: 20 }).notNull(),
-      status: (0, import_pg_core2.varchar)("status", { length: 20 }).notNull().default("present"),
-      checkIn: (0, import_pg_core2.varchar)("check_in", { length: 10 }),
-      checkOut: (0, import_pg_core2.varchar)("check_out", { length: 10 }),
-      notes: (0, import_pg_core2.text)("notes"),
-      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    purchaseOrders = (0, import_pg_core3.pgTable)("purchase_orders", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      supplierId: (0, import_pg_core3.integer)("supplier_id").references(() => suppliers.id),
+      ingredientId: (0, import_pg_core3.integer)("ingredient_id").references(() => ingredients.id),
+      quantity: (0, import_pg_core3.integer)("quantity").notNull().default(0),
+      unitCost: (0, import_pg_core3.integer)("unit_cost").notNull().default(0),
+      total: (0, import_pg_core3.integer)("total").notNull().default(0),
+      status: (0, import_pg_core3.varchar)("status", { length: 20 }).notNull().default("draft"),
+      expectedDate: (0, import_pg_core3.varchar)("expected_date", { length: 20 }),
+      notes: (0, import_pg_core3.text)("notes"),
+      createdAt: (0, import_pg_core3.timestamp)("created_at").notNull().defaultNow()
     });
-    deliveries = (0, import_pg_core2.pgTable)("deliveries", {
-      id: (0, import_pg_core2.serial)("id").primaryKey(),
-      orderId: (0, import_pg_core2.integer)("order_id"),
-      staffId: (0, import_pg_core2.integer)("staff_id").references(() => staff.id),
-      status: (0, import_pg_core2.varchar)("status", { length: 30 }).notNull().default("assigned"),
-      scheduledAt: (0, import_pg_core2.varchar)("scheduled_at", { length: 30 }),
-      deliveredAt: (0, import_pg_core2.varchar)("delivered_at", { length: 30 }),
-      otp: (0, import_pg_core2.varchar)("otp", { length: 10 }),
-      proofUrl: (0, import_pg_core2.text)("proof_url"),
-      notes: (0, import_pg_core2.text)("notes"),
-      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    staff = (0, import_pg_core3.pgTable)("staff", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      name: (0, import_pg_core3.varchar)("name", { length: 200 }).notNull(),
+      phone: (0, import_pg_core3.varchar)("phone", { length: 20 }),
+      role: (0, import_pg_core3.varchar)("role", { length: 50 }).notNull().default("server"),
+      dailyRate: (0, import_pg_core3.integer)("daily_rate").notNull().default(0),
+      active: (0, import_pg_core3.boolean)("active").notNull().default(true),
+      createdAt: (0, import_pg_core3.timestamp)("created_at").notNull().defaultNow()
     });
-    uploadedFiles = (0, import_pg_core2.pgTable)("uploaded_files", {
-      id: (0, import_pg_core2.serial)("id").primaryKey(),
-      filename: (0, import_pg_core2.varchar)("filename", { length: 255 }).notNull(),
-      mimeType: (0, import_pg_core2.varchar)("mime_type", { length: 100 }).notNull(),
-      size: (0, import_pg_core2.integer)("size").notNull().default(0),
-      data: (0, import_pg_core2.text)("data").notNull(),
-      createdAt: (0, import_pg_core2.timestamp)("created_at").notNull().defaultNow()
+    attendance = (0, import_pg_core3.pgTable)("attendance", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      staffId: (0, import_pg_core3.integer)("staff_id").references(() => staff.id),
+      date: (0, import_pg_core3.varchar)("date", { length: 20 }).notNull(),
+      status: (0, import_pg_core3.varchar)("status", { length: 20 }).notNull().default("present"),
+      checkIn: (0, import_pg_core3.varchar)("check_in", { length: 10 }),
+      checkOut: (0, import_pg_core3.varchar)("check_out", { length: 10 }),
+      notes: (0, import_pg_core3.text)("notes"),
+      createdAt: (0, import_pg_core3.timestamp)("created_at").notNull().defaultNow()
     });
+    deliveries = (0, import_pg_core3.pgTable)("deliveries", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      orderId: (0, import_pg_core3.integer)("order_id"),
+      staffId: (0, import_pg_core3.integer)("staff_id").references(() => staff.id),
+      status: (0, import_pg_core3.varchar)("status", { length: 30 }).notNull().default("assigned"),
+      scheduledAt: (0, import_pg_core3.varchar)("scheduled_at", { length: 30 }),
+      deliveredAt: (0, import_pg_core3.varchar)("delivered_at", { length: 30 }),
+      otp: (0, import_pg_core3.varchar)("otp", { length: 10 }),
+      proofUrl: (0, import_pg_core3.text)("proof_url"),
+      notes: (0, import_pg_core3.text)("notes"),
+      createdAt: (0, import_pg_core3.timestamp)("created_at").notNull().defaultNow()
+    });
+    adminAuditLogs = (0, import_pg_core3.pgTable)("admin_audit_logs", {
+      id: (0, import_pg_core3.uuid)("id").primaryKey().defaultRandom(),
+      actorId: (0, import_pg_core3.varchar)("actor_id", { length: 64 }),
+      moduleName: (0, import_pg_core3.varchar)("module_name", { length: 80 }).notNull(),
+      actionType: (0, import_pg_core3.varchar)("action_type", { length: 80 }).notNull(),
+      affectedIds: (0, import_pg_core3.text)("affected_ids").array().notNull().default([]),
+      payloadDiff: (0, import_pg_core3.jsonb)("payload_diff").notNull().default({}),
+      ipAddress: (0, import_pg_core3.inet)("ip_address"),
+      createdAt: (0, import_pg_core3.timestamp)("created_at", { withTimezone: true }).notNull().defaultNow()
+    });
+    uploadedFiles = (0, import_pg_core3.pgTable)("uploaded_files", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      filename: (0, import_pg_core3.varchar)("filename", { length: 255 }).notNull(),
+      mimeType: (0, import_pg_core3.varchar)("mime_type", { length: 100 }).notNull(),
+      size: (0, import_pg_core3.integer)("size").notNull().default(0),
+      data: (0, import_pg_core3.text)("data").notNull(),
+      createdAt: (0, import_pg_core3.timestamp)("created_at").notNull().defaultNow()
+    });
+    insertKitchenSchema = (0, import_drizzle_zod.createInsertSchema)(kitchens).omit({ id: true, createdAt: true });
     insertUploadedFileSchema = (0, import_drizzle_zod.createInsertSchema)(uploadedFiles).omit({ id: true, createdAt: true });
     insertSiteSettingSchema = (0, import_drizzle_zod.createInsertSchema)(siteSettings).omit({ id: true });
     insertTestimonialSchema = (0, import_drizzle_zod.createInsertSchema)(testimonials).omit({ id: true, createdAt: true });
@@ -849,15 +930,25 @@ var init_pgClient = __esm({
       async getAll(sheetName) {
         await this.init();
         const table = getTable(sheetName);
-        const idColumn = getColumns(table).id;
-        const rows = idColumn ? await db.select().from(table).orderBy((0, import_drizzle_orm2.asc)(idColumn)) : await db.select().from(table);
+        const columns = getColumns(table);
+        const idColumn = columns.id;
+        const deletedAt = columns.deletedAt;
+        const base = db.select().from(table);
+        if (idColumn) {
+          const rows2 = deletedAt ? await base.where((0, import_drizzle_orm2.isNull)(deletedAt)).orderBy((0, import_drizzle_orm2.asc)(idColumn)) : await base.orderBy((0, import_drizzle_orm2.asc)(idColumn));
+          return rows2;
+        }
+        const rows = deletedAt ? await base.where((0, import_drizzle_orm2.isNull)(deletedAt)) : await base;
         return rows;
       }
       async getById(sheetName, id) {
         const table = getTable(sheetName);
-        const idColumn = getColumns(table).id;
+        const columns = getColumns(table);
+        const idColumn = columns.id;
         if (!idColumn) return void 0;
-        const [row] = await db.select().from(table).where((0, import_drizzle_orm2.eq)(idColumn, coerceValue(idColumn, id))).limit(1);
+        const deletedAt = columns.deletedAt;
+        const match = (0, import_drizzle_orm2.eq)(idColumn, coerceValue(idColumn, id));
+        const [row] = await db.select().from(table).where(deletedAt ? (0, import_drizzle_orm2.and)(match, (0, import_drizzle_orm2.isNull)(deletedAt)) : match).limit(1);
         return row;
       }
       async findBy(sheetName, field, value) {
@@ -866,7 +957,9 @@ var init_pgClient = __esm({
         const key = keyFor(columns, field);
         if (!key) return [];
         const column = columns[key];
-        return await db.select().from(table).where((0, import_drizzle_orm2.eq)(column, coerceValue(column, value)));
+        const deletedAt = columns.deletedAt;
+        const match = (0, import_drizzle_orm2.eq)(column, coerceValue(column, value));
+        return await db.select().from(table).where(deletedAt ? (0, import_drizzle_orm2.and)(match, (0, import_drizzle_orm2.isNull)(deletedAt)) : match);
       }
       async findOneBy(sheetName, field, value) {
         const results = await this.findBy(sheetName, field, value);
@@ -907,8 +1000,15 @@ var init_pgClient = __esm({
       async remove(sheetName, id) {
         await this.init();
         const table = getTable(sheetName);
-        const idColumn = getColumns(table).id;
+        const columns = getColumns(table);
+        const idColumn = columns.id;
         if (!idColumn) return;
+        const deletedAt = columns.deletedAt;
+        if (deletedAt) {
+          const values = { deletedAt: /* @__PURE__ */ new Date() };
+          await db.update(table).set(values).where((0, import_drizzle_orm2.eq)(idColumn, coerceValue(idColumn, id)));
+          return;
+        }
         await db.delete(table).where((0, import_drizzle_orm2.eq)(idColumn, coerceValue(idColumn, id)));
       }
       async removeBy(sheetName, field, value) {
@@ -1430,6 +1530,23 @@ var init_storage = __esm({
       async deleteCompany(id) {
         await pgClient.remove("Companies", id);
       },
+      // ── Kitchens (fulfilment centres) ───────────────────────────────────────
+      async getKitchens() {
+        const rows = await pgClient.getAll("Kitchens");
+        return rows.sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+      },
+      async getKitchen(id) {
+        return pgClient.getById("Kitchens", id);
+      },
+      async createKitchen(data) {
+        return pgClient.append("Kitchens", data);
+      },
+      async updateKitchen(id, data) {
+        return pgClient.update("Kitchens", id, data);
+      },
+      async deleteKitchen(id) {
+        await pgClient.remove("Kitchens", id);
+      },
       // ── Feature 3: Kitchen Inventory ────────────────────────────────────────
       async getKitchenInventory() {
         const rows = await pgClient.getAll("KitchenInventory");
@@ -1857,7 +1974,7 @@ module.exports = __toCommonJS(handler_exports);
 var import_express = __toESM(require("express"), 1);
 var import_helmet = __toESM(require("helmet"), 1);
 var import_express_rate_limit = __toESM(require("express-rate-limit"), 1);
-var import_drizzle_orm4 = require("drizzle-orm");
+var import_drizzle_orm5 = require("drizzle-orm");
 
 // server/routes.ts
 init_storage();
@@ -1879,6 +1996,10 @@ function rowToUser(row) {
     lastName: row.lastName || null,
     profileImageUrl: row.profileImageUrl || null,
     role: row.role || "user",
+    adminRole: row.adminRole || "kitchen_staff",
+    status: row.status || "active",
+    mustChangePassword: row.mustChangePassword === true,
+    deletedAt: row.deletedAt ? new Date(row.deletedAt) : null,
     createdAt: row.createdAt ? new Date(row.createdAt) : /* @__PURE__ */ new Date(),
     updatedAt: row.updatedAt ? new Date(row.updatedAt) : /* @__PURE__ */ new Date()
   };
@@ -1922,7 +2043,7 @@ var AuthStorage = class {
   }
   async getAllUsers() {
     const rows = await pgClient.getAll("Users");
-    return rows.map(rowToUser);
+    return rows.filter((row) => !row.deletedAt).map(rowToUser);
   }
   async updateUserRole(id, role) {
     const updated = await pgClient.update("Users", id, {
@@ -1946,6 +2067,84 @@ var authStorage = new AuthStorage();
 
 // server/replit_integrations/auth/replitAuth.ts
 init_env();
+
+// server/admin-rbac.ts
+var ADMIN_ROLES = [
+  "super_admin",
+  "operations_manager",
+  "kitchen_staff",
+  "finance_manager"
+];
+var MODULE_ACCESS = {
+  super_admin: "*",
+  operations_manager: [
+    "extra-menu-items",
+    "packages",
+    "kitchen-orders",
+    "orders",
+    "kitchens",
+    "kitchen-inventory",
+    "testimonials",
+    "companies",
+    "menu",
+    "reviews",
+    "notifications"
+  ],
+  kitchen_staff: ["kitchen-orders", "orders", "kitchens", "kitchen-inventory"],
+  finance_manager: ["companies", "expenses", "refunds", "packages"]
+};
+function resolveAdminRole(user) {
+  if (!user) return null;
+  if (user.deletedAt) return null;
+  if (user.status && user.status !== "active") return null;
+  if (user.role !== "admin") return null;
+  return ADMIN_ROLES.includes(user.adminRole) ? user.adminRole : "super_admin";
+}
+function canAccessModule(role, module2) {
+  if (!role) return false;
+  const allowed = MODULE_ACCESS[role];
+  return allowed === "*" || allowed.includes(module2);
+}
+var PATH_MODULES = {
+  "packages": "packages",
+  "orders": "orders",
+  "kitchen-orders": "kitchen-orders",
+  "kitchens": "kitchens",
+  "kitchen-inventory": "kitchen-inventory",
+  "testimonials": "testimonials",
+  "companies": "companies",
+  "expenses": "expenses",
+  "users": "users",
+  "admin/users": "users",
+  "refunds": "refunds",
+  "reviews": "reviews",
+  "dish-reviews": "reviews",
+  "extra-menu-items": "extra-menu-items",
+  "kitchen/inventory": "kitchen-inventory",
+  "kitchen/orders": "kitchen-orders"
+};
+function moduleForApiPath(rawPath) {
+  const path3 = String(rawPath || "").replace(/^\/+/, "").replace(/^api\//, "");
+  const segments = path3.split("/").filter(Boolean);
+  if (!segments.length) return null;
+  if (segments[0] === "admin" && segments[1]) {
+    return PATH_MODULES[`admin/${segments[1]}`] ?? null;
+  }
+  if (segments[1] && PATH_MODULES[`${segments[0]}/${segments[1]}`]) {
+    return PATH_MODULES[`${segments[0]}/${segments[1]}`];
+  }
+  return PATH_MODULES[segments[0]] ?? null;
+}
+function auditIp(req) {
+  const forwarded = req.headers["x-forwarded-for"];
+  const raw = Array.isArray(forwarded) ? forwarded[0] : forwarded?.split(",")[0];
+  const ip = (raw || req.ip || "").trim();
+  if (!ip) return null;
+  const cleaned = ip.replace(/^::ffff:/, "").replace(/:\d+$/, "");
+  return cleaned || null;
+}
+
+// server/replit_integrations/auth/replitAuth.ts
 function deriveSecret(base) {
   return import_crypto3.default.createHash("sha256").update(base).digest("hex").slice(0, 64);
 }
@@ -2064,15 +2263,38 @@ var isAdmin = async (req, res, next) => {
   if (!user) {
     return res.status(401).json({ message: "Unauthorized" });
   }
-  if (user.role !== "admin") {
+  const role = resolveAdminRole(user);
+  if (!role) {
     return res.status(403).json({ message: "Access denied. Admin role required." });
   }
+  const requiredModule = moduleForApiPath(req.path);
+  if (requiredModule && !canAccessModule(role, requiredModule)) {
+    return res.status(403).json({ message: `Access denied. Your role cannot manage ${requiredModule}.` });
+  }
   req.user = user;
+  req.adminRole = role;
   return next();
 };
 
 // server/replit_integrations/auth/routes.ts
 var import_bcryptjs2 = __toESM(require("bcryptjs"), 1);
+var USER_STATUSES = ["active", "suspended"];
+function isAdminRole(value) {
+  return typeof value === "string" && ADMIN_ROLES.includes(value);
+}
+function effectiveAdminRole(user) {
+  return isAdminRole(user.adminRole) ? user.adminRole : "super_admin";
+}
+async function wouldRemoveLastSuperAdmin(target, nextRole, nextAdminRole, nextStatus) {
+  if (target.role !== "admin" || effectiveAdminRole(target) !== "super_admin") return false;
+  const stillSuper = nextRole === "admin" && nextAdminRole === "super_admin" && nextStatus === "active";
+  if (stillSuper) return false;
+  const admins = await authStorage.getAllUsers();
+  const remaining = admins.filter(
+    (u) => u.id !== target.id && u.role === "admin" && effectiveAdminRole(u) === "super_admin" && (!u.status || u.status === "active")
+  );
+  return remaining.length === 0;
+}
 function registerAuthRoutes(app) {
   app.get("/api/auth/user", isAuthenticated, async (req, res) => {
     try {
@@ -2095,7 +2317,7 @@ function registerAuthRoutes(app) {
   });
   app.post("/api/admin/users", isAdmin, async (req, res) => {
     try {
-      const { username, password, email, firstName, lastName, role } = req.body || {};
+      const { username, password, email, firstName, lastName, role, adminRole, status } = req.body || {};
       if (!username || !password) {
         return res.status(400).json({ message: "Username and password are required" });
       }
@@ -2107,6 +2329,13 @@ function registerAuthRoutes(app) {
       if (existing) {
         return res.status(400).json({ message: "Username already taken" });
       }
+      const safeRole = role === "admin" ? "admin" : "user";
+      if (safeRole === "admin" && adminRole !== void 0 && !isAdminRole(adminRole)) {
+        return res.status(400).json({ message: "Unknown admin role." });
+      }
+      if (status !== void 0 && !USER_STATUSES.includes(status)) {
+        return res.status(400).json({ message: "Unknown user status." });
+      }
       const hashedPassword = await import_bcryptjs2.default.hash(password, 10);
       const user = await authStorage.upsertUser({
         username: normalizedUsername,
@@ -2114,7 +2343,9 @@ function registerAuthRoutes(app) {
         email: email ? String(email).trim().toLowerCase() : null,
         firstName: firstName || null,
         lastName: lastName || null,
-        role: role || "user"
+        role: safeRole,
+        ...safeRole === "admin" ? { adminRole: isAdminRole(adminRole) ? adminRole : "operations_manager" } : {},
+        status: USER_STATUSES.includes(status) ? status : "active"
       });
       const { password: _, ...safeUser } = user;
       res.status(201).json(safeUser);
@@ -2126,22 +2357,30 @@ function registerAuthRoutes(app) {
   app.patch("/api/admin/users/:id", isAdmin, async (req, res) => {
     try {
       const { id } = req.params;
-      const { role, password, firstName, lastName, email } = req.body;
+      const { role, password, firstName, lastName, email, adminRole, status } = req.body;
       const user = await authStorage.getUser(id);
       if (!user) {
         return res.status(404).json({ message: "User not found" });
       }
-      if (role && role !== "admin" && user.role === "admin") {
-        const admins = (await authStorage.getAllUsers()).filter((u) => u.role === "admin");
-        if (admins.length <= 1) {
-          return res.status(400).json({ message: "Cannot remove the last admin account" });
-        }
+      if (adminRole !== void 0 && !isAdminRole(adminRole)) {
+        return res.status(400).json({ message: "Unknown admin role." });
+      }
+      if (status !== void 0 && !USER_STATUSES.includes(status)) {
+        return res.status(400).json({ message: "Unknown user status." });
+      }
+      const nextRole = role ?? user.role;
+      const nextAdminRole = isAdminRole(adminRole) ? adminRole : effectiveAdminRole(user);
+      const nextStatus = status ?? user.status ?? "active";
+      if (await wouldRemoveLastSuperAdmin(user, nextRole, nextAdminRole, nextStatus)) {
+        return res.status(400).json({ message: "At least one active super admin is required" });
       }
       const updates = { updatedAt: /* @__PURE__ */ new Date() };
-      if (role) updates.role = role;
+      if (role) updates.role = role === "admin" ? "admin" : "user";
       if (firstName !== void 0) updates.firstName = firstName;
       if (lastName !== void 0) updates.lastName = lastName;
       if (email !== void 0) updates.email = email;
+      if (status !== void 0) updates.status = status;
+      if (nextRole === "admin" && adminRole !== void 0) updates.adminRole = adminRole;
       if (password) {
         if (password.length < 6) {
           return res.status(400).json({ message: "Password must be at least 6 characters" });
@@ -2166,11 +2405,8 @@ function registerAuthRoutes(app) {
       if (!target) {
         return res.status(404).json({ message: "User not found" });
       }
-      if (target.role === "admin") {
-        const admins = (await authStorage.getAllUsers()).filter((u) => u.role === "admin");
-        if (admins.length <= 1) {
-          return res.status(400).json({ message: "Cannot delete the last admin account" });
-        }
+      if (await wouldRemoveLastSuperAdmin(target, "user", effectiveAdminRole(target), "suspended")) {
+        return res.status(400).json({ message: "Cannot delete the last active super admin" });
       }
       await authStorage.deleteUser(id);
       res.json({ message: "User deleted" });
@@ -2178,6 +2414,132 @@ function registerAuthRoutes(app) {
       console.error("Error deleting user:", error);
       res.status(500).json({ message: "Failed to delete user" });
     }
+  });
+}
+
+// server/admin-bulk.ts
+var import_drizzle_orm3 = require("drizzle-orm");
+init_db();
+init_schema();
+var BULK_MODULES = {
+  packages: { table: packages, allowDelete: true, allowUpdate: true },
+  "extra-menu-items": { table: extraMenuItems, allowDelete: true, allowUpdate: true },
+  testimonials: { table: testimonials, allowDelete: true, allowUpdate: true },
+  companies: { table: companies, allowDelete: true, allowUpdate: true },
+  expenses: { table: expenseConfig, allowDelete: true, allowUpdate: true },
+  "kitchen-inventory": { table: kitchenInventory, allowDelete: true, allowUpdate: true },
+  kitchens: { table: kitchens, allowDelete: true, allowUpdate: true },
+  "kitchen-orders": { table: kitchenOrders, allowDelete: false, allowUpdate: true },
+  orders: { table: orders, allowDelete: false, allowUpdate: true }
+};
+function coerce(column, value) {
+  if (value === null || value === void 0) return value;
+  switch (column.dataType) {
+    case "number":
+      return typeof value === "number" ? value : Number(value);
+    case "boolean":
+      return typeof value === "boolean" ? value : value === "true" || value === 1 || value === "1";
+    case "json":
+      if (typeof value === "string") {
+        const trimmed = value.trim();
+        if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+          try {
+            return JSON.parse(trimmed);
+          } catch {
+            return value;
+          }
+        }
+      }
+      return value;
+    default:
+      return value;
+  }
+}
+function cleanPatch(columns, data) {
+  const values = {};
+  for (const [key, column] of Object.entries(columns)) {
+    if (key === "id" || key === "createdAt" || key === "deletedAt") continue;
+    if (data[key] === void 0) continue;
+    values[key] = coerce(column, data[key]);
+  }
+  return values;
+}
+function parseIds(raw) {
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > 500) return null;
+  const ids = raw.map((value) => Number(value));
+  if (ids.some((id) => !Number.isInteger(id))) return null;
+  return Array.from(new Set(ids));
+}
+function registerAdminBulkRoutes(app) {
+  app.post("/api/admin/bulk", isAdmin, async (req, res) => {
+    const role = req.adminRole;
+    const body = req.body ?? {};
+    const moduleName = String(body.module ?? "");
+    const config = BULK_MODULES[moduleName];
+    if (!config) {
+      return res.status(400).json({ message: "Bulk actions are not supported for this module." });
+    }
+    if (!role || !canAccessModule(role, moduleName)) {
+      return res.status(403).json({ message: `Your role cannot manage ${moduleName}.` });
+    }
+    const ids = parseIds(body.ids);
+    if (!ids) {
+      return res.status(400).json({ message: "Select between 1 and 500 valid IDs." });
+    }
+    const columns = (0, import_drizzle_orm3.getTableColumns)(config.table);
+    const idColumn = columns.id;
+    if (!idColumn) {
+      return res.status(400).json({ message: "This module cannot be bulk-edited." });
+    }
+    try {
+      if (body.action === "delete") {
+        if (!config.allowDelete) {
+          return res.status(400).json({ message: "Rows in this module cannot be deleted." });
+        }
+        const deletedAt = columns.deletedAt;
+        const affected = await db.transaction(async (tx) => {
+          if (deletedAt) {
+            const values = { deletedAt: /* @__PURE__ */ new Date() };
+            const rows2 = await tx.update(config.table).set(values).where((0, import_drizzle_orm3.inArray)(idColumn, ids)).returning({ id: idColumn });
+            return rows2.length;
+          }
+          const rows = await tx.delete(config.table).where((0, import_drizzle_orm3.inArray)(idColumn, ids)).returning({ id: idColumn });
+          return rows.length;
+        });
+        return res.json({ module: moduleName, action: "delete", affected });
+      }
+      if (body.action === "update") {
+        if (!config.allowUpdate) {
+          return res.status(400).json({ message: "Rows in this module cannot be updated." });
+        }
+        if (!body.data || typeof body.data !== "object" || Array.isArray(body.data)) {
+          return res.status(400).json({ message: "A data object is required for bulk updates." });
+        }
+        const values = cleanPatch(columns, body.data);
+        if (columns.updatedAt && values.updatedAt === void 0) {
+          values.updatedAt = /* @__PURE__ */ new Date();
+        }
+        if (Object.keys(values).length === 0) {
+          return res.status(400).json({ message: "No editable fields were provided." });
+        }
+        const affected = await db.transaction(async (tx) => {
+          const rows = await tx.update(config.table).set(values).where((0, import_drizzle_orm3.inArray)(idColumn, ids)).returning({ id: idColumn });
+          return rows.length;
+        });
+        return res.json({ module: moduleName, action: "update", affected });
+      }
+      return res.status(400).json({ message: "Unsupported bulk action." });
+    } catch (error) {
+      console.error("Bulk action failed:", error);
+      return res.status(500).json({ message: "Bulk action failed. No rows were changed." });
+    }
+  });
+  app.get("/api/admin/bulk/modules", isAdmin, (req, res) => {
+    const role = req.adminRole;
+    const modules = Object.keys(BULK_MODULES).filter(
+      (module2) => role && canAccessModule(role, module2)
+    );
+    res.json({ modules });
   });
 }
 
@@ -2355,6 +2717,7 @@ function registerCrud(app, base, handlers) {
   });
 }
 function registerRoutes(app) {
+  registerAdminBulkRoutes(app);
   app.get("/api/public/cities", async (_req, res) => {
     const data = await storage.getActiveCities();
     res.json(data);
@@ -3455,6 +3818,12 @@ function registerRoutes(app) {
     await storage.unlinkDishFromPackage(Number(req.params.id), Number(req.params.dishId));
     res.status(204).end();
   });
+  registerCrud(app, "/api/kitchens", {
+    getAll: () => storage.getKitchens(),
+    create: (data) => storage.createKitchen(data),
+    update: (id, data) => storage.updateKitchen(id, data),
+    remove: (id) => storage.deleteKitchen(id)
+  });
   app.get("/api/companies", isAdmin, async (_req, res) => {
     res.json(await storage.getAllCompanies());
   });
@@ -3878,13 +4247,99 @@ function registerRoutes(app) {
   });
 }
 
+// server/admin-audit.ts
+init_db();
+init_schema();
+var MUTATING_METHODS = /* @__PURE__ */ new Set(["POST", "PUT", "PATCH", "DELETE"]);
+var SECRET_KEY = /password|token|secret|authorization/i;
+var MAX_STRING = 300;
+var MAX_JSON = 4e3;
+function scrub(value, depth = 0) {
+  if (value === null || value === void 0) return value;
+  if (typeof value === "string") {
+    const trimmed = value.length > MAX_STRING ? `${value.slice(0, MAX_STRING)}\u2026` : value;
+    return trimmed;
+  }
+  if (typeof value !== "object") return value;
+  if (depth > 2) return "[truncated]";
+  if (Array.isArray(value)) return value.slice(0, 50).map((entry) => scrub(entry, depth + 1));
+  const result = {};
+  for (const [key, entry] of Object.entries(value)) {
+    if (SECRET_KEY.test(key)) {
+      result[key] = "[redacted]";
+      continue;
+    }
+    result[key] = scrub(entry, depth + 1);
+  }
+  return result;
+}
+function safePayload(body) {
+  const scrubbed = scrub(body ?? {});
+  try {
+    const serialized = JSON.stringify(scrubbed);
+    if (serialized.length <= MAX_JSON) return scrubbed;
+    return { note: "payload too large", preview: serialized.slice(0, MAX_JSON) };
+  } catch {
+    return { note: "payload not serializable" };
+  }
+}
+function affectedIdsFrom(req) {
+  const body = req.body ?? {};
+  if (Array.isArray(body.ids)) {
+    return body.ids.slice(0, 500).map((id) => String(id));
+  }
+  if (req.params?.id !== void 0) return [String(req.params.id)];
+  return [];
+}
+function actionFrom(req) {
+  const body = req.body ?? {};
+  const module2 = body.module || moduleForApiPath(req.path) || "unknown";
+  let action;
+  switch (req.method) {
+    case "POST":
+      action = body.action ? String(body.action) : "create";
+      break;
+    case "PATCH":
+    case "PUT":
+      action = body.action ? `update:${body.action}` : "update";
+      break;
+    case "DELETE":
+      action = "delete";
+      break;
+    default:
+      action = req.method.toLowerCase();
+  }
+  return { module: String(module2).slice(0, 80), action: action.slice(0, 80) };
+}
+function auditAdminMutations(req, res, next) {
+  if (!MUTATING_METHODS.has(req.method)) return next();
+  res.on("finish", () => {
+    if (res.statusCode >= 400) return;
+    const user = req.user;
+    if (!user?.id) return;
+    const { module: module2, action } = actionFrom(req);
+    const payloadDiff = safePayload(req.body);
+    void db.insert(adminAuditLogs).values({
+      actorId: String(user.id).slice(0, 64),
+      moduleName: module2,
+      actionType: action,
+      affectedIds: affectedIdsFrom(req),
+      payloadDiff,
+      ipAddress: auditIp(req)
+    }).catch((error) => {
+      console.warn("Audit log write failed:", error.message);
+    });
+  });
+  return next();
+}
+
 // server/app.ts
 init_db();
 
 // server/uploadRoute.ts
 var import_multer = __toESM(require("multer"), 1);
 var import_path = __toESM(require("path"), 1);
-var import_drizzle_orm3 = require("drizzle-orm");
+var import_drizzle_orm4 = require("drizzle-orm");
 init_db();
 init_schema();
 var ALLOWED_MIME_TYPES = /* @__PURE__ */ new Set(["image/jpeg", "image/png", "image/webp"]);
@@ -3947,7 +4402,7 @@ function registerUploadRoutes(app) {
       if (!Number.isInteger(id) || id <= 0) {
         return res.status(404).json({ error: "Not found" });
       }
-      const [row] = await db.select().from(uploadedFiles).where((0, import_drizzle_orm3.eq)(uploadedFiles.id, id)).limit(1);
+      const [row] = await db.select().from(uploadedFiles).where((0, import_drizzle_orm4.eq)(uploadedFiles.id, id)).limit(1);
       if (!row) return res.status(404).json({ error: "Not found" });
       res.status(200).set("Content-Type", row.mimeType).set("Cache-Control", "public, max-age=31536000, immutable").send(Buffer.from(row.data, "base64"));
     } catch (e) {
@@ -4333,6 +4788,7 @@ async function createApp(options = {}) {
   app.use("/api/", apiLimiter);
   app.use("/api/login", loginLimiter);
   app.use(import_express.default.json({ limit: "2mb" }));
+  app.use("/api", auditAdminMutations);
   app.use("/api/public", (_req, res, next) => {
     res.set("Cache-Control", "no-store, max-age=0");
     next();
@@ -4340,18 +4796,18 @@ async function createApp(options = {}) {
   app.get("/api/health", async (_req, res) => {
     const config = envSnapshot();
     try {
-      await db.execute(import_drizzle_orm4.sql`SELECT 1`);
+      await db.execute(import_drizzle_orm5.sql`SELECT 1`);
       res.json({ status: "ok", db: "connected", config });
     } catch (e) {
       console.error("Health check DB error:", e);
-      const scrub = (s) => String(s ?? "").replace(/postgres(ql)?:\/\/\S+/gi, "[redacted-connection-string]").slice(0, 400);
+      const scrub2 = (s) => String(s ?? "").replace(/postgres(ql)?:\/\/\S+/gi, "[redacted-connection-string]").slice(0, 400);
       res.status(500).json({
         status: "error",
         db: "disconnected",
         config,
-        error: scrub(e?.message || e),
+        error: scrub2(e?.message || e),
         code: e?.code || e?.cause?.code || null,
-        detail: scrub(e?.cause?.message || "")
+        detail: scrub2(e?.cause?.message || "")
       });
     }
   });

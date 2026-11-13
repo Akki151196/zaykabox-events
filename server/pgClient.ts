@@ -1,5 +1,5 @@
 import "dotenv/config";
-import { asc, eq, getTableColumns, getTableName, isTable, sql } from "drizzle-orm";
+import { and, asc, eq, getTableColumns, getTableName, isNull, isTable, sql } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import * as schema from "../shared/schema";
 import { users } from "../shared/models/auth";
@@ -74,21 +74,31 @@ class PgClient {
   async getAll(sheetName: string): Promise<AnyRow[]> {
     await this.init();
     const table = getTable(sheetName);
-    const idColumn = getColumns(table).id;
-    const rows = idColumn
-      ? await db.select().from(table).orderBy(asc(idColumn))
-      : await db.select().from(table);
+    const columns = getColumns(table);
+    const idColumn = columns.id;
+    const deletedAt = columns.deletedAt;
+    const base = db.select().from(table);
+    if (idColumn) {
+      const rows = deletedAt
+        ? await base.where(isNull(deletedAt)).orderBy(asc(idColumn))
+        : await base.orderBy(asc(idColumn));
+      return rows as AnyRow[];
+    }
+    const rows = deletedAt ? await base.where(isNull(deletedAt)) : await base;
     return rows as AnyRow[];
   }
 
   async getById(sheetName: string, id: number | string): Promise<AnyRow | undefined> {
     const table = getTable(sheetName);
-    const idColumn = getColumns(table).id;
+    const columns = getColumns(table);
+    const idColumn = columns.id;
     if (!idColumn) return undefined;
+    const deletedAt = columns.deletedAt;
+    const match = eq(idColumn, coerceValue(idColumn, id));
     const [row] = await db
       .select()
       .from(table)
-      .where(eq(idColumn, coerceValue(idColumn, id)))
+      .where(deletedAt ? and(match, isNull(deletedAt)) : match)
       .limit(1);
     return row as AnyRow | undefined;
   }
@@ -99,10 +109,12 @@ class PgClient {
     const key = keyFor(columns, field);
     if (!key) return [];
     const column = columns[key];
+    const deletedAt = columns.deletedAt;
+    const match = eq(column, coerceValue(column, value));
     return (await db
       .select()
       .from(table)
-      .where(eq(column, coerceValue(column, value)))) as AnyRow[];
+      .where(deletedAt ? and(match, isNull(deletedAt)) : match)) as AnyRow[];
   }
 
   async findOneBy(sheetName: string, field: string, value: any): Promise<AnyRow | undefined> {
@@ -155,8 +167,15 @@ class PgClient {
   async remove(sheetName: string, id: number | string): Promise<void> {
     await this.init();
     const table = getTable(sheetName);
-    const idColumn = getColumns(table).id;
+    const columns = getColumns(table);
+    const idColumn = columns.id;
     if (!idColumn) return;
+    const deletedAt = columns.deletedAt;
+    if (deletedAt) {
+      const values: AnyRow = { deletedAt: new Date() };
+      await db.update(table).set(values).where(eq(idColumn, coerceValue(idColumn, id)));
+      return;
+    }
     await db.delete(table).where(eq(idColumn, coerceValue(idColumn, id)));
   }
 

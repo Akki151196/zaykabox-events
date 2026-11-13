@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api";
+import { bulkMutate } from "@/lib/adminBulk";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -35,7 +36,7 @@ const AdminExpenses = () => {
 
   const bulk = useBulkSelection(filtered);
   const bulkDelete = async (ids: string[]) => {
-    await Promise.all(ids.map((id) => apiRequest("DELETE", `/api/expenses/${id}`)));
+    await bulkMutate("expenses", "delete", ids);
     queryClient.invalidateQueries({ queryKey: ["/api/expenses"] });
   };
 

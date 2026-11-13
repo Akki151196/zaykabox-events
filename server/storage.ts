@@ -552,6 +552,24 @@ export const storage = {
     await sheetsClient.remove("Companies", id);
   },
 
+  // ── Kitchens (fulfilment centres) ───────────────────────────────────────
+  async getKitchens(): Promise<any[]> {
+    const rows = await sheetsClient.getAll("Kitchens");
+    return rows.sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+  },
+  async getKitchen(id: number): Promise<any | undefined> {
+    return sheetsClient.getById("Kitchens", id);
+  },
+  async createKitchen(data: any): Promise<any> {
+    return sheetsClient.append("Kitchens", data);
+  },
+  async updateKitchen(id: number, data: any): Promise<any | undefined> {
+    return sheetsClient.update("Kitchens", id, data);
+  },
+  async deleteKitchen(id: number): Promise<void> {
+    await sheetsClient.remove("Kitchens", id);
+  },
+
   // ── Feature 3: Kitchen Inventory ────────────────────────────────────────
   async getKitchenInventory(): Promise<any[]> {
     const rows = await sheetsClient.getAll("KitchenInventory");

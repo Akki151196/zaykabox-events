@@ -3,6 +3,7 @@ import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 import { sql } from "drizzle-orm";
 import { registerRoutes } from "./routes";
+import { auditAdminMutations } from "./admin-audit";
 import { db } from "./db";
 import { registerUploadRoutes } from "./uploadRoute";
 import { seed, seedAdminUser, seedKitchenInventory, seedMenuCatalogue, seedGrowthData } from "./seed";
@@ -51,6 +52,7 @@ export async function createApp(options: { serveStatic?: boolean } = {}) {
   app.use("/api/", apiLimiter);
   app.use("/api/login", loginLimiter);
   app.use(express.json({ limit: "2mb" }));
+  app.use("/api", auditAdminMutations);
 
   // Public content is admin-editable (stats, banners, packages, gallery...).
   // Never let a browser or CDN serve a stale copy after an admin update.

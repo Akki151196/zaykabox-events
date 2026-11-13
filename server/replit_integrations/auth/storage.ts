@@ -11,6 +11,10 @@ export interface User {
   lastName: string | null;
   profileImageUrl: string | null;
   role: string;
+  adminRole: string;
+  status: string;
+  mustChangePassword: boolean;
+  deletedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -24,6 +28,8 @@ export interface UpsertUser {
   lastName?: string;
   profileImageUrl?: string;
   role?: string;
+  adminRole?: string | null;
+  status?: string;
 }
 
 export interface IAuthStorage {
@@ -47,6 +53,10 @@ function rowToUser(row: Record<string, any>): User {
     lastName: row.lastName || null,
     profileImageUrl: row.profileImageUrl || null,
     role: row.role || "user",
+    adminRole: row.adminRole || "kitchen_staff",
+    status: row.status || "active",
+    mustChangePassword: row.mustChangePassword === true,
+    deletedAt: row.deletedAt ? new Date(row.deletedAt) : null,
     createdAt: row.createdAt ? new Date(row.createdAt) : new Date(),
     updatedAt: row.updatedAt ? new Date(row.updatedAt) : new Date(),
   };
@@ -97,7 +107,7 @@ class AuthStorage implements IAuthStorage {
 
   async getAllUsers(): Promise<User[]> {
     const rows = await sheetsClient.getAll("Users");
-    return rows.map(rowToUser);
+    return rows.filter((row: any) => !row.deletedAt).map(rowToUser);
   }
 
   async updateUserRole(id: string, role: string): Promise<User | undefined> {

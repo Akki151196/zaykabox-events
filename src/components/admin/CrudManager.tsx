@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/select";
 import BulkActionBar, { type BulkAction } from "@/components/admin/BulkActionBar";
 import BulkImportDialog, { type BulkImportField } from "@/components/admin/BulkImportDialog";
+import { ImageUpload } from "@/components/ImageUpload";
 import { useBulkSelection } from "@/hooks/use-bulk-selection";
 import { downloadCsv } from "@/lib/csv";
 import { singularize } from "@/lib/utils";
@@ -24,7 +25,7 @@ import { Plus, Pencil, Trash2, Loader2, Eye, EyeOff } from "lucide-react";
 export type CrudField = {
   name: string;
   label: string;
-  type?: "text" | "number" | "textarea" | "select" | "switch" | "date" | "datetime-local" | "email" | "time";
+  type?: "text" | "number" | "textarea" | "select" | "switch" | "image" | "date" | "datetime-local" | "email" | "time";
   placeholder?: string;
   required?: boolean;
   options?: { value: string; label: string }[];
@@ -269,6 +270,19 @@ const CrudManager = ({
                 <Label>{f.label}{f.required ? " *" : ""}</Label>
                 {f.type === "textarea" ? (
                   <Textarea value={form[f.name] ?? ""} onChange={e => setForm(s => ({ ...s, [f.name]: e.target.value }))} placeholder={f.placeholder} required={f.required} />
+                ) : f.type === "image" ? (
+                  <div className="space-y-2">
+                    <ImageUpload value={form[f.name] ?? ""} onChange={(url) => setForm((s) => ({ ...s, [f.name]: url }))} />
+                    <Input
+                      type="url"
+                      value={form[f.name] ?? ""}
+                      onChange={(e) => setForm((s) => ({ ...s, [f.name]: e.target.value }))}
+                      placeholder="…or paste a direct image URL"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Upload a JPG, PNG or WebP for best results. Page links (Instagram, Google) are not images and will not display.
+                    </p>
+                  </div>
                 ) : f.type === "select" ? (
                   <Select value={String(form[f.name] ?? "")} onValueChange={v => setForm(s => ({ ...s, [f.name]: v }))}>
                     <SelectTrigger><SelectValue placeholder={f.placeholder || "Select"} /></SelectTrigger>

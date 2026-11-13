@@ -50,7 +50,7 @@ const AdminMenuCatalogue = () => {
               ] },
               { name: "minQuantity", label: "Minimum Quantity", type: "number", defaultValue: 1 },
               { name: "recommendedPerGuest", label: "Recommended Per Guest", type: "number", defaultValue: 1 },
-              { name: "imageUrl", label: "Image URL" },
+              { name: "imageUrl", label: "Dish Image", type: "image" },
               { name: "sortOrder", label: "Sort Order", type: "number", defaultValue: 0 },
               { name: "available", label: "Available", type: "switch", defaultValue: true },
               { name: "active", label: "Active", type: "switch", defaultValue: true },

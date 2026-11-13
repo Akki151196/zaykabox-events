@@ -14,7 +14,7 @@ import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, Loader2, Upload
 export type BulkImportField = {
   name: string;
   label: string;
-  type?: "text" | "number" | "textarea" | "select" | "switch" | "array" | "json" | "date" | "datetime-local" | "email" | "time";
+  type?: "text" | "number" | "textarea" | "select" | "switch" | "image" | "array" | "json" | "date" | "datetime-local" | "email" | "time";
   required?: boolean;
   options?: { value: string; label: string }[];
   defaultValue?: unknown;

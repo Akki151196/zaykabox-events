@@ -1,6 +1,7 @@
 import type { Express, Request, Response } from "express";
 import { storage } from "./storage";
 import { isAdmin } from "./replit_integrations/auth";
+import { registerAdminBulkRoutes } from "./admin-bulk";
 import { validateImageUrls } from "./imageValidation";
 import { insertTestimonialSchema, insertGalleryItemSchema, insertOrderStatusHistorySchema, insertDailyDishSchema, insertExtraMenuItemSchema, insertBannerSchema, insertPromoBannerSchema, insertSiteSettingSchema, insertComplimentaryDishSchema, insertCompanySchema, insertKitchenInventorySchema, insertKitchenOrderSchema, insertExpenseConfigSchema, insertLoyaltyAccountSchema, insertLiveEventSchema } from "../shared/schema";
 import { calculateMenuPricing, evaluateTastingCredit, applyCoupon, DEFAULT_TASTING_RULES } from "../shared/pricing";
@@ -46,6 +47,8 @@ function registerCrud(
 }
 
 export function registerRoutes(app: Express) {
+  registerAdminBulkRoutes(app);
+
   app.get("/api/public/cities", async (_req: Request, res: Response) => {
     const data = await storage.getActiveCities();
     res.json(data);
@@ -1195,6 +1198,14 @@ export function registerRoutes(app: Express) {
   app.delete("/api/packages/:id/complimentary-dishes/:dishId", isAdmin, async (req: Request, res: Response) => {
     await storage.unlinkDishFromPackage(Number(req.params.id), Number(req.params.dishId));
     res.status(204).end();
+  });
+
+  // ── Kitchens (fulfilment centres) ────────────────────────────────────
+  registerCrud(app, "/api/kitchens", {
+    getAll: () => storage.getKitchens(),
+    create: (data) => storage.createKitchen(data),
+    update: (id, data) => storage.updateKitchen(id, data),
+    remove: (id) => storage.deleteKitchen(id),
   });
 
   // ── Feature 1: Companies ─────────────────────────────────────────────

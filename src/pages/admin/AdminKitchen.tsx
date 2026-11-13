@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api";
+import { bulkMutate } from "@/lib/adminBulk";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -40,12 +41,12 @@ const AdminKitchen = () => {
 
   const bulkInv = useBulkSelection(filteredInv);
   const bulkKO = useBulkSelection(kitchenOrdersList);
-  const bulkPatch = async (url: string, ids: string[], payload: Record<string, any>, key: string) => {
-    await Promise.all(ids.map((id) => apiRequest("PATCH", `${url}/${id}`, payload)));
+  const bulkPatch = async (module: "kitchen-inventory" | "kitchen-orders", ids: string[], payload: Record<string, any>, key: string) => {
+    await bulkMutate(module, "update", ids, payload);
     queryClient.invalidateQueries({ queryKey: [key] });
   };
   const bulkDeleteInv = async (ids: string[]) => {
-    await Promise.all(ids.map((id) => apiRequest("DELETE", `/api/kitchen/inventory/${id}`)));
+    await bulkMutate("kitchen-inventory", "delete", ids);
     queryClient.invalidateQueries({ queryKey: ["/api/kitchen/inventory"] });
   };
 
@@ -177,8 +178,8 @@ const AdminKitchen = () => {
               onClear={bulkInv.clear}
               onDelete={bulkDeleteInv}
               actions={[
-                { label: "Activate", icon: Eye, onClick: (ids) => bulkPatch("/api/kitchen/inventory", ids, { active: true }, "/api/kitchen/inventory") },
-                { label: "Deactivate", icon: EyeOff, onClick: (ids) => bulkPatch("/api/kitchen/inventory", ids, { active: false }, "/api/kitchen/inventory") },
+                { label: "Activate", icon: Eye, onClick: (ids) => bulkPatch("kitchen-inventory", ids, { active: true }, "/api/kitchen/inventory") },
+                { label: "Deactivate", icon: EyeOff, onClick: (ids) => bulkPatch("kitchen-inventory", ids, { active: false }, "/api/kitchen/inventory") },
               ]}
               onExport={() =>
                 downloadCsv(
@@ -278,7 +279,7 @@ const AdminKitchen = () => {
               onClear={bulkKO.clear}
               actions={kitchenOrderStatuses.map((status) => ({
                 label: status.charAt(0).toUpperCase() + status.slice(1),
-                onClick: (ids: string[]) => bulkPatch("/api/kitchen/orders", ids, { status }, "/api/kitchen/orders"),
+                onClick: (ids: string[]) => bulkPatch("kitchen-orders", ids, { status }, "/api/kitchen/orders"),
               }))}
               onExport={() =>
                 downloadCsv(

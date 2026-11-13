@@ -3,6 +3,7 @@ import type { Express, RequestHandler } from "express";
 import bcrypt from "bcryptjs";
 import { authStorage } from "./storage";
 import { getDatabaseUrl } from "../../env";
+import { canAccessModule, moduleForApiPath, resolveAdminRole } from "../../admin-rbac";
 
 function deriveSecret(base: string): string {
   return crypto.createHash("sha256").update(base).digest("hex").slice(0, 64);
@@ -151,10 +152,18 @@ export const isAdmin: RequestHandler = async (req, res, next) => {
   if (!user) {
     return res.status(401).json({ message: "Unauthorized" });
   }
-  if (user.role !== "admin") {
+  const role = resolveAdminRole(user);
+  if (!role) {
     return res.status(403).json({ message: "Access denied. Admin role required." });
   }
+  const requiredModule = moduleForApiPath(req.path);
+  if (requiredModule && !canAccessModule(role, requiredModule)) {
+    return res
+      .status(403)
+      .json({ message: `Access denied. Your role cannot manage ${requiredModule}.` });
+  }
   (req as any).user = user;
+  (req as any).adminRole = role;
   return next();
 };
 

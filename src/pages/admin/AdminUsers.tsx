@@ -23,8 +23,20 @@ interface AdminUser {
   firstName: string | null;
   lastName: string | null;
   role: string;
+  adminRole: string | null;
+  status: string | null;
   createdAt: string | null;
 }
+
+const ADMIN_ROLE_OPTIONS = [
+  { value: "super_admin", label: "Super Admin" },
+  { value: "operations_manager", label: "Operations Manager" },
+  { value: "kitchen_staff", label: "Kitchen Staff" },
+  { value: "finance_manager", label: "Finance Manager" },
+];
+
+const adminRoleLabel = (value?: string | null) =>
+  ADMIN_ROLE_OPTIONS.find((option) => option.value === value)?.label ?? "Super Admin";
 
 const AdminUsers = () => {
   const queryClient = useQueryClient();
@@ -46,10 +58,12 @@ const AdminUsers = () => {
     firstName: "",
     lastName: "",
     role: "user",
+    adminRole: "operations_manager",
+    status: "active",
   });
 
   const resetForm = () => {
-    setForm({ username: "", password: "", email: "", firstName: "", lastName: "", role: "user" });
+    setForm({ username: "", password: "", email: "", firstName: "", lastName: "", role: "user", adminRole: "operations_manager", status: "active" });
     setEditingUser(null);
     setShowPassword(false);
   };
@@ -68,6 +82,8 @@ const AdminUsers = () => {
       firstName: u.firstName || "",
       lastName: u.lastName || "",
       role: u.role,
+      adminRole: u.adminRole || "operations_manager",
+      status: u.status || "active",
     });
     setDialogOpen(true);
   };
@@ -112,6 +128,7 @@ const AdminUsers = () => {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const isAdminAccount = form.role === "admin";
     if (editingUser) {
       const payload: any = {
         id: editingUser.id,
@@ -119,7 +136,9 @@ const AdminUsers = () => {
         firstName: form.firstName || null,
         lastName: form.lastName || null,
         role: form.role,
+        status: form.status,
       };
+      if (isAdminAccount) payload.adminRole = form.adminRole;
       if (form.password) payload.password = form.password;
       updateMutation.mutate(payload);
     } else {
@@ -127,22 +146,30 @@ const AdminUsers = () => {
         toast({ title: "Username and password are required", variant: "destructive" });
         return;
       }
-      createMutation.mutate(form);
+      createMutation.mutate({
+        ...form,
+        ...(isAdminAccount ? { adminRole: form.adminRole } : { adminRole: undefined }),
+      });
     }
   };
 
   const isPending = createMutation.isPending || updateMutation.isPending;
 
   const bulk = useBulkSelection(users);
-  const bulkSetRole = async (ids: string[], role: "admin" | "user") => {
+  const applyToTargets = async (ids: string[], payload: Record<string, unknown>, action: string) => {
     const targets = ids.filter((id) => id !== currentUser?.id);
     if (targets.length !== ids.length) {
-      toast({ title: "Your own role was skipped", description: "You cannot change your own role.", variant: "destructive" });
+      toast({ title: "Your own account was skipped", description: `You cannot ${action} yourself.`, variant: "destructive" });
     }
     if (targets.length === 0) return;
-    await Promise.all(targets.map((id) => apiRequest("PATCH", `/api/admin/users/${id}`, { role })));
+    await Promise.all(targets.map((id) => apiRequest("PATCH", `/api/admin/users/${id}`, payload)));
     queryClient.invalidateQueries({ queryKey: ["/api/admin/users"] });
   };
+  const bulkSetRole = (ids: string[], role: "admin" | "user") => applyToTargets(ids, { role }, "change the role of");
+  const bulkSetAdminRole = (ids: string[], adminRole: string) =>
+    applyToTargets(ids, { role: "admin", adminRole }, "change the permissions of");
+  const bulkSetStatus = (ids: string[], status: "active" | "suspended") =>
+    applyToTargets(ids, { status }, status === "suspended" ? "suspend" : "activate");
   const bulkDelete = async (ids: string[]) => {
     const targets = ids.filter((id) => id !== currentUser?.id);
     if (targets.length !== ids.length) {
@@ -267,6 +294,36 @@ const AdminUsers = () => {
                   </SelectContent>
                 </Select>
               </div>
+              {form.role === "admin" && (
+                <div className="space-y-2">
+                  <Label htmlFor="user-admin-role">Admin permissions</Label>
+                  <Select value={form.adminRole} onValueChange={(v) => setForm({ ...form, adminRole: v })}>
+                    <SelectTrigger data-testid="select-user-admin-role">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {ADMIN_ROLE_OPTIONS.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground">
+                    Super Admin sees everything. Other roles only see the modules listed in their permissions.
+                  </p>
+                </div>
+              )}
+              <div className="space-y-2">
+                <Label htmlFor="user-status">Status</Label>
+                <Select value={form.status} onValueChange={(v) => setForm({ ...form, status: v })}>
+                  <SelectTrigger data-testid="select-user-status">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="active">Active</SelectItem>
+                    <SelectItem value="suspended">Suspended</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
               <DialogFooter>
                 <Button type="submit" disabled={isPending} data-testid="button-save-user">
                   {isPending ? (
@@ -294,6 +351,11 @@ const AdminUsers = () => {
         actions={[
           { label: "Make Admin", icon: Shield, onClick: (ids) => bulkSetRole(ids, "admin") },
           { label: "Make User", icon: UserIcon, onClick: (ids) => bulkSetRole(ids, "user") },
+          { label: "Operations", icon: Shield, onClick: (ids) => bulkSetAdminRole(ids, "operations_manager") },
+          { label: "Kitchen", icon: Shield, onClick: (ids) => bulkSetAdminRole(ids, "kitchen_staff") },
+          { label: "Finance", icon: Shield, onClick: (ids) => bulkSetAdminRole(ids, "finance_manager") },
+          { label: "Suspend", icon: EyeOff, onClick: (ids) => bulkSetStatus(ids, "suspended") },
+          { label: "Activate", icon: Eye, onClick: (ids) => bulkSetStatus(ids, "active") },
         ]}
         onExport={() =>
           downloadCsv(
@@ -305,6 +367,8 @@ const AdminUsers = () => {
               firstName: u.firstName,
               lastName: u.lastName,
               role: u.role,
+              adminRole: u.adminRole,
+              status: u.status,
               createdAt: u.createdAt,
             }))
           )
@@ -356,6 +420,14 @@ const AdminUsers = () => {
                         >
                           {u.role}
                         </Badge>
+                        {u.role === "admin" && (
+                          <Badge variant="outline" className="text-xs">
+                            {adminRoleLabel(u.adminRole)}
+                          </Badge>
+                        )}
+                        {u.status === "suspended" && (
+                          <Badge variant="destructive" className="text-xs">Suspended</Badge>
+                        )}
                         {u.id === currentUser?.id && (
                           <Badge variant="outline" className="text-xs">You</Badge>
                         )}

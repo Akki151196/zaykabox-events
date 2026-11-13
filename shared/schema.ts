@@ -1,6 +1,7 @@
-import { pgTable, serial, text, integer, boolean, timestamp, varchar, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, serial, text, integer, boolean, timestamp, varchar, jsonb, uuid, inet } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
+import { adminRoleEnum } from "./enums";
 
 export const cities = pgTable("cities", {
   id: serial("id").primaryKey(),
@@ -31,7 +32,10 @@ export const packages = pgTable("packages", {
   serviceFee: integer("service_fee").notNull().default(0),
   deliveryFee: integer("delivery_fee").notNull().default(0),
   piecesInBox: integer("pieces_in_box"),
+  discountPercent: integer("discount_percent").notNull().default(0),
+  gstPercent: integer("gst_percent").notNull().default(5),
   active: boolean("active").notNull().default(true),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
@@ -71,7 +75,21 @@ export const orders = pgTable("orders", {
   transportCost: integer("transport_cost").default(0),
   status: varchar("status", { length: 30 }).notNull().default("pending"),
   trackingStatus: varchar("tracking_status", { length: 30 }).notNull().default("confirmed"),
+  assignedKitchenId: integer("assigned_kitchen_id"),
+  assignedStaffId: integer("assigned_staff_id"),
+  etaMinutes: integer("eta_minutes"),
+  deliveryContactName: varchar("delivery_contact_name", { length: 200 }),
+  deliveryContactPhone: varchar("delivery_contact_phone", { length: 20 }),
   createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const orderStatusEvents = pgTable("order_status_events", {
+  id: serial("id").primaryKey(),
+  orderId: integer("order_id").references(() => orders.id).notNull(),
+  status: varchar("status", { length: 30 }).notNull(),
+  note: text("note"),
+  updatedBy: varchar("updated_by", { length: 200 }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 export const payments = pgTable("payments", {
@@ -92,7 +110,10 @@ export const testimonials = pgTable("testimonials", {
   rating: integer("rating").notNull().default(5),
   quote: text("quote").notNull(),
   videoUrl: text("video_url"),
+  status: varchar("status", { length: 20 }).notNull().default("approved"),
+  featured: boolean("featured").notNull().default(false),
   active: boolean("active").notNull().default(true),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
@@ -121,6 +142,7 @@ export const extraMenuItems = pgTable("extra_menu_items", {
   pricePerPerson: integer("price_per_person").notNull(),
   active: boolean("active").notNull().default(true),
   sortOrder: integer("sort_order").notNull().default(0),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
 });
 
 export const banners = pgTable("banners", {
@@ -200,7 +222,12 @@ export const companies = pgTable("companies", {
   employeeCount: integer("employee_count"),
   satisfactionAvg: integer("satisfaction_avg").default(0),
   notes: text("notes"),
+  status: varchar("status", { length: 20 }).notNull().default("active"),
+  creditLimit: integer("credit_limit").notNull().default(0),
+  paymentTerms: varchar("payment_terms", { length: 20 }).notNull().default("net_30"),
+  accountManager: varchar("account_manager", { length: 200 }),
   active: boolean("active").notNull().default(true),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
@@ -214,7 +241,22 @@ export const kitchenInventory = pgTable("kitchen_inventory", {
   prepTimeMinutes: integer("prep_time_minutes").default(30),
   isVeg: boolean("is_veg").notNull().default(true),
   active: boolean("active").notNull().default(true),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const kitchens = pgTable("kitchens", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 200 }).notNull(),
+  cityId: integer("city_id").references(() => cities.id),
+  address: text("address"),
+  status: varchar("status", { length: 20 }).notNull().default("open"),
+  capacity: integer("capacity").notNull().default(0),
+  operatingHours: jsonb("operating_hours").notNull().default({ open: "09:00", close: "22:00" }),
+  assignedStaff: jsonb("assigned_staff").notNull().default([]),
+  menuTemplate: varchar("menu_template", { length: 200 }),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
 export const kitchenOrders = pgTable("kitchen_orders", {
@@ -237,6 +279,10 @@ export const expenseConfig = pgTable("expense_config", {
   monthlyBudget: integer("monthly_budget").notNull().default(0),
   currentSpend: integer("current_spend").notNull().default(0),
   alertThreshold: integer("alert_threshold").notNull().default(80),
+  status: varchar("status", { length: 20 }).notNull().default("pending"),
+  reimbursementStatus: varchar("reimbursement_status", { length: 20 }).notNull().default("unpaid"),
+  costCenter: varchar("cost_center", { length: 100 }),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
@@ -400,10 +446,14 @@ export const dishReviews = pgTable("dish_reviews", {
   customerPhone: varchar("customer_phone", { length: 20 }),
   customerName: varchar("customer_name", { length: 200 }),
   orderId: integer("order_id"),
+  orderItemId: integer("order_item_id"),
+  dishId: integer("dish_id").references(() => menuItems.id),
+  userId: varchar("user_id", { length: 64 }),
   dishName: varchar("dish_name", { length: 200 }).notNull(),
   dishCategory: varchar("dish_category", { length: 100 }),
   rating: integer("rating").notNull().default(5),
   comment: text("comment"),
+  isApproved: boolean("is_approved").notNull().default(false),
   status: varchar("status", { length: 20 }).notNull().default("pending"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
@@ -525,6 +575,17 @@ export const deliveries = pgTable("deliveries", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+export const adminAuditLogs = pgTable("admin_audit_logs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  actorId: varchar("actor_id", { length: 64 }),
+  moduleName: varchar("module_name", { length: 80 }).notNull(),
+  actionType: varchar("action_type", { length: 80 }).notNull(),
+  affectedIds: text("affected_ids").array().notNull().default([]),
+  payloadDiff: jsonb("payload_diff").notNull().default({}),
+  ipAddress: inet("ip_address"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const uploadedFiles = pgTable("uploaded_files", {
   id: serial("id").primaryKey(),
   filename: varchar("filename", { length: 255 }).notNull(),
@@ -533,6 +594,14 @@ export const uploadedFiles = pgTable("uploaded_files", {
   data: text("data").notNull(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
+
+export type AdminAuditLog = typeof adminAuditLogs.$inferSelect;
+export type InsertAdminAuditLog = typeof adminAuditLogs.$inferInsert;
+export type OrderStatusEvent = typeof orderStatusEvents.$inferSelect;
+export type InsertOrderStatusEvent = typeof orderStatusEvents.$inferInsert;
+export type Kitchen = typeof kitchens.$inferSelect;
+export type InsertKitchen = typeof kitchens.$inferInsert;
+export const insertKitchenSchema = createInsertSchema(kitchens).omit({ id: true, createdAt: true });
 
 export type UploadedFile = typeof uploadedFiles.$inferSelect;
 export type InsertUploadedFile = typeof uploadedFiles.$inferInsert;

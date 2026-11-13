@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useCustomerAuth } from "@/contexts/CustomerAuthContext";
 import { useToast } from "@/hooks/use-toast";
 import { customerRequest } from "@/lib/customerApi";
+import { SafeImage } from "@/components/SafeImage";
 import { calculateMenuPricing } from "@shared/pricing";
 import {
   Sparkles, Users, Plus, Minus, X, ShoppingBag, Share2, Save, Copy, FileText,
@@ -256,6 +257,14 @@ const MenuBuilder = () => {
                     const isSelected = selected.some(s => s.id === item.id);
                     return (
                       <div key={item.id} className={`p-4 rounded-xl border bg-background transition-colors ${isSelected ? "border-primary/50 bg-primary/5" : "hover:border-primary/30"}`}>
+                        {item.imageUrl ? (
+                          <SafeImage
+                            src={item.imageUrl}
+                            alt={item.name}
+                            className="mb-3 h-28 w-full rounded-lg object-cover"
+                            wrapperClassName="mb-3 h-28 w-full rounded-lg"
+                          />
+                        ) : null}
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">

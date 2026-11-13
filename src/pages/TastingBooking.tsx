@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { useCustomerAuth } from "@/contexts/CustomerAuthContext";
 import { useToast } from "@/hooks/use-toast";
 import { customerRequest } from "@/lib/customerApi";
+import { SafeImage } from "@/components/SafeImage";
 import {
   ChefHat, IndianRupee, Calendar, MapPin, Truck, Store, Leaf, Drumstick,
   Loader2, CheckCircle2, Star, Clock, AlertTriangle, Plus, X, ArrowRight,
@@ -240,6 +241,14 @@ const TastingBooking = () => {
                     const isSelected = selected.some(s => s.id === item.id);
                     return (
                       <div key={item.id} className={`p-3 rounded-xl border bg-background ${isSelected ? "border-primary/50 bg-primary/5" : "hover:border-primary/30"}`}>
+                        {item.imageUrl ? (
+                          <SafeImage
+                            src={item.imageUrl}
+                            alt={item.name}
+                            className="mb-2 h-24 w-full rounded-lg object-cover"
+                            wrapperClassName="mb-2 h-24 w-full rounded-lg"
+                          />
+                        ) : null}
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">

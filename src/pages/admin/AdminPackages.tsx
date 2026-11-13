@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api";
+import { bulkMutate } from "@/lib/adminBulk";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SafeImage } from "@/components/SafeImage";
@@ -188,11 +189,11 @@ const AdminPackages = () => {
 
   const bulk = useBulkSelection(filteredPkgs);
   const bulkSetActive = async (ids: string[], active: boolean) => {
-    await Promise.all(ids.map((id) => apiRequest("PATCH", `/api/packages/${id}`, { active })));
+    await bulkMutate("packages", "update", ids, { active });
     queryClient.invalidateQueries({ queryKey: ["/api/packages"] });
   };
   const bulkDelete = async (ids: string[]) => {
-    await Promise.all(ids.map((id) => apiRequest("DELETE", `/api/packages/${id}`)));
+    await bulkMutate("packages", "delete", ids);
     queryClient.invalidateQueries({ queryKey: ["/api/packages"] });
   };
 
