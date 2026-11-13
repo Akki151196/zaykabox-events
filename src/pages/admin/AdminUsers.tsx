@@ -286,6 +286,7 @@ const AdminUsers = () => {
         count={bulk.selectedCount}
         ids={bulk.selectedIds}
         noun="user"
+        supportsImport={false}
         onSelectAll={bulk.toggleAll}
         allSelected={bulk.allSelected}
         onClear={bulk.clear}

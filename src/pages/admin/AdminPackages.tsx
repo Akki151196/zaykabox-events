@@ -14,6 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Plus, Trash2, Pencil, X, Copy, Eye, EyeOff, Users, Sparkles } from "lucide-react";
 import { ImageUpload } from "@/components/ImageUpload";
 import BulkActionBar from "@/components/admin/BulkActionBar";
+import BulkImportDialog, { type BulkImportField } from "@/components/admin/BulkImportDialog";
 import { useBulkSelection } from "@/hooks/use-bulk-selection";
 import { downloadCsv } from "@/lib/csv";
 
@@ -195,16 +196,47 @@ const AdminPackages = () => {
     queryClient.invalidateQueries({ queryKey: ["/api/packages"] });
   };
 
+  const packageImportFields: BulkImportField[] = [
+    { name: "name", label: "Package Name", required: true, sample: "Diwali Gold Feast" },
+    { name: "description", label: "Description", type: "textarea", required: true, sample: "Five-course vegetarian menu for 100 guests" },
+    { name: "serviceType", label: "Service Type", type: "select", required: true, options: serviceTypeOptions },
+    { name: "tier", label: "Tier", type: "select", defaultValue: "silver", options: tierOptions },
+    { name: "pricePerPerson", label: "Price Per Person", type: "number", required: true, sample: 899 },
+    { name: "minGuests", label: "Min Guests", type: "number", defaultValue: 10 },
+    { name: "maxGuests", label: "Max Guests", type: "number", defaultValue: 100 },
+    { name: "isVeg", label: "Is Veg", type: "switch", defaultValue: true },
+    { name: "occasion", label: "Occasions", type: "array", defaultValue: [], help: "Comma separated" },
+    { name: "staffCount", label: "Staff Count", type: "number", defaultValue: 0 },
+    { name: "includesDecoration", label: "Includes Decoration", type: "switch", defaultValue: false },
+    { name: "serviceFee", label: "Service Fee", type: "number", defaultValue: 0 },
+    { name: "deliveryFee", label: "Delivery Fee", type: "number", defaultValue: 0 },
+    { name: "piecesInBox", label: "Pieces In Box", type: "number" },
+    { name: "image", label: "Image URL" },
+    { name: "active", label: "Active", type: "switch", defaultValue: true },
+    ...(cities.length > 0
+      ? [{ name: "cityId", label: "City", type: "select" as const, options: cities.map((c: any) => ({ value: String(c.id), label: c.name })) }]
+      : []),
+  ];
+
   if (isLoading) return <div className="text-muted-foreground">Loading packages...</div>;
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex items-center justify-between gap-4 mb-6 flex-wrap">
         <h1 className="text-3xl font-display font-bold" data-testid="text-packages-title">Manage Packages</h1>
-        <Dialog open={open} onOpenChange={(v) => { if (!v) resetForm(); setOpen(v); }}>
-          <DialogTrigger asChild>
-            <Button data-testid="button-add-package"><Plus className="h-4 w-4 mr-2" /> Add Package</Button>
-          </DialogTrigger>
+        <div className="flex items-center gap-2 flex-wrap">
+          <BulkImportDialog
+            title="Packages"
+            noun="package"
+            endpoint="/api/packages"
+            fields={packageImportFields}
+            existingNames={pkgs.map((pkg: any) => pkg.name)}
+            onImported={() => queryClient.invalidateQueries({ queryKey: ["/api/packages"] })}
+          />
+          <Dialog open={open} onOpenChange={(v) => { if (!v) resetForm(); setOpen(v); }}>
+            <DialogTrigger asChild>
+              <Button data-testid="button-add-package"><Plus className="h-4 w-4 mr-2" /> Add Package</Button>
+            </DialogTrigger>
           <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>{editingPkg ? "Edit Package" : "Create New Package"}</DialogTitle>
@@ -403,6 +435,7 @@ const AdminPackages = () => {
             </form>
           </DialogContent>
         </Dialog>
+        </div>
       </div>
 
       <div className="flex gap-2 mb-6 flex-wrap">

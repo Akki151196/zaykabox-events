@@ -27,6 +27,7 @@ const AdminRefunds = () => {
       <CrudManager
         title="Refunds"
         endpoint="/api/refunds"
+        disableImport
         searchKeys={["customerPhone", "providerRef", "reason"]}
         fields={[
           { name: "orderId", label: "Order ID", type: "number", defaultValue: 0 },

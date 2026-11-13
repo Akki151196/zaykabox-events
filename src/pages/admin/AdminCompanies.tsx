@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import BulkActionBar from "@/components/admin/BulkActionBar";
+import BulkImportDialog from "@/components/admin/BulkImportDialog";
 import { useBulkSelection } from "@/hooks/use-bulk-selection";
 import { downloadCsv } from "@/lib/csv";
 import { Plus, Pencil, Trash2, Building2, Phone, Mail, Users, IndianRupee, Eye, EyeOff } from "lucide-react";
@@ -95,10 +96,28 @@ const AdminCompanies = () => {
           <h1 className="text-3xl font-display font-bold">Corporate Companies</h1>
           <p className="text-sm text-muted-foreground mt-1">Manage corporate client accounts</p>
         </div>
-        <Dialog open={open} onOpenChange={v => { if (!v) resetForm(); setOpen(v); }}>
-          <DialogTrigger asChild>
-            <Button><Plus className="h-4 w-4 mr-2" /> Add Company</Button>
-          </DialogTrigger>
+        <div className="flex items-center gap-2 flex-wrap">
+          <BulkImportDialog
+            title="Corporate Companies"
+            noun="company"
+            endpoint="/api/companies"
+            fields={[
+              { name: "name", label: "Company Name", required: true, sample: "Acme Corp" },
+              { name: "contactName", label: "Contact Name", sample: "Rahul Mehta" },
+              { name: "contactPhone", label: "Contact Phone", sample: "9876543210" },
+              { name: "contactEmail", label: "Contact Email", type: "email", sample: "rahul@acme.com" },
+              { name: "monthlyBudget", label: "Monthly Budget", type: "number", defaultValue: 0 },
+              { name: "employeeCount", label: "Employee Count", type: "number", defaultValue: 0 },
+              { name: "notes", label: "Notes", type: "textarea" },
+              { name: "active", label: "Active", type: "switch", defaultValue: true },
+            ]}
+            existingNames={rawList.map((company) => company.name)}
+            onImported={() => queryClient.invalidateQueries({ queryKey: ["/api/companies"] })}
+          />
+          <Dialog open={open} onOpenChange={v => { if (!v) resetForm(); setOpen(v); }}>
+            <DialogTrigger asChild>
+              <Button><Plus className="h-4 w-4 mr-2" /> Add Company</Button>
+            </DialogTrigger>
           <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
             <DialogHeader><DialogTitle>{editingItem ? "Edit Company" : "Add Company"}</DialogTitle></DialogHeader>
             <form onSubmit={handleSubmit} className="space-y-4">
@@ -144,6 +163,7 @@ const AdminCompanies = () => {
             </form>
           </DialogContent>
         </Dialog>
+        </div>
       </div>
 
       <div className="mb-4">

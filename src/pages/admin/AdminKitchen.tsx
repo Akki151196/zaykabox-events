@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import BulkActionBar from "@/components/admin/BulkActionBar";
+import BulkImportDialog from "@/components/admin/BulkImportDialog";
 import { useBulkSelection } from "@/hooks/use-bulk-selection";
 import { downloadCsv } from "@/lib/csv";
 import { Plus, Pencil, Trash2, ChefHat, UtensilsCrossed, Clock, Package, Eye, EyeOff } from "lucide-react";
@@ -96,10 +97,28 @@ const AdminKitchen = () => {
         <TabsContent value="inventory">
           <div className="flex items-center justify-between gap-4 mb-4 flex-wrap">
             <Input placeholder="Search items..." value={searchInv} onChange={e => setSearchInv(e.target.value)} className="max-w-xs" />
-            <Dialog open={itemOpen} onOpenChange={v => { if (!v) resetItemForm(); setItemOpen(v); }}>
-              <DialogTrigger asChild>
-                <Button><Plus className="h-4 w-4 mr-2" /> Add Item</Button>
-              </DialogTrigger>
+            <div className="flex items-center gap-2 flex-wrap">
+              <BulkImportDialog
+                title="Kitchen Inventory"
+                noun="item"
+                endpoint="/api/kitchen/inventory"
+                fields={[
+                  { name: "itemName", label: "Item Name", required: true, sample: "Paneer Butter Masala" },
+                  { name: "cuisineType", label: "Cuisine Type", type: "select", defaultValue: "North Indian", options: cuisineTypes.map((cuisine) => ({ value: cuisine, label: cuisine })) },
+                  { name: "quantityAvailable", label: "Qty Available", type: "number", defaultValue: 0 },
+                  { name: "pricePerPerson", label: "Price Per Person", type: "number", defaultValue: 0 },
+                  { name: "prepTimeMinutes", label: "Prep Time (minutes)", type: "number", defaultValue: 30 },
+                  { name: "isVeg", label: "Is Veg", type: "switch", defaultValue: true },
+                  { name: "active", label: "Active", type: "switch", defaultValue: true },
+                ]}
+                existingNames={inventory.map((item) => item.itemName)}
+                nameKey="itemName"
+                onImported={() => queryClient.invalidateQueries({ queryKey: ["/api/kitchen/inventory"] })}
+              />
+              <Dialog open={itemOpen} onOpenChange={v => { if (!v) resetItemForm(); setItemOpen(v); }}>
+                <DialogTrigger asChild>
+                  <Button><Plus className="h-4 w-4 mr-2" /> Add Item</Button>
+                </DialogTrigger>
               <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
                 <DialogHeader><DialogTitle>{editingItem ? "Edit Item" : "Add Kitchen Item"}</DialogTitle></DialogHeader>
                 <form onSubmit={handleItemSubmit} className="space-y-4">
@@ -144,6 +163,7 @@ const AdminKitchen = () => {
                 </form>
               </DialogContent>
             </Dialog>
+            </div>
           </div>
 
           {invLoading ? <div className="text-muted-foreground">Loading inventory...</div> : (
@@ -252,6 +272,7 @@ const AdminKitchen = () => {
               count={bulkKO.selectedCount}
               ids={bulkKO.selectedIds}
               noun="kitchen order"
+              supportsImport={false}
               onSelectAll={bulkKO.toggleAll}
               allSelected={bulkKO.allSelected}
               onClear={bulkKO.clear}

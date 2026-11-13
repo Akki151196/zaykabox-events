@@ -24,6 +24,7 @@ type BulkActionBarProps = {
   actions?: BulkAction[];
   onSelectAll?: () => void;
   allSelected?: boolean;
+  supportsImport?: boolean;
 };
 
 /**
@@ -43,6 +44,7 @@ export default function BulkActionBar({
   actions = [],
   onSelectAll,
   allSelected = false,
+  supportsImport = true,
 }: BulkActionBarProps) {
   const { toast } = useToast();
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -54,6 +56,9 @@ export default function BulkActionBar({
         <MousePointerClick className="h-4 w-4 shrink-0 text-primary" />
         <p className="text-sm text-muted-foreground">
           <span className="font-medium text-foreground">Bulk actions</span> — tick the checkboxes below to update or delete several {noun}s together.
+          {supportsImport && (
+            <> Add many at once with <span className="font-medium text-foreground">Bulk Upload</span> above, or download its CSV template.</>
+          )}
         </p>
         {onSelectAll && (
           <Button size="sm" variant="outline" className="ml-auto" onClick={onSelectAll}>

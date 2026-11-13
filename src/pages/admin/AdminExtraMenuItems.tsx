@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Checkbox } from "@/components/ui/checkbox";
 import BulkActionBar from "@/components/admin/BulkActionBar";
+import BulkImportDialog from "@/components/admin/BulkImportDialog";
 import { useBulkSelection } from "@/hooks/use-bulk-selection";
 import { downloadCsv } from "@/lib/csv";
 import { Plus, Trash2, Pencil, Eye, EyeOff, Leaf, Drumstick, AlertTriangle } from "lucide-react";
@@ -120,10 +121,26 @@ const AdminExtraMenuItems = () => {
     <div>
       <div className="flex items-center justify-between mb-6 gap-4 flex-wrap">
         <h1 className="text-3xl font-display font-bold" data-testid="text-extra-menu-title">Extra Menu Items</h1>
-        <Dialog open={open} onOpenChange={(v) => { if (!v) resetForm(); setOpen(v); }}>
-          <DialogTrigger asChild>
-            <Button data-testid="button-add-extra-menu-item"><Plus className="h-4 w-4 mr-2" /> Add Item</Button>
-          </DialogTrigger>
+        <div className="flex items-center gap-2 flex-wrap">
+          <BulkImportDialog
+            title="Extra Menu Items"
+            noun="item"
+            endpoint="/api/extra-menu-items"
+            fields={[
+              { name: "name", label: "Name", required: true, sample: "Paneer Tikka" },
+              { name: "category", label: "Category", type: "select", required: true, options: categoryOptions.map((c) => ({ value: c, label: c })) },
+              { name: "isVeg", label: "Is Veg", type: "switch", defaultValue: true, aliases: ["type"] },
+              { name: "pricePerPerson", label: "Price Per Person", type: "number", required: true, sample: 250 },
+              { name: "active", label: "Active", type: "switch", defaultValue: true },
+              { name: "sortOrder", label: "Sort Order", type: "number", defaultValue: 0 },
+            ]}
+            existingNames={items.map((item) => item.name)}
+            onImported={() => queryClient.invalidateQueries({ queryKey: ["/api/extra-menu-items"] })}
+          />
+          <Dialog open={open} onOpenChange={(v) => { if (!v) resetForm(); setOpen(v); }}>
+            <DialogTrigger asChild>
+              <Button data-testid="button-add-extra-menu-item"><Plus className="h-4 w-4 mr-2" /> Add Item</Button>
+            </DialogTrigger>
           <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>{editingItem ? "Edit Extra Menu Item" : "Add Extra Menu Item"}</DialogTitle>
@@ -199,6 +216,7 @@ const AdminExtraMenuItems = () => {
             </form>
           </DialogContent>
         </Dialog>
+        </div>
       </div>
 
       <div className="flex gap-2 mb-6 flex-wrap">

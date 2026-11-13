@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import BulkActionBar from "@/components/admin/BulkActionBar";
+import BulkImportDialog from "@/components/admin/BulkImportDialog";
 import { useBulkSelection } from "@/hooks/use-bulk-selection";
 import { downloadCsv } from "@/lib/csv";
 import { Plus, Trash2, Pencil, Eye, EyeOff, Star } from "lucide-react";
@@ -113,12 +114,30 @@ const AdminTestimonials = () => {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex items-center justify-between gap-4 mb-6 flex-wrap">
         <h1 className="text-3xl font-display font-bold" data-testid="text-testimonials-title">Manage Testimonials</h1>
-        <Dialog open={open} onOpenChange={(v) => { if (!v) resetForm(); setOpen(v); }}>
-          <DialogTrigger asChild>
-            <Button data-testid="button-add-testimonial"><Plus className="h-4 w-4 mr-2" /> Add Testimonial</Button>
-          </DialogTrigger>
+        <div className="flex items-center gap-2 flex-wrap">
+          <BulkImportDialog
+            title="Testimonials"
+            noun="testimonial"
+            endpoint="/api/testimonials"
+            fields={[
+              { name: "clientName", label: "Client Name", required: true, sample: "Priya Sharma" },
+              { name: "eventType", label: "Event Type", type: "select", required: true, options: eventTypeOptions.map((type) => ({ value: type, label: type })) },
+              { name: "rating", label: "Rating (1-5)", type: "number", defaultValue: 5 },
+              { name: "quote", label: "Quote", type: "textarea", required: true, sample: "The food and service were outstanding." },
+              { name: "clientImage", label: "Client Image URL" },
+              { name: "videoUrl", label: "Video URL" },
+              { name: "active", label: "Active", type: "switch", defaultValue: true },
+            ]}
+            existingNames={testimonials.map((item: any) => item.clientName)}
+            nameKey="clientName"
+            onImported={() => queryClient.invalidateQueries({ queryKey: ["/api/testimonials"] })}
+          />
+          <Dialog open={open} onOpenChange={(v) => { if (!v) resetForm(); setOpen(v); }}>
+            <DialogTrigger asChild>
+              <Button data-testid="button-add-testimonial"><Plus className="h-4 w-4 mr-2" /> Add Testimonial</Button>
+            </DialogTrigger>
           <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>{editingItem ? "Edit Testimonial" : "Create New Testimonial"}</DialogTitle>
@@ -172,6 +191,7 @@ const AdminTestimonials = () => {
             </form>
           </DialogContent>
         </Dialog>
+        </div>
       </div>
 
       <div className="flex gap-2 mb-6 flex-wrap">

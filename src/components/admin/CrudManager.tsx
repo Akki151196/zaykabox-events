@@ -15,8 +15,10 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import BulkActionBar, { type BulkAction } from "@/components/admin/BulkActionBar";
+import BulkImportDialog, { type BulkImportField } from "@/components/admin/BulkImportDialog";
 import { useBulkSelection } from "@/hooks/use-bulk-selection";
 import { downloadCsv } from "@/lib/csv";
+import { singularize } from "@/lib/utils";
 import { Plus, Pencil, Trash2, Loader2, Eye, EyeOff } from "lucide-react";
 
 export type CrudField = {
@@ -44,9 +46,26 @@ type CrudManagerProps = {
   searchKeys?: string[];
   emptyText?: string;
   bulkActions?: BulkAction[];
+  importFields?: BulkImportField[];
+  importTransform?: (row: Record<string, any>) => Record<string, any>;
+  importNameKey?: string;
+  disableImport?: boolean;
 };
 
-const CrudManager = ({ title, description, endpoint, fields, columns, searchKeys = [], emptyText, bulkActions }: CrudManagerProps) => {
+const CrudManager = ({
+  title,
+  description,
+  endpoint,
+  fields,
+  columns,
+  searchKeys = [],
+  emptyText,
+  bulkActions,
+  importFields,
+  importTransform,
+  importNameKey = "name",
+  disableImport = false,
+}: CrudManagerProps) => {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<any | null>(null);
@@ -65,6 +84,28 @@ const CrudManager = ({ title, description, endpoint, fields, columns, searchKeys
   }, [data, search, searchKeys, fields]);
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: [endpoint] });
+
+  const noun = singularize(title);
+  const resolvedImportFields: BulkImportField[] = useMemo(
+    () =>
+      importFields ??
+      fields.map((field) => ({
+        name: field.name,
+        label: field.label,
+        type: field.type ?? "text",
+        required: field.required,
+        options: field.options,
+        defaultValue: field.defaultValue,
+      })),
+    [fields, importFields]
+  );
+  const existingNames = useMemo(
+    () =>
+      data
+        .map((row) => row[importNameKey])
+        .filter((value): value is string => typeof value === "string" && value.trim() !== ""),
+    [data, importNameKey]
+  );
 
   const bulk = useBulkSelection(filtered);
   const bulkDelete = async (ids: string[]) => {
@@ -138,7 +179,21 @@ const CrudManager = ({ title, description, endpoint, fields, columns, searchKeys
           <h1 className="text-3xl font-display font-bold">{title}</h1>
           {description && <p className="text-sm text-muted-foreground mt-1">{description}</p>}
         </div>
-        <Button onClick={openCreate}><Plus className="h-4 w-4 mr-2" /> Add New</Button>
+        <div className="flex items-center gap-2 flex-wrap">
+          {!disableImport && (
+            <BulkImportDialog
+              title={title}
+              noun={noun}
+              endpoint={endpoint}
+              fields={resolvedImportFields}
+              existingNames={existingNames}
+              nameKey={importNameKey}
+              transform={importTransform}
+              onImported={invalidate}
+            />
+          )}
+          <Button onClick={openCreate}><Plus className="h-4 w-4 mr-2" /> Add New</Button>
+        </div>
       </div>
 
       <div className="mb-4">
@@ -148,9 +203,10 @@ const CrudManager = ({ title, description, endpoint, fields, columns, searchKeys
       <BulkActionBar
         count={bulk.selectedCount}
         ids={bulk.selectedIds}
-        noun={title.toLowerCase().replace(/s$/, "")}
+        noun={noun}
         onSelectAll={bulk.toggleAll}
         allSelected={bulk.allSelected}
+        supportsImport={!disableImport}
         onClear={bulk.clear}
         onDelete={bulkDelete}
         actions={resolvedBulkActions}

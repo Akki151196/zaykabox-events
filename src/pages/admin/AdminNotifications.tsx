@@ -9,6 +9,7 @@ const AdminNotifications = () => (
     <CrudManager
       title="Notifications"
       endpoint="/api/notifications"
+      disableImport
       searchKeys={["title", "message", "customerPhone"]}
       fields={[
         { name: "audience", label: "Audience", type: "select", defaultValue: "customer", options: [

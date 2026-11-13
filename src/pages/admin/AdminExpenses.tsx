@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Progress } from "@/components/ui/progress";
 import BulkActionBar from "@/components/admin/BulkActionBar";
+import BulkImportDialog from "@/components/admin/BulkImportDialog";
 import { useBulkSelection } from "@/hooks/use-bulk-selection";
 import { downloadCsv } from "@/lib/csv";
 import { Plus, Pencil, Trash2, AlertTriangle, TrendingUp, IndianRupee } from "lucide-react";
@@ -75,10 +76,26 @@ const AdminExpenses = () => {
           <h1 className="text-3xl font-display font-bold">Expense Management</h1>
           <p className="text-sm text-muted-foreground mt-1">Track department budgets and spending</p>
         </div>
-        <Dialog open={open} onOpenChange={v => { if (!v) resetForm(); setOpen(v); }}>
-          <DialogTrigger asChild>
-            <Button><Plus className="h-4 w-4 mr-2" /> Add Budget</Button>
-          </DialogTrigger>
+        <div className="flex items-center gap-2 flex-wrap">
+          <BulkImportDialog
+            title="Department Budgets"
+            noun="budget"
+            endpoint="/api/expenses"
+            fields={[
+              ...(companies.length > 0
+                ? [{ name: "companyId", label: "Company", type: "select" as const, aliases: ["company"], options: companies.map((company: any) => ({ value: String(company.id), label: company.name })) }]
+                : []),
+              { name: "department", label: "Department", type: "select", required: true, options: deptOptions.map((dept) => ({ value: dept, label: dept })) },
+              { name: "monthlyBudget", label: "Monthly Budget", type: "number", defaultValue: 0 },
+              { name: "currentSpend", label: "Current Spend", type: "number", defaultValue: 0 },
+              { name: "alertThreshold", label: "Alert Threshold (%)", type: "number", defaultValue: 80 },
+            ]}
+            onImported={() => queryClient.invalidateQueries({ queryKey: ["/api/expenses"] })}
+          />
+          <Dialog open={open} onOpenChange={v => { if (!v) resetForm(); setOpen(v); }}>
+            <DialogTrigger asChild>
+              <Button><Plus className="h-4 w-4 mr-2" /> Add Budget</Button>
+            </DialogTrigger>
           <DialogContent className="max-w-md">
             <DialogHeader><DialogTitle>{editingItem ? "Edit Budget" : "Add Department Budget"}</DialogTitle></DialogHeader>
             <form onSubmit={handleSubmit} className="space-y-4">
@@ -120,6 +137,7 @@ const AdminExpenses = () => {
             </form>
           </DialogContent>
         </Dialog>
+        </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3 mb-6">
