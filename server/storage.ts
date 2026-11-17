@@ -1,6 +1,34 @@
 import crypto from "crypto";
 import { pgClient as sheetsClient } from "./pgClient";
 
+/** Attach package details to order rows and sort newest first. */
+async function decorateOrders(rows: any[]): Promise<any[]> {
+  const allPackages = await sheetsClient.getAll("Packages");
+  const pkgMap = new Map(allPackages.map((p) => [p.id, p]));
+  return rows
+    .map((o) => {
+      const pkg = pkgMap.get(o.packageId);
+      return {
+        id: o.id,
+        customerName: o.customerName,
+        customerPhone: o.customerPhone,
+        eventDate: o.eventDate,
+        guestCount: o.guestCount,
+        totalAmount: o.totalAmount,
+        status: o.status,
+        trackingStatus: o.trackingStatus,
+        serviceType: o.serviceType,
+        createdAt: o.createdAt,
+        packageName: pkg?.name || null,
+        packageImage: pkg?.image || null,
+        customMenuItems: o.customMenuItems || [],
+        selectedAddOns: o.selectedAddOns || [],
+        packageMenuItems: pkg?.menuItems || [],
+      };
+    })
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+}
+
 export const storage = {
   // ── Cities ──────────────────────────────────────────────────────────────
   async getCities(): Promise<any[]> {
@@ -391,35 +419,31 @@ export const storage = {
     const normalized = phone.replace(/\s/g, "");
     return sheetsClient.findOneBy("Customers", "phone", normalized);
   },
+  async getCustomerByFirebaseUid(firebaseUid: string): Promise<any | undefined> {
+    return sheetsClient.findOneBy("Customers", "firebaseUid", firebaseUid);
+  },
+  async getCustomerByEmail(email: string): Promise<any | undefined> {
+    const normalized = email.trim().toLowerCase();
+    if (!normalized) return undefined;
+    return sheetsClient.findOneBy("Customers", "email", normalized);
+  },
+  async getCustomerById(id: number): Promise<any | undefined> {
+    return sheetsClient.getById("Customers", id);
+  },
+  async createCustomer(data: any): Promise<any> {
+    return sheetsClient.append("Customers", data);
+  },
+  async updateCustomer(id: number, data: any): Promise<any | undefined> {
+    return sheetsClient.update("Customers", id, data);
+  },
   async getCustomerOrders(phone: string): Promise<any[]> {
     const normalized = phone.replace(/\s/g, "");
     const allOrders = await sheetsClient.getAll("Orders");
-    const phoneOrders = allOrders.filter(o => o.customerPhone === normalized);
-    const allPackages = await sheetsClient.getAll("Packages");
-    const pkgMap = new Map(allPackages.map(p => [p.id, p]));
-
-    return phoneOrders
-      .map(o => {
-        const pkg = pkgMap.get(o.packageId);
-        return {
-          id: o.id,
-          customerName: o.customerName,
-          customerPhone: o.customerPhone,
-          eventDate: o.eventDate,
-          guestCount: o.guestCount,
-          totalAmount: o.totalAmount,
-          status: o.status,
-          trackingStatus: o.trackingStatus,
-          serviceType: o.serviceType,
-          createdAt: o.createdAt,
-          packageName: pkg?.name || null,
-          packageImage: pkg?.image || null,
-          customMenuItems: o.customMenuItems || [],
-          selectedAddOns: o.selectedAddOns || [],
-          packageMenuItems: pkg?.menuItems || [],
-        };
-      })
-      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    return decorateOrders(allOrders.filter(o => o.customerPhone === normalized));
+  },
+  async getOrdersByCustomerId(customerId: number): Promise<any[]> {
+    const allOrders = await sheetsClient.getAll("Orders");
+    return decorateOrders(allOrders.filter(o => o.customerId === customerId));
   },
   async getAllCustomersWithOrderCounts(): Promise<any[]> {
     const allCustomers = await sheetsClient.getAll("Customers");
@@ -704,6 +728,10 @@ export const storage = {
     const rows = await sheetsClient.findBy("Tastings", "customerPhone", phone.replace(/\s/g, ""));
     return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   },
+  async getTastingsByCustomerId(customerId: number): Promise<any[]> {
+    const rows = await sheetsClient.findBy("Tastings", "customerId", customerId);
+    return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  },
   async getTasting(id: number): Promise<any | undefined> {
     return sheetsClient.getById("Tastings", id);
   },
@@ -720,6 +748,9 @@ export const storage = {
   async getTastingCreditsByPhone(phone: string): Promise<any[]> {
     return sheetsClient.findBy("TastingCredits", "customerPhone", phone.replace(/\s/g, ""));
   },
+  async getTastingCreditsByCustomerId(customerId: number): Promise<any[]> {
+    return sheetsClient.findBy("TastingCredits", "customerId", customerId);
+  },
   async createTastingCredit(data: any): Promise<any> {
     return sheetsClient.append("TastingCredits", data);
   },
@@ -734,6 +765,10 @@ export const storage = {
   },
   async getQuotationsByPhone(phone: string): Promise<any[]> {
     const rows = await sheetsClient.findBy("Quotations", "customerPhone", phone.replace(/\s/g, ""));
+    return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  },
+  async getQuotationsByCustomerId(customerId: number): Promise<any[]> {
+    const rows = await sheetsClient.findBy("Quotations", "customerId", customerId);
     return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   },
   async getQuotation(id: number): Promise<any | undefined> {
@@ -753,6 +788,9 @@ export const storage = {
   },
   async getRefundsByPhone(phone: string): Promise<any[]> {
     return sheetsClient.findBy("Refunds", "customerPhone", phone.replace(/\s/g, ""));
+  },
+  async getRefundsByCustomerId(customerId: number): Promise<any[]> {
+    return sheetsClient.findBy("Refunds", "customerId", customerId);
   },
   async getRefund(id: number): Promise<any | undefined> {
     return sheetsClient.getById("Refunds", id);
@@ -818,6 +856,14 @@ export const storage = {
       .filter(r => r.customerPhone === normalized)
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   },
+  async getDishReviewsByCustomerId(customerId: number): Promise<any[]> {
+    const rows = await sheetsClient.findBy("DishReviews", "customerId", customerId);
+    return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  },
+  async getReviewsByCustomerId(customerId: number): Promise<any[]> {
+    const rows = await sheetsClient.findBy("Reviews", "customerId", customerId);
+    return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  },
   async getDishRatingSummary(): Promise<{ dishName: string; count: number; averageRating: number }[]> {
     const rows = await sheetsClient.getAll("DishReviews");
     const summary = new Map<string, { total: number; count: number }>();
@@ -846,6 +892,9 @@ export const storage = {
   async getAddressesByPhone(phone: string): Promise<any[]> {
     return sheetsClient.findBy("Addresses", "customerPhone", phone.replace(/\s/g, ""));
   },
+  async getAddressesByCustomerId(customerId: number): Promise<any[]> {
+    return sheetsClient.findBy("Addresses", "customerId", customerId);
+  },
   async createAddress(data: any): Promise<any> {
     return sheetsClient.append("Addresses", data);
   },
@@ -864,6 +913,11 @@ export const storage = {
       : rows;
     return filtered.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   },
+  async getNotificationsByCustomerId(customerId: number): Promise<any[]> {
+    const rows = await sheetsClient.getAll("Notifications");
+    const filtered = rows.filter(n => n.audience === "all" || n.customerId === customerId);
+    return filtered.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  },
   async createNotification(data: any): Promise<any> {
     return sheetsClient.append("Notifications", data);
   },
@@ -879,6 +933,10 @@ export const storage = {
     const rows = phone
       ? await sheetsClient.findBy("SupportTickets", "customerPhone", phone.replace(/\s/g, ""))
       : await sheetsClient.getAll("SupportTickets");
+    return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  },
+  async getSupportTicketsByCustomerId(customerId: number): Promise<any[]> {
+    const rows = await sheetsClient.findBy("SupportTickets", "customerId", customerId);
     return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   },
   async createSupportTicket(data: any): Promise<any> {

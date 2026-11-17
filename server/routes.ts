@@ -3,19 +3,32 @@ import { storage } from "./storage";
 import { isAdmin } from "./replit_integrations/auth";
 import { registerAdminBulkRoutes } from "./admin-bulk";
 import { validateImageUrls } from "./imageValidation";
+import { CustomerAuthError, getRequestCustomer, normalizePhone, publicCustomer } from "./customerAuth";
 import { insertTestimonialSchema, insertGalleryItemSchema, insertOrderStatusHistorySchema, insertDailyDishSchema, insertExtraMenuItemSchema, insertBannerSchema, insertPromoBannerSchema, insertSiteSettingSchema, insertComplimentaryDishSchema, insertCompanySchema, insertKitchenInventorySchema, insertKitchenOrderSchema, insertExpenseConfigSchema, insertLoyaltyAccountSchema, insertLiveEventSchema } from "../shared/schema";
 import { calculateMenuPricing, evaluateTastingCredit, applyCoupon, DEFAULT_TASTING_RULES } from "../shared/pricing";
 
 const isDev = process.env.NODE_ENV !== "production";
 function serverError(res: Response, e: any, message = "Internal server error") {
+  if (e instanceof CustomerAuthError) {
+    return res.status(e.status).json({ error: e.message, code: e.code });
+  }
   console.error(e);
   res.status(500).json({ error: isDev ? (e?.message ?? message) : message });
 }
 
 async function getAuthedCustomer(req: Request) {
-  const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith("Bearer ")) return null;
-  return storage.getCustomerByToken(authHeader.slice(7));
+  return getRequestCustomer(req);
+}
+
+function requireVerifiedEmail(customer: any, res: Response): boolean {
+  if (!customer.emailVerifiedAt) {
+    res.status(403).json({
+      error: "Please verify your email address before continuing. Check your inbox for the verification link.",
+      code: "EMAIL_UNVERIFIED",
+    });
+    return false;
+  }
+  return true;
 }
 
 function registerCrud(
@@ -156,108 +169,54 @@ export function registerRoutes(app: Express) {
   });
 
   app.get("/api/public/order-tracking/:id", async (req: Request, res: Response) => {
-    const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
-      return res.status(401).json({ error: "Authentication required" });
-    }
-    const tokenCustomer = await storage.getCustomerByToken(authHeader.slice(7));
-    if (!tokenCustomer) {
-      return res.status(401).json({ error: "Invalid or expired session" });
-    }
-    const order = await storage.getOrder(Number(req.params.id));
-    if (!order) return res.status(404).json({ error: "Not found" });
-    const normalizedOrderPhone = order.customerPhone?.replace(/\s/g, "") || "";
-    if (normalizedOrderPhone !== tokenCustomer.phone) {
-      return res.status(403).json({ error: "You can only track your own orders" });
-    }
-    const history = await storage.getOrderStatusHistory(order.id);
-    res.json({
-      orderId: order.id,
-      customerName: order.customerName,
-      eventDate: order.eventDate,
-      trackingStatus: order.trackingStatus,
-      status: order.status,
-      history,
-    });
-  });
-
-  app.post("/api/public/send-otp", async (req: Request, res: Response) => {
     try {
-      const { phone } = req.body;
-      if (!phone || typeof phone !== "string") {
-        return res.status(400).json({ error: "Phone number is required" });
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      const order = await storage.getOrder(Number(req.params.id));
+      if (!order) return res.status(404).json({ error: "Not found" });
+      if (order.customerId !== customer.id) {
+        return res.status(403).json({ error: "You can only track your own orders" });
       }
-      const normalized = phone.replace(/\s/g, "");
-      if (!/^\d{10,15}$/.test(normalized)) {
-        return res.status(400).json({ error: "Invalid phone number format" });
-      }
-      const recentCount = await storage.getRecentOtpCount(normalized);
-      if (recentCount >= 5) {
-        return res.status(429).json({ error: "Too many OTP requests. Please try again later." });
-      }
-      const { otpCode } = await storage.createOtp(normalized);
-      console.log(`[OTP] Code for ${normalized}: ${otpCode}`);
-      const isDev = process.env.NODE_ENV !== "production";
+      const history = await storage.getOrderStatusHistory(order.id);
       res.json({
-        success: true,
-        message: "OTP sent successfully",
-        ...(isDev && { debug_otp: otpCode }),
+        orderId: order.id,
+        customerName: order.customerName,
+        eventDate: order.eventDate,
+        trackingStatus: order.trackingStatus,
+        status: order.status,
+        history,
       });
-    } catch (e: any) {
-      serverError(res, e);
-    }
+    } catch (e) { serverError(res, e); }
   });
 
-  app.post("/api/public/verify-otp", async (req: Request, res: Response) => {
-    try {
-      const { phone, otp } = req.body;
-      if (!phone || !otp) {
-        return res.status(400).json({ error: "Phone and OTP are required" });
-      }
-      const normalized = phone.replace(/\s/g, "");
-      const valid = await storage.verifyOtp(normalized, otp);
-      if (!valid) {
-        await storage.incrementOtpAttempts(normalized);
-        return res.status(401).json({ error: "Invalid or expired OTP" });
-      }
-      let customer = await storage.getCustomerByPhone(normalized);
-      if (!customer) {
-        customer = await storage.getOrCreateCustomer(normalized, "Customer");
-      }
-      const token = await storage.createCustomerToken(normalized);
-      res.json({ success: true, token, customer });
-    } catch (e: any) {
-      serverError(res, e);
-    }
+  // Phone/OTP login is intentionally disabled: customers sign in with Firebase
+  // (Google or email/password). Re-enable only with a real SMS provider.
+  app.post("/api/public/send-otp", (_req: Request, res: Response) => {
+    res.status(503).json({ error: "Phone login is currently unavailable. Please sign in with Google or email." });
+  });
+
+  app.post("/api/public/verify-otp", (_req: Request, res: Response) => {
+    res.status(503).json({ error: "Phone login is currently unavailable. Please sign in with Google or email." });
   });
 
   app.get("/api/public/customer-me", async (req: Request, res: Response) => {
     try {
-      const authHeader = req.headers.authorization;
-      if (!authHeader || !authHeader.startsWith("Bearer ")) {
-        return res.status(401).json({ error: "Not authenticated" });
-      }
-      const token = authHeader.slice(7);
-      const customer = await storage.getCustomerByToken(token);
-      if (!customer) {
-        return res.status(401).json({ error: "Invalid or expired session" });
-      }
-      res.json(customer);
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Invalid or expired session" });
+      res.json(publicCustomer(customer));
     } catch (e: any) {
       serverError(res, e);
     }
   });
 
-  app.post("/api/public/customer-logout", async (req: Request, res: Response) => {
-    try {
-      const authHeader = req.headers.authorization;
-      if (authHeader && authHeader.startsWith("Bearer ")) {
-        await storage.deleteCustomerToken(authHeader.slice(7));
-      }
-      res.json({ success: true });
-    } catch (e: any) {
-      serverError(res, e);
-    }
+  // Firebase sessions are ended in the browser. This endpoint exists so older
+  // clients get a clean response instead of a 404.
+  app.post("/api/public/customer-logout", (_req: Request, res: Response) => {
+    res.json({ success: true });
+  });
+
+  app.get("/api/public/auth-status", (_req: Request, res: Response) => {
+    res.json({ configured: Boolean(process.env.FIREBASE_PROJECT_ID && process.env.FIREBASE_CLIENT_EMAIL && process.env.FIREBASE_PRIVATE_KEY) });
   });
 
   // ── Customer account: addresses ─────────────────────────────────────────
@@ -265,28 +224,29 @@ export function registerRoutes(app: Express) {
     try {
       const customer = await getAuthedCustomer(req);
       if (!customer) return res.status(401).json({ error: "Authentication required" });
+      const cid = customer.id;
       const [addresses, orders, tastings, quotations, refunds, credits, reviews, dishReviews, notifications, coupons, tickets] = await Promise.all([
-        storage.getAddressesByPhone(customer.phone),
-        storage.getCustomerOrders(customer.phone),
-        storage.getTastingsByPhone(customer.phone),
-        storage.getQuotationsByPhone(customer.phone),
-        storage.getRefundsByPhone(customer.phone),
-        storage.getTastingCreditsByPhone(customer.phone),
-        storage.getReviews(),
-        storage.getDishReviewsByPhone(customer.phone),
-        storage.getNotifications(customer.phone),
+        storage.getAddressesByCustomerId(cid),
+        storage.getOrdersByCustomerId(cid),
+        storage.getTastingsByCustomerId(cid),
+        storage.getQuotationsByCustomerId(cid),
+        storage.getRefundsByCustomerId(cid),
+        storage.getTastingCreditsByCustomerId(cid),
+        storage.getReviewsByCustomerId(cid),
+        storage.getDishReviewsByCustomerId(cid),
+        storage.getNotificationsByCustomerId(cid),
         storage.getActiveCoupons(),
-        storage.getSupportTickets(customer.phone),
+        storage.getSupportTicketsByCustomerId(cid),
       ]);
       res.json({
-        customer,
+        customer: publicCustomer(customer),
         addresses,
         orders,
         tastings,
         quotations,
         refunds,
         credits,
-        reviews: reviews.filter(r => r.customerPhone === customer.phone),
+        reviews,
         dishReviews,
         notifications,
         coupons,
@@ -295,11 +255,39 @@ export function registerRoutes(app: Express) {
     } catch (e) { serverError(res, e); }
   });
 
+  app.patch("/api/public/me/profile", async (req, res) => {
+    try {
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      const patch: any = {};
+      if (typeof req.body.name === "string" && req.body.name.trim()) {
+        patch.name = req.body.name.trim().slice(0, 200);
+      }
+      if (req.body.phone !== undefined) {
+        const phone = normalizePhone(req.body.phone);
+        if (phone && phone.length < 10) {
+          return res.status(400).json({ error: "Enter a valid phone number" });
+        }
+        if (phone) {
+          const owner = await storage.getCustomerByPhone(phone);
+          if (owner && owner.id !== customer.id) {
+            return res.status(409).json({ error: "That phone number is already registered to another account" });
+          }
+        }
+        patch.phone = phone;
+      }
+      if (Object.keys(patch).length === 0) return res.json(publicCustomer(customer));
+      patch.updatedAt = new Date();
+      const updated = await storage.updateCustomer(customer.id, patch);
+      res.json(publicCustomer(updated));
+    } catch (e) { serverError(res, e); }
+  });
+
   app.get("/api/public/me/addresses", async (req, res) => {
     try {
       const customer = await getAuthedCustomer(req);
       if (!customer) return res.status(401).json({ error: "Authentication required" });
-      res.json(await storage.getAddressesByPhone(customer.phone));
+      res.json(await storage.getAddressesByCustomerId(customer.id));
     } catch (e) { serverError(res, e); }
   });
 
@@ -308,7 +296,9 @@ export function registerRoutes(app: Express) {
       const customer = await getAuthedCustomer(req);
       if (!customer) return res.status(401).json({ error: "Authentication required" });
       if (!req.body.line1) return res.status(400).json({ error: "Address line 1 is required" });
-      const address = await storage.createAddress({ ...req.body, customerPhone: customer.phone });
+      const phone = customer.phone || normalizePhone(req.body.customerPhone);
+      if (!phone) return res.status(400).json({ error: "Add a phone number to your profile before saving an address" });
+      const address = await storage.createAddress({ ...req.body, customerId: customer.id, customerPhone: phone });
       res.status(201).json(address);
     } catch (e) { serverError(res, e); }
   });
@@ -317,9 +307,9 @@ export function registerRoutes(app: Express) {
     try {
       const customer = await getAuthedCustomer(req);
       if (!customer) return res.status(401).json({ error: "Authentication required" });
-      const existing = (await storage.getAddressesByPhone(customer.phone)).find(a => String(a.id) === req.params.id);
+      const existing = (await storage.getAddressesByCustomerId(customer.id)).find(a => String(a.id) === req.params.id);
       if (!existing) return res.status(404).json({ error: "Address not found" });
-      res.json(await storage.updateAddress(existing.id, { ...req.body, customerPhone: customer.phone }));
+      res.json(await storage.updateAddress(existing.id, { ...req.body, customerId: customer.id, customerPhone: existing.customerPhone }));
     } catch (e) { serverError(res, e); }
   });
 
@@ -327,7 +317,7 @@ export function registerRoutes(app: Express) {
     try {
       const customer = await getAuthedCustomer(req);
       if (!customer) return res.status(401).json({ error: "Authentication required" });
-      const existing = (await storage.getAddressesByPhone(customer.phone)).find(a => String(a.id) === req.params.id);
+      const existing = (await storage.getAddressesByCustomerId(customer.id)).find(a => String(a.id) === req.params.id);
       if (!existing) return res.status(404).json({ error: "Address not found" });
       await storage.deleteAddress(existing.id);
       res.status(204).end();
@@ -339,7 +329,7 @@ export function registerRoutes(app: Express) {
     try {
       const customer = await getAuthedCustomer(req);
       if (!customer) return res.status(401).json({ error: "Authentication required" });
-      res.json(await storage.getTastingsByPhone(customer.phone));
+      res.json(await storage.getTastingsByCustomerId(customer.id));
     } catch (e) { serverError(res, e); }
   });
 
@@ -347,6 +337,7 @@ export function registerRoutes(app: Express) {
     try {
       const customer = await getAuthedCustomer(req);
       if (!customer) return res.status(401).json({ error: "Authentication required" });
+      if (!requireVerifiedEmail(customer, res)) return;
       const { eventType, tentativeEventDate, guestCount, tastingDate, deliveryMode, address, dishes } = req.body;
       if (!eventType || !tastingDate) return res.status(400).json({ error: "Event type and tasting date are required" });
       if (!Array.isArray(dishes) || dishes.length === 0) return res.status(400).json({ error: "Select at least one dish for tasting" });
@@ -354,9 +345,10 @@ export function registerRoutes(app: Express) {
       if (deliveryMode === "delivery" && !address) return res.status(400).json({ error: "Delivery address is required" });
       const fee = DEFAULT_TASTING_RULES.tastingFee;
       const tasting = await storage.createTasting({
-        customerPhone: customer.phone,
-        customerName: req.body.customerName || customer.name || "Customer",
-        customerEmail: req.body.customerEmail || customer.email || "",
+        customerId: customer.id,
+        customerPhone: customer.phone || normalizePhone(req.body.customerPhone) || "",
+        customerName: customer.name || "Customer",
+        customerEmail: customer.email || "",
         eventType,
         tentativeEventDate: tentativeEventDate || "",
         guestCount: Number(guestCount) || 10,
@@ -369,7 +361,7 @@ export function registerRoutes(app: Express) {
         status: "requested",
       });
       await storage.createNotification({
-        audience: "customer", customerPhone: customer.phone,
+        audience: "customer", customerId: customer.id, customerPhone: customer.phone,
         title: "Tasting request received",
         message: `Your tasting on ${tastingDate} is pending payment of ₹${fee}.`,
         channel: "in-app", isRead: false,
@@ -386,7 +378,7 @@ export function registerRoutes(app: Express) {
       const customer = await getAuthedCustomer(req);
       if (!customer) return res.status(401).json({ error: "Authentication required" });
       const tasting = await storage.getTasting(Number(req.params.id));
-      if (!tasting || tasting.customerPhone !== customer.phone) return res.status(404).json({ error: "Tasting not found" });
+      if (!tasting || tasting.customerId !== customer.id) return res.status(404).json({ error: "Tasting not found" });
       if (tasting.paymentStatus === "paid") return res.json(tasting);
       await storage.createPayment({
         orderId: null,
@@ -397,7 +389,7 @@ export function registerRoutes(app: Express) {
       }).catch(() => {});
       const updated = await storage.updateTasting(tasting.id, { paymentStatus: "paid", status: "confirmed" });
       await storage.createNotification({
-        audience: "customer", customerPhone: customer.phone,
+        audience: "customer", customerId: customer.id, customerPhone: customer.phone,
         title: "Tasting payment received",
         message: `Your tasting on ${tasting.tastingDate} is confirmed. Our kitchen will prepare your selected dishes.`,
         channel: "in-app", isRead: false,
@@ -411,7 +403,7 @@ export function registerRoutes(app: Express) {
       const customer = await getAuthedCustomer(req);
       if (!customer) return res.status(401).json({ error: "Authentication required" });
       const tasting = await storage.getTasting(Number(req.params.id));
-      if (!tasting || tasting.customerPhone !== customer.phone) return res.status(404).json({ error: "Tasting not found" });
+      if (!tasting || tasting.customerId !== customer.id) return res.status(404).json({ error: "Tasting not found" });
       const rating = Number(req.body.rating);
       if (!rating || rating < 1 || rating > 5) return res.status(400).json({ error: "Rating must be between 1 and 5" });
       const updated = await storage.updateTasting(tasting.id, {
@@ -428,7 +420,7 @@ export function registerRoutes(app: Express) {
     try {
       const customer = await getAuthedCustomer(req);
       if (!customer) return res.status(401).json({ error: "Authentication required" });
-      res.json(await storage.getQuotationsByPhone(customer.phone));
+      res.json(await storage.getQuotationsByCustomerId(customer.id));
     } catch (e) { serverError(res, e); }
   });
 
@@ -436,6 +428,7 @@ export function registerRoutes(app: Express) {
     try {
       const customer = await getAuthedCustomer(req);
       if (!customer) return res.status(401).json({ error: "Authentication required" });
+      if (!requireVerifiedEmail(customer, res)) return;
       const { items = [], guestCount = 10, eventDate, occasion, couponCode, notes, serviceCharge, deliveryFee } = req.body;
       if (!Array.isArray(items) || items.length === 0) return res.status(400).json({ error: "Select at least one dish" });
       const menuItems = await storage.getMenuItems(true);
@@ -473,9 +466,10 @@ export function registerRoutes(app: Express) {
       });
       const validUntil = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
       const quotation = await storage.createQuotation({
-        customerPhone: customer.phone,
-        customerName: req.body.customerName || customer.name || "Customer",
-        customerEmail: req.body.customerEmail || customer.email || "",
+        customerId: customer.id,
+        customerPhone: customer.phone || normalizePhone(req.body.customerPhone) || "",
+        customerName: customer.name || "Customer",
+        customerEmail: customer.email || "",
         eventDate: eventDate || "",
         guestCount: Number(guestCount) || 10,
         occasion: occasion || "",
@@ -492,7 +486,7 @@ export function registerRoutes(app: Express) {
         notes: notes || "",
       });
       await storage.createNotification({
-        audience: "customer", customerPhone: customer.phone,
+        audience: "customer", customerId: customer.id, customerPhone: customer.phone,
         title: "Quotation request submitted",
         message: `We received your quotation request. Your estimate is ₹${pricing.total.toLocaleString("en-IN")}.`,
         channel: "in-app", isRead: false,
@@ -506,7 +500,7 @@ export function registerRoutes(app: Express) {
       const customer = await getAuthedCustomer(req);
       if (!customer) return res.status(401).json({ error: "Authentication required" });
       const quotation = await storage.getQuotation(Number(req.params.id));
-      if (!quotation || quotation.customerPhone !== customer.phone) return res.status(404).json({ error: "Quotation not found" });
+      if (!quotation || quotation.customerId !== customer.id) return res.status(404).json({ error: "Quotation not found" });
       if (!["approved", "sent"].includes(quotation.status)) return res.status(400).json({ error: "Quotation is not ready for acceptance" });
       res.json(await storage.updateQuotation(quotation.id, { status: "accepted" }));
     } catch (e) { serverError(res, e); }
@@ -534,8 +528,9 @@ export function registerRoutes(app: Express) {
       const rating = Number(req.body.rating) || 5;
       if (rating < 1 || rating > 5) return res.status(400).json({ error: "Rating must be between 1 and 5" });
       const review = await storage.createReview({
-        customerPhone: customer.phone,
-        customerName: req.body.customerName || customer.name || "Customer",
+        customerId: customer.id,
+        customerPhone: null,
+        customerName: customer.name || "Customer",
         orderId: req.body.orderId || null,
         rating,
         foodRating: Number(req.body.foodRating) || rating,
@@ -547,8 +542,20 @@ export function registerRoutes(app: Express) {
     } catch (e) { serverError(res, e); }
   });
 
+  // Public review feeds must never expose personal contact details.
   app.get("/api/public/reviews", async (_req, res) => {
-    try { res.json(await storage.getReviews(true)); } catch (e) { serverError(res, e); }
+    try {
+      const rows = await storage.getReviews(true);
+      res.json(rows.map((r: any) => ({
+        id: r.id,
+        customerName: r.customerName,
+        rating: r.rating,
+        foodRating: r.foodRating,
+        serviceRating: r.serviceRating,
+        comment: r.comment,
+        createdAt: r.createdAt,
+      })));
+    } catch (e) { serverError(res, e); }
   });
 
   // ── Per-dish reviews ──────────────────────────────────────────────────
@@ -556,7 +563,16 @@ export function registerRoutes(app: Express) {
     try {
       const rows = await storage.getDishReviews(true);
       const dish = typeof req.query.dish === "string" ? req.query.dish : "";
-      res.json(dish ? rows.filter(r => r.dishName === dish) : rows);
+      const safe = (dish ? rows.filter(r => r.dishName === dish) : rows).map((r: any) => ({
+        id: r.id,
+        dishName: r.dishName,
+        dishCategory: r.dishCategory,
+        customerName: r.customerName,
+        rating: r.rating,
+        comment: r.comment,
+        createdAt: r.createdAt,
+      }));
+      res.json(safe);
     } catch (e) { serverError(res, e); }
   });
 
@@ -575,8 +591,9 @@ export function registerRoutes(app: Express) {
         return res.status(400).json({ error: "Rating must be between 1 and 5" });
       }
       const review = await storage.createDishReview({
-        customerPhone: customer.phone,
-        customerName: req.body.customerName || customer.name || "Customer",
+        customerId: customer.id,
+        customerPhone: null,
+        customerName: customer.name || "Customer",
         orderId: req.body.orderId ? Number(req.body.orderId) : null,
         dishName,
         dishCategory: req.body.dishCategory || null,

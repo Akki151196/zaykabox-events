@@ -56,6 +56,7 @@ export const packageComplimentaryDishes = pgTable("package_complimentary_dishes"
 
 export const orders = pgTable("orders", {
   id: serial("id").primaryKey(),
+  customerId: integer("customer_id").references(() => customers.id),
   packageId: integer("package_id").references(() => packages.id),
   cityId: integer("city_id").references(() => cities.id),
   customerName: varchar("customer_name", { length: 200 }).notNull(),
@@ -204,11 +205,16 @@ export const customerTokens = pgTable("customer_tokens", {
 
 export const customers = pgTable("customers", {
   id: serial("id").primaryKey(),
+  firebaseUid: varchar("firebase_uid", { length: 128 }).unique(),
   name: varchar("name", { length: 200 }).notNull(),
-  phone: varchar("phone", { length: 20 }).notNull().unique(),
-  email: varchar("email", { length: 200 }),
+  phone: varchar("phone", { length: 20 }).unique(),
+  email: varchar("email", { length: 200 }).unique(),
+  photoUrl: text("photo_url"),
   address: text("address"),
+  emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
+  status: varchar("status", { length: 20 }).notNull().default("active"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 // Feature 1: Corporate Companies
@@ -344,6 +350,7 @@ export const menuItems = pgTable("menu_items", {
 // ── Taste-first booking ───────────────────────────────────────────────────
 export const tastings = pgTable("tastings", {
   id: serial("id").primaryKey(),
+  customerId: integer("customer_id").references(() => customers.id),
   customerPhone: varchar("customer_phone", { length: 20 }).notNull(),
   customerName: varchar("customer_name", { length: 200 }).notNull(),
   customerEmail: varchar("customer_email", { length: 200 }),
@@ -367,6 +374,7 @@ export const tastings = pgTable("tastings", {
 
 export const tastingCredits = pgTable("tasting_credits", {
   id: serial("id").primaryKey(),
+  customerId: integer("customer_id").references(() => customers.id),
   customerPhone: varchar("customer_phone", { length: 20 }).notNull(),
   tastingId: integer("tasting_id").references(() => tastings.id),
   amount: integer("amount").notNull().default(0),
@@ -379,6 +387,7 @@ export const tastingCredits = pgTable("tasting_credits", {
 // ── Quotations ────────────────────────────────────────────────────────────
 export const quotations = pgTable("quotations", {
   id: serial("id").primaryKey(),
+  customerId: integer("customer_id").references(() => customers.id),
   customerPhone: varchar("customer_phone", { length: 20 }).notNull(),
   customerName: varchar("customer_name", { length: 200 }).notNull(),
   customerEmail: varchar("customer_email", { length: 200 }),
@@ -401,6 +410,7 @@ export const quotations = pgTable("quotations", {
 
 export const refunds = pgTable("refunds", {
   id: serial("id").primaryKey(),
+  customerId: integer("customer_id").references(() => customers.id),
   orderId: integer("order_id"),
   paymentId: integer("payment_id"),
   customerPhone: varchar("customer_phone", { length: 20 }),
@@ -430,6 +440,7 @@ export const coupons = pgTable("coupons", {
 
 export const reviews = pgTable("reviews", {
   id: serial("id").primaryKey(),
+  customerId: integer("customer_id").references(() => customers.id),
   customerPhone: varchar("customer_phone", { length: 20 }),
   customerName: varchar("customer_name", { length: 200 }),
   orderId: integer("order_id"),
@@ -443,6 +454,7 @@ export const reviews = pgTable("reviews", {
 
 export const dishReviews = pgTable("dish_reviews", {
   id: serial("id").primaryKey(),
+  customerId: integer("customer_id").references(() => customers.id),
   customerPhone: varchar("customer_phone", { length: 20 }),
   customerName: varchar("customer_name", { length: 200 }),
   orderId: integer("order_id"),
@@ -460,6 +472,7 @@ export const dishReviews = pgTable("dish_reviews", {
 
 export const addresses = pgTable("addresses", {
   id: serial("id").primaryKey(),
+  customerId: integer("customer_id").references(() => customers.id),
   customerPhone: varchar("customer_phone", { length: 20 }).notNull(),
   label: varchar("label", { length: 50 }).notNull().default("Home"),
   line1: text("line1").notNull(),
@@ -472,6 +485,7 @@ export const addresses = pgTable("addresses", {
 
 export const notifications = pgTable("notifications", {
   id: serial("id").primaryKey(),
+  customerId: integer("customer_id").references(() => customers.id),
   audience: varchar("audience", { length: 20 }).notNull().default("customer"),
   customerPhone: varchar("customer_phone", { length: 20 }),
   title: varchar("title", { length: 200 }).notNull(),
@@ -483,6 +497,7 @@ export const notifications = pgTable("notifications", {
 
 export const supportTickets = pgTable("support_tickets", {
   id: serial("id").primaryKey(),
+  customerId: integer("customer_id").references(() => customers.id),
   customerPhone: varchar("customer_phone", { length: 20 }),
   orderId: integer("order_id"),
   subject: varchar("subject", { length: 200 }).notNull(),
