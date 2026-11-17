@@ -21,7 +21,7 @@ if (!connectionString) {
   );
 }
 
-const pool = new pg.Pool({
+export const pool = new pg.Pool({
   connectionString,
   ssl: { rejectUnauthorized: false },
   max: 5,

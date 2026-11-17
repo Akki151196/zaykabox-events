@@ -1,28 +1,36 @@
 /**
  * uploadRoute.ts
  *
- * Admin image upload endpoint backed by PostgreSQL.
+ * Admin image upload endpoint. Files are stored in Cloudflare R2 when the R2
+ * environment variables are configured; otherwise they fall back to Postgres
+ * (base64) so local development keeps working.
  *
- * Why the database instead of the local filesystem:
- *  - Serverless platforms (Vercel) have a read-only, ephemeral filesystem, so
- *    files written to public/uploads disappear and can crash the function.
- *  - Uploaded images are small (2 MB cap) and few, so storing them in Postgres
- *    keeps admin image management working on every host with no extra service.
+ * URLs are stable: `/api/uploads/<id>` redirects to the public R2 object (or
+ * streams from Postgres for legacy rows), so links saved before the R2
+ * migration continue to work.
  *
  * Security:
  *  - isAdmin middleware: only authenticated admins can upload.
  *  - MIME allowlist + extension allowlist: rejects non-image content types.
  *  - 2 MB hard size cap enforced by multer before the file is persisted.
- *  - Files are served with an immutable cache header and their stored MIME type.
  */
 
 import type { Express, Request, Response } from "express";
+import { Readable } from "stream";
 import multer from "multer";
 import path from "path";
 import { eq } from "drizzle-orm";
 import { db } from "./db";
 import { uploadedFiles } from "../shared/schema";
 import { isAdmin } from "./replit_integrations/auth";
+import {
+  buildObjectKey,
+  getObject,
+  isR2Configured,
+  presignUpload,
+  publicUrlFor,
+  putObject,
+} from "./r2";
 
 const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const ALLOWED_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".webp"]);
@@ -40,12 +48,23 @@ const upload = multer({
   },
 });
 
+function normalizeFilename(originalName: string | undefined): string {
+  const rawExt = path.extname(originalName || "").toLowerCase();
+  const ext = ALLOWED_EXTENSIONS.has(rawExt) ? rawExt : ".jpg";
+  const baseName =
+    path
+      .basename(originalName || "image", rawExt)
+      .replace(/[^a-zA-Z0-9_-]+/g, "-")
+      .slice(0, 80) || "image";
+  return `${baseName}${ext}`;
+}
+
 export function registerUploadRoutes(app: Express): void {
   /**
    * POST /api/uploads/file
    *
    * Accepts: multipart/form-data with a single field named "file".
-   * Returns: { url: "/api/uploads/<id>", id }
+   * Returns: { url, id, storage }
    */
   app.post(
     "/api/uploads/file",
@@ -70,25 +89,40 @@ export function registerUploadRoutes(app: Express): void {
           return res.status(400).json({ error: "No file provided" });
         }
 
-        const rawExt = path.extname(req.file.originalname || "").toLowerCase();
-        const ext = ALLOWED_EXTENSIONS.has(rawExt) ? rawExt : ".jpg";
-        const baseName = path
-          .basename(req.file.originalname || "image", rawExt)
-          .replace(/[^a-zA-Z0-9_-]+/g, "-")
-          .slice(0, 80) || "image";
+        const filename = normalizeFilename(req.file.originalname);
+        const mimeType = req.file.mimetype;
+
+        if (isR2Configured()) {
+          const key = buildObjectKey(filename);
+          const { url } = await putObject(key, req.file.buffer, mimeType);
+          const [row] = await db
+            .insert(uploadedFiles)
+            .values({
+              filename,
+              mimeType,
+              size: req.file.size,
+              data: "",
+              r2Key: key,
+              publicUrl: url,
+            })
+            .returning({ id: uploadedFiles.id });
+
+          console.log(`[upload] stored ${filename} in R2 as file #${row.id}`);
+          return res.status(201).json({ url, id: row.id, storage: "r2" });
+        }
 
         const [row] = await db
           .insert(uploadedFiles)
           .values({
-            filename: `${baseName}${ext}`,
-            mimeType: req.file.mimetype,
+            filename,
+            mimeType,
             size: req.file.size,
             data: req.file.buffer.toString("base64"),
           })
           .returning({ id: uploadedFiles.id });
 
-        console.log(`[upload] stored ${req.file.originalname} as file #${row.id}`);
-        res.status(201).json({ url: `/api/uploads/${row.id}`, id: row.id });
+        console.log(`[upload] stored ${filename} in Postgres as file #${row.id}`);
+        res.status(201).json({ url: `/api/uploads/${row.id}`, id: row.id, storage: "database" });
       } catch (e: any) {
         console.error("Upload failed:", e);
         res.status(500).json({ error: "Upload failed. Please try again." });
@@ -99,8 +133,8 @@ export function registerUploadRoutes(app: Express): void {
   /**
    * GET /api/uploads/:id
    *
-   * Serves an uploaded image. The URL is stable and cacheable, so admin-managed
-   * content keeps working across deploys and cold starts.
+   * Stable image URL. Redirects to R2 for migrated/new files, streams from R2
+   * if no public URL is configured, and falls back to the legacy base64 column.
    */
   app.get("/api/uploads/:id", async (req: Request, res: Response) => {
     try {
@@ -117,6 +151,23 @@ export function registerUploadRoutes(app: Express): void {
 
       if (!row) return res.status(404).json({ error: "Not found" });
 
+      if (row.publicUrl) {
+        return res
+          .status(302)
+          .set("Cache-Control", "public, max-age=31536000, immutable")
+          .redirect(row.publicUrl);
+      }
+
+      if (row.r2Key) {
+        const object = await getObject(row.r2Key);
+        res.set("Cache-Control", "public, max-age=31536000, immutable");
+        if (object.ContentType) res.set("Content-Type", object.ContentType);
+        if (object.ContentLength) res.set("Content-Length", String(object.ContentLength));
+        return (object.Body as Readable).pipe(res);
+      }
+
+      if (!row.data) return res.status(404).json({ error: "Not found" });
+
       res
         .status(200)
         .set("Content-Type", row.mimeType)
@@ -129,13 +180,46 @@ export function registerUploadRoutes(app: Express): void {
   });
 
   /**
-   * Legacy endpoint: object storage is not configured. Point clients at the
-   * database-backed upload route instead of returning an opaque 500.
+   * POST /api/uploads/request-url
+   *
+   * Returns a short-lived presigned PUT URL so an admin browser can upload
+   * directly to R2 without routing the body through the serverless function.
    */
-  app.post("/api/uploads/request-url", (_req: Request, res: Response) => {
-    res.status(503).json({
-      error:
-        "Object Storage is not configured. Use POST /api/uploads/file with multipart/form-data instead.",
-    });
+  app.post("/api/uploads/request-url", isAdmin, async (req: Request, res: Response) => {
+    if (!isR2Configured()) {
+      return res.status(503).json({
+        error:
+          "Object storage is not configured. Use POST /api/uploads/file with multipart/form-data instead.",
+      });
+    }
+
+    try {
+      const { name, size, contentType } = req.body || {};
+      if (!name || typeof name !== "string") {
+        return res.status(400).json({ error: "Missing required field: name" });
+      }
+      if (!ALLOWED_MIME_TYPES.has(String(contentType))) {
+        return res.status(400).json({ error: "Only JPG, PNG, and WebP images are allowed" });
+      }
+      if (size !== undefined && (Number(size) <= 0 || Number(size) > MAX_SIZE_BYTES)) {
+        return res.status(400).json({ error: "File size must be under 2MB" });
+      }
+
+      const filename = normalizeFilename(name);
+      const key = buildObjectKey(filename);
+      const uploadURL = await presignUpload(key, String(contentType));
+      const publicUrl = publicUrlFor(key);
+
+      res.json({
+        uploadURL,
+        key,
+        objectPath: publicUrl,
+        publicUrl,
+        metadata: { name: filename, size, contentType },
+      });
+    } catch (error) {
+      console.error("Error generating upload URL:", error);
+      res.status(500).json({ error: "Failed to generate upload URL" });
+    }
   });
 }

@@ -592,6 +592,8 @@ export const uploadedFiles = pgTable("uploaded_files", {
   mimeType: varchar("mime_type", { length: 100 }).notNull(),
   size: integer("size").notNull().default(0),
   data: text("data").notNull(),
+  r2Key: varchar("r2_key", { length: 512 }),
+  publicUrl: text("public_url"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
