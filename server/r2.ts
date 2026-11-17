@@ -22,14 +22,15 @@ const REQUIRED_VARS = [
   "CLOUDFLARE_R2_ACCESS_KEY_ID",
   "CLOUDFLARE_R2_SECRET_ACCESS_KEY",
   "R2_BUCKET_NAME",
-  "R2_PUBLIC_URL",
 ] as const;
+
+type RequiredVar = (typeof REQUIRED_VARS)[number];
 
 export function isR2Configured(): boolean {
   return REQUIRED_VARS.every((name) => Boolean(process.env[name]));
 }
 
-function env(name: (typeof REQUIRED_VARS)[number]): string {
+function env(name: RequiredVar): string {
   const value = process.env[name];
   if (!value) throw new Error(`${name} is not configured`);
   return value;
@@ -58,8 +59,25 @@ export function r2Bucket(): string {
   return env("R2_BUCKET_NAME");
 }
 
-function publicBase(): string {
-  return env("R2_PUBLIC_URL").replace(/\/+$/, "");
+/**
+ * Optional public base (custom domain or r2.dev). The S3 API endpoint is NOT a
+ * public host, so treat it as unset and let `/api/uploads/:id` stream instead.
+ */
+function publicBase(): string | null {
+  const raw = process.env.R2_PUBLIC_URL?.trim();
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== "https:") return null;
+    if (/\.r2\.cloudflarestorage\.com$/i.test(url.hostname)) return null;
+    return `${url.origin}${url.pathname.replace(/\/+$/, "")}`;
+  } catch {
+    return null;
+  }
+}
+
+export function hasPublicBase(): boolean {
+  return publicBase() !== null;
 }
 
 /** Stable, collision-free key; the original name is kept for readability. */
@@ -75,15 +93,18 @@ export function buildObjectKey(filename: string): string {
   return `uploads/${yyyy}/${mm}/${randomUUID()}-${safe}`;
 }
 
-export function publicUrlFor(key: string): string {
-  return `${publicBase()}/${key.replace(/^\/+/, "")}`;
+/** Public URL when a valid public base is configured, otherwise null. */
+export function publicUrlFor(key: string): string | null {
+  const base = publicBase();
+  if (!base) return null;
+  return `${base}/${key.replace(/^\/+/, "")}`;
 }
 
 export async function putObject(
   key: string,
   body: Buffer,
   contentType: string
-): Promise<{ key: string; url: string }> {
+): Promise<{ key: string; url: string | null }> {
   await getClient().send(
     new PutObjectCommand({
       Bucket: r2Bucket(),

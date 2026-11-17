@@ -108,7 +108,11 @@ export function registerUploadRoutes(app: Express): void {
             .returning({ id: uploadedFiles.id });
 
           console.log(`[upload] stored ${filename} in R2 as file #${row.id}`);
-          return res.status(201).json({ url, id: row.id, storage: "r2" });
+          return res.status(201).json({
+            url: url ?? `/api/uploads/${row.id}`,
+            id: row.id,
+            storage: "r2",
+          });
         }
 
         const [row] = await db
@@ -151,11 +155,13 @@ export function registerUploadRoutes(app: Express): void {
 
       if (!row) return res.status(404).json({ error: "Not found" });
 
-      if (row.publicUrl) {
+      const directUrl = row.publicUrl || (row.r2Key ? publicUrlFor(row.r2Key) : null);
+
+      if (directUrl) {
         return res
           .status(302)
           .set("Cache-Control", "public, max-age=31536000, immutable")
-          .redirect(row.publicUrl);
+          .redirect(directUrl);
       }
 
       if (row.r2Key) {

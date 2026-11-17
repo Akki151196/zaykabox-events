@@ -4353,8 +4353,7 @@ var REQUIRED_VARS = [
   "CLOUDFLARE_ACCOUNT_ID",
   "CLOUDFLARE_R2_ACCESS_KEY_ID",
   "CLOUDFLARE_R2_SECRET_ACCESS_KEY",
-  "R2_BUCKET_NAME",
-  "R2_PUBLIC_URL"
+  "R2_BUCKET_NAME"
 ];
 function isR2Configured() {
   return REQUIRED_VARS.every((name) => Boolean(process.env[name]));
@@ -4385,7 +4384,16 @@ function r2Bucket() {
   return env("R2_BUCKET_NAME");
 }
 function publicBase() {
-  return env("R2_PUBLIC_URL").replace(/\/+$/, "");
+  const raw = process.env.R2_PUBLIC_URL?.trim();
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== "https:") return null;
+    if (/\.r2\.cloudflarestorage\.com$/i.test(url.hostname)) return null;
+    return `${url.origin}${url.pathname.replace(/\/+$/, "")}`;
+  } catch {
+    return null;
+  }
 }
 function buildObjectKey(filename) {
   const now = /* @__PURE__ */ new Date();
@@ -4395,7 +4403,9 @@ function buildObjectKey(filename) {
   return `uploads/${yyyy}/${mm}/${(0, import_crypto4.randomUUID)()}-${safe}`;
 }
 function publicUrlFor(key) {
-  return `${publicBase()}/${key.replace(/^\/+/, "")}`;
+  const base = publicBase();
+  if (!base) return null;
+  return `${base}/${key.replace(/^\/+/, "")}`;
 }
 async function putObject(key, body, contentType) {
   await getClient().send(
@@ -4480,7 +4490,11 @@ function registerUploadRoutes(app) {
             publicUrl: url
           }).returning({ id: uploadedFiles.id });
           console.log(`[upload] stored ${filename} in R2 as file #${row2.id}`);
-          return res.status(201).json({ url, id: row2.id, storage: "r2" });
+          return res.status(201).json({
+            url: url ?? `/api/uploads/${row2.id}`,
+            id: row2.id,
+            storage: "r2"
+          });
         }
         const [row] = await db.insert(uploadedFiles).values({
           filename,
@@ -4504,8 +4518,9 @@ function registerUploadRoutes(app) {
       }
       const [row] = await db.select().from(uploadedFiles).where((0, import_drizzle_orm4.eq)(uploadedFiles.id, id)).limit(1);
       if (!row) return res.status(404).json({ error: "Not found" });
-      if (row.publicUrl) {
-        return res.status(302).set("Cache-Control", "public, max-age=31536000, immutable").redirect(row.publicUrl);
+      const directUrl = row.publicUrl || (row.r2Key ? publicUrlFor(row.r2Key) : null);
+      if (directUrl) {
+        return res.status(302).set("Cache-Control", "public, max-age=31536000, immutable").redirect(directUrl);
       }
       if (row.r2Key) {
         const object = await getObject(row.r2Key);
