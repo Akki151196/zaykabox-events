@@ -714,6 +714,8 @@ var init_schema = __esm({
       mimeType: (0, import_pg_core3.varchar)("mime_type", { length: 100 }).notNull(),
       size: (0, import_pg_core3.integer)("size").notNull().default(0),
       data: (0, import_pg_core3.text)("data").notNull(),
+      r2Key: (0, import_pg_core3.varchar)("r2_key", { length: 512 }),
+      publicUrl: (0, import_pg_core3.text)("public_url"),
       createdAt: (0, import_pg_core3.timestamp)("created_at").notNull().defaultNow()
     });
     insertKitchenSchema = (0, import_drizzle_zod.createInsertSchema)(kitchens).omit({ id: true, createdAt: true });
@@ -4342,6 +4344,85 @@ var import_path = __toESM(require("path"), 1);
 var import_drizzle_orm4 = require("drizzle-orm");
 init_db();
 init_schema();
+
+// server/r2.ts
+var import_client_s3 = require("@aws-sdk/client-s3");
+var import_s3_request_presigner = require("@aws-sdk/s3-request-presigner");
+var import_crypto4 = require("crypto");
+var REQUIRED_VARS = [
+  "CLOUDFLARE_ACCOUNT_ID",
+  "CLOUDFLARE_R2_ACCESS_KEY_ID",
+  "CLOUDFLARE_R2_SECRET_ACCESS_KEY",
+  "R2_BUCKET_NAME",
+  "R2_PUBLIC_URL"
+];
+function isR2Configured() {
+  return REQUIRED_VARS.every((name) => Boolean(process.env[name]));
+}
+function env(name) {
+  const value = process.env[name];
+  if (!value) throw new Error(`${name} is not configured`);
+  return value;
+}
+var client = null;
+function getClient() {
+  if (!isR2Configured()) {
+    throw new Error("Cloudflare R2 is not configured");
+  }
+  if (!client) {
+    client = new import_client_s3.S3Client({
+      region: "auto",
+      endpoint: `https://${env("CLOUDFLARE_ACCOUNT_ID")}.r2.cloudflarestorage.com`,
+      credentials: {
+        accessKeyId: env("CLOUDFLARE_R2_ACCESS_KEY_ID"),
+        secretAccessKey: env("CLOUDFLARE_R2_SECRET_ACCESS_KEY")
+      }
+    });
+  }
+  return client;
+}
+function r2Bucket() {
+  return env("R2_BUCKET_NAME");
+}
+function publicBase() {
+  return env("R2_PUBLIC_URL").replace(/\/+$/, "");
+}
+function buildObjectKey(filename) {
+  const now = /* @__PURE__ */ new Date();
+  const yyyy = now.getUTCFullYear();
+  const mm = String(now.getUTCMonth() + 1).padStart(2, "0");
+  const safe = String(filename || "image").replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/-+/g, "-").slice(-100).replace(/^-+/, "") || "image";
+  return `uploads/${yyyy}/${mm}/${(0, import_crypto4.randomUUID)()}-${safe}`;
+}
+function publicUrlFor(key) {
+  return `${publicBase()}/${key.replace(/^\/+/, "")}`;
+}
+async function putObject(key, body, contentType) {
+  await getClient().send(
+    new import_client_s3.PutObjectCommand({
+      Bucket: r2Bucket(),
+      Key: key,
+      Body: body,
+      ContentType: contentType,
+      CacheControl: "public, max-age=31536000, immutable"
+    })
+  );
+  return { key, url: publicUrlFor(key) };
+}
+async function getObject(key) {
+  return getClient().send(
+    new import_client_s3.GetObjectCommand({ Bucket: r2Bucket(), Key: key })
+  );
+}
+async function presignUpload(key, contentType, expiresIn = 600) {
+  return (0, import_s3_request_presigner.getSignedUrl)(
+    getClient(),
+    new import_client_s3.PutObjectCommand({ Bucket: r2Bucket(), Key: key, ContentType: contentType }),
+    { expiresIn }
+  );
+}
+
+// server/uploadRoute.ts
 var ALLOWED_MIME_TYPES = /* @__PURE__ */ new Set(["image/jpeg", "image/png", "image/webp"]);
 var ALLOWED_EXTENSIONS = /* @__PURE__ */ new Set([".jpg", ".jpeg", ".png", ".webp"]);
 var MAX_SIZE_BYTES = 2 * 1024 * 1024;
@@ -4356,6 +4437,12 @@ var upload = (0, import_multer.default)({
     }
   }
 });
+function normalizeFilename(originalName) {
+  const rawExt = import_path.default.extname(originalName || "").toLowerCase();
+  const ext = ALLOWED_EXTENSIONS.has(rawExt) ? rawExt : ".jpg";
+  const baseName = import_path.default.basename(originalName || "image", rawExt).replace(/[^a-zA-Z0-9_-]+/g, "-").slice(0, 80) || "image";
+  return `${baseName}${ext}`;
+}
 function registerUploadRoutes(app) {
   app.post(
     "/api/uploads/file",
@@ -4379,17 +4466,30 @@ function registerUploadRoutes(app) {
         if (!req.file) {
           return res.status(400).json({ error: "No file provided" });
         }
-        const rawExt = import_path.default.extname(req.file.originalname || "").toLowerCase();
-        const ext = ALLOWED_EXTENSIONS.has(rawExt) ? rawExt : ".jpg";
-        const baseName = import_path.default.basename(req.file.originalname || "image", rawExt).replace(/[^a-zA-Z0-9_-]+/g, "-").slice(0, 80) || "image";
+        const filename = normalizeFilename(req.file.originalname);
+        const mimeType = req.file.mimetype;
+        if (isR2Configured()) {
+          const key = buildObjectKey(filename);
+          const { url } = await putObject(key, req.file.buffer, mimeType);
+          const [row2] = await db.insert(uploadedFiles).values({
+            filename,
+            mimeType,
+            size: req.file.size,
+            data: "",
+            r2Key: key,
+            publicUrl: url
+          }).returning({ id: uploadedFiles.id });
+          console.log(`[upload] stored ${filename} in R2 as file #${row2.id}`);
+          return res.status(201).json({ url, id: row2.id, storage: "r2" });
+        }
         const [row] = await db.insert(uploadedFiles).values({
-          filename: `${baseName}${ext}`,
-          mimeType: req.file.mimetype,
+          filename,
+          mimeType,
           size: req.file.size,
           data: req.file.buffer.toString("base64")
         }).returning({ id: uploadedFiles.id });
-        console.log(`[upload] stored ${req.file.originalname} as file #${row.id}`);
-        res.status(201).json({ url: `/api/uploads/${row.id}`, id: row.id });
+        console.log(`[upload] stored ${filename} in Postgres as file #${row.id}`);
+        res.status(201).json({ url: `/api/uploads/${row.id}`, id: row.id, storage: "database" });
       } catch (e) {
         console.error("Upload failed:", e);
         res.status(500).json({ error: "Upload failed. Please try again." });
@@ -4404,23 +4504,62 @@ function registerUploadRoutes(app) {
       }
       const [row] = await db.select().from(uploadedFiles).where((0, import_drizzle_orm4.eq)(uploadedFiles.id, id)).limit(1);
       if (!row) return res.status(404).json({ error: "Not found" });
+      if (row.publicUrl) {
+        return res.status(302).set("Cache-Control", "public, max-age=31536000, immutable").redirect(row.publicUrl);
+      }
+      if (row.r2Key) {
+        const object = await getObject(row.r2Key);
+        res.set("Cache-Control", "public, max-age=31536000, immutable");
+        if (object.ContentType) res.set("Content-Type", object.ContentType);
+        if (object.ContentLength) res.set("Content-Length", String(object.ContentLength));
+        return object.Body.pipe(res);
+      }
+      if (!row.data) return res.status(404).json({ error: "Not found" });
       res.status(200).set("Content-Type", row.mimeType).set("Cache-Control", "public, max-age=31536000, immutable").send(Buffer.from(row.data, "base64"));
     } catch (e) {
       console.error("Upload fetch failed:", e);
       res.status(500).json({ error: "Could not load image" });
     }
   });
-  app.post("/api/uploads/request-url", (_req, res) => {
-    res.status(503).json({
-      error: "Object Storage is not configured. Use POST /api/uploads/file with multipart/form-data instead."
-    });
+  app.post("/api/uploads/request-url", isAdmin, async (req, res) => {
+    if (!isR2Configured()) {
+      return res.status(503).json({
+        error: "Object storage is not configured. Use POST /api/uploads/file with multipart/form-data instead."
+      });
+    }
+    try {
+      const { name, size, contentType } = req.body || {};
+      if (!name || typeof name !== "string") {
+        return res.status(400).json({ error: "Missing required field: name" });
+      }
+      if (!ALLOWED_MIME_TYPES.has(String(contentType))) {
+        return res.status(400).json({ error: "Only JPG, PNG, and WebP images are allowed" });
+      }
+      if (size !== void 0 && (Number(size) <= 0 || Number(size) > MAX_SIZE_BYTES)) {
+        return res.status(400).json({ error: "File size must be under 2MB" });
+      }
+      const filename = normalizeFilename(name);
+      const key = buildObjectKey(filename);
+      const uploadURL = await presignUpload(key, String(contentType));
+      const publicUrl = publicUrlFor(key);
+      res.json({
+        uploadURL,
+        key,
+        objectPath: publicUrl,
+        publicUrl,
+        metadata: { name: filename, size, contentType }
+      });
+    } catch (error) {
+      console.error("Error generating upload URL:", error);
+      res.status(500).json({ error: "Failed to generate upload URL" });
+    }
   });
 }
 
 // server/seed.ts
 init_pgClient();
 var import_bcryptjs3 = __toESM(require("bcryptjs"), 1);
-var import_crypto4 = __toESM(require("crypto"), 1);
+var import_crypto5 = __toESM(require("crypto"), 1);
 async function seed() {
   const existingCities = await pgClient.getAll("Cities");
   if (existingCities.length > 0) return;
@@ -4738,7 +4877,7 @@ async function seedAdminUser() {
   const existingByEmail = existingUsers.find((u) => u.email === "admin@zaykabox.com");
   if (existingByEmail) return;
   const hashedPassword = await import_bcryptjs3.default.hash("ZaykaAdmin@2026", 10);
-  const id = import_crypto4.default.randomUUID();
+  const id = import_crypto5.default.randomUUID();
   await pgClient.append("Users", {
     id,
     username: "admin",
