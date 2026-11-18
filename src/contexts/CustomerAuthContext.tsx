@@ -153,7 +153,9 @@ async function fetchProfile(token: string): Promise<CustomerProfile> {
   });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new Error(body.error || "Could not load your account.");
+    const error = new Error(body.error || "Could not load your account.") as Error & { status?: number };
+    error.status = res.status;
+    throw error;
   }
   return toProfile(await res.json());
 }
@@ -166,6 +168,20 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
   const [redirectAfterLogin, setRedirectAfterLogin] = useState<string | null>(null);
   const mounted = useRef(true);
 
+  const applyUser = useCallback(async (user: User): Promise<CustomerProfile> => {
+    storeSession(null);
+    const token = await user.getIdToken();
+    cachedToken = token;
+    const profile = await fetchProfile(token);
+    const merged: CustomerProfile = {
+      ...profile,
+      emailVerified: profile.emailVerified || user.emailVerified,
+      contactVerified: profile.contactVerified || profile.emailVerified || user.emailVerified,
+    };
+    if (mounted.current) setCustomer(merged);
+    return merged;
+  }, []);
+
   const syncUser = useCallback(async (user: User | null) => {
     if (!user) {
       if (cachedToken?.startsWith("zk1_")) return;
@@ -173,21 +189,18 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
       if (mounted.current) setCustomer(null);
       return;
     }
-    storeSession(null);
-    const token = await user.getIdToken();
-    cachedToken = token;
     try {
-      const profile = await fetchProfile(token);
-      if (mounted.current) {
-        setCustomer({
-          ...profile,
-          emailVerified: profile.emailVerified || user.emailVerified,
-        });
+      await applyUser(user);
+    } catch (error) {
+      // Only drop the session when the server clearly rejects it. A cold start
+      // or a slow database must not sign the customer out.
+      const status = (error as any)?.status;
+      if (status === 401 || status === 403) {
+        cachedToken = null;
+        if (mounted.current) setCustomer(null);
       }
-    } catch {
-      if (mounted.current) setCustomer(null);
     }
-  }, []);
+  }, [applyUser]);
 
   // Restore a saved mobile-OTP session (Firebase restores its own sessions).
   useEffect(() => {
@@ -267,8 +280,9 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
 
   const signIn = useCallback(async (email: string, password: string) => {
     const auth = requireAuth();
-    await signInWithEmailAndPassword(auth, email.trim(), password);
-  }, []);
+    const credential = await signInWithEmailAndPassword(auth, email.trim(), password);
+    await applyUser(credential.user);
+  }, [applyUser]);
 
   const signUp = useCallback(async (name: string, email: string, password: string) => {
     const auth = requireAuth();
@@ -277,15 +291,16 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
       await updateProfile(credential.user, { displayName: name.trim() }).catch(() => {});
     }
     await sendEmailVerification(credential.user).catch(() => {});
-    await syncUser(credential.user);
-  }, [syncUser]);
+    await applyUser(credential.user);
+  }, [applyUser]);
 
   const signInWithGoogleFn = useCallback(async () => {
     const auth = requireAuth();
     const provider = new GoogleAuthProvider();
     provider.setCustomParameters({ prompt: "select_account" });
-    await signInWithPopup(auth, provider);
-  }, []);
+    const credential = await signInWithPopup(auth, provider);
+    await applyUser(credential.user);
+  }, [applyUser]);
 
   const resetPassword = useCallback(async (email: string) => {
     const auth = requireAuth();

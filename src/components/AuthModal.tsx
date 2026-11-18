@@ -95,7 +95,19 @@ const AuthModal = () => {
     setRedirectAfterLogin(null);
   };
 
+  const switchMode = (next: Mode) => {
+    setMode(next);
+    setPassword("");
+    setConfirm("");
+    setShowPassword(false);
+    setError("");
+    setNotice("");
+    if (next !== "signup") setName("");
+  };
+
   const finish = () => {
+    setPassword("");
+    setConfirm("");
     const target = redirectAfterLogin;
     close();
     if (target) navigate(target);
@@ -484,9 +496,7 @@ const AuthModal = () => {
               <button
                 type="button"
                 onClick={() => {
-                  setMode("reset");
-                  setError("");
-                  setNotice("");
+                  switchMode("reset");
                 }}
                 className="text-sm text-primary hover:text-primary/80"
               >
@@ -568,20 +578,20 @@ const AuthModal = () => {
           {method === "mobile" ? (
             <span>New here? Verifying your mobile number creates your account automatically.</span>
           ) : mode === "reset" ? (
-            <button type="button" onClick={() => { setMode("login"); setError(""); setNotice(""); }} className="text-primary hover:text-primary/80">
+            <button type="button" onClick={() => switchMode("login")} className="text-primary hover:text-primary/80">
               Back to log in
             </button>
           ) : mode === "login" ? (
             <>
               New to ZaykaBox?{" "}
-              <button type="button" onClick={() => { setMode("signup"); setError(""); setNotice(""); }} className="text-primary font-medium hover:text-primary/80">
+              <button type="button" onClick={() => switchMode("signup")} className="text-primary font-medium hover:text-primary/80">
                 Create an account
               </button>
             </>
           ) : (
             <>
               Already have an account?{" "}
-              <button type="button" onClick={() => { setMode("login"); setError(""); setNotice(""); }} className="text-primary font-medium hover:text-primary/80">
+              <button type="button" onClick={() => switchMode("login")} className="text-primary font-medium hover:text-primary/80">
                 Log in
               </button>
             </>

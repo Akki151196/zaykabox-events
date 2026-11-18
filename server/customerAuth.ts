@@ -32,26 +32,35 @@ function env(name: string): string {
   return (process.env[name] || "").trim();
 }
 
+/**
+ * Verifying a Firebase ID token only needs the project id: the signature is
+ * checked against Google's public certificates. The service-account key pair is
+ * optional and is used when present (for future admin operations).
+ */
+function firebaseProjectId(): string {
+  return env("FIREBASE_PROJECT_ID") || env("VITE_FIREBASE_PROJECT_ID");
+}
+
 export function isFirebaseConfigured(): boolean {
-  return Boolean(env("FIREBASE_PROJECT_ID") && env("FIREBASE_CLIENT_EMAIL") && env("FIREBASE_PRIVATE_KEY"));
+  return Boolean(firebaseProjectId());
 }
 
 let appReady = false;
 
 function ensureFirebaseApp(): void {
   if (appReady) return;
-  if (!isFirebaseConfigured()) {
+  const projectId = firebaseProjectId();
+  if (!projectId) {
     throw new CustomerAuthError("Customer sign-in is not configured on this server.", 503, "AUTH_NOT_CONFIGURED");
   }
   if (!getApps().length) {
-    initializeApp({
-      credential: cert({
-        projectId: env("FIREBASE_PROJECT_ID"),
-        clientEmail: env("FIREBASE_CLIENT_EMAIL"),
-        // Vercel/dotenv store newlines as the literal characters \n.
-        privateKey: env("FIREBASE_PRIVATE_KEY").replace(/\\n/g, "\n"),
-      }),
-    });
+    const clientEmail = env("FIREBASE_CLIENT_EMAIL");
+    const privateKey = env("FIREBASE_PRIVATE_KEY").replace(/\\n/g, "\n");
+    initializeApp(
+      clientEmail && privateKey
+        ? { credential: cert({ projectId, clientEmail, privateKey }) }
+        : { projectId }
+    );
   }
   appReady = true;
 }
@@ -59,9 +68,15 @@ function ensureFirebaseApp(): void {
 /** Returns the decoded token, or null when the token is missing/invalid/expired. */
 export async function verifyFirebaseIdToken(idToken: string): Promise<DecodedIdToken | null> {
   if (!idToken) return null;
-  ensureFirebaseApp();
   try {
-    return await getAuth().verifyIdToken(idToken, true);
+    ensureFirebaseApp();
+  } catch {
+    return null;
+  }
+  try {
+    // No revocation network call on every request: it adds latency and made
+    // sessions drop out whenever Google's endpoint was slow.
+    return await getAuth().verifyIdToken(idToken, false);
   } catch {
     return null;
   }
@@ -178,15 +193,23 @@ export async function provisionCustomer(decoded: DecodedIdToken): Promise<any> {
   }
 
   if (!customer) {
-    customer = await storage.createCustomer({
-      firebaseUid: uid,
-      name: displayName,
-      email,
-      phone: verifiedPhone,
-      photoUrl,
-      emailVerifiedAt: emailVerified ? new Date() : null,
-      status: "active",
-    });
+    try {
+      customer = await storage.createCustomer({
+        firebaseUid: uid,
+        name: displayName,
+        email,
+        phone: verifiedPhone,
+        photoUrl,
+        emailVerifiedAt: emailVerified ? new Date() : null,
+        status: "active",
+      });
+    } catch (error) {
+      // Two simultaneous requests (sign-in + token listener) can race here.
+      // The unique index keeps one row; reuse it instead of failing the login.
+      customer = await storage.getCustomerByFirebaseUid(uid);
+      if (!customer && email) customer = await storage.getCustomerByEmail(email);
+      if (!customer) throw error;
+    }
   } else {
     const patch: any = {};
     if (emailVerified && !customer.emailVerifiedAt) patch.emailVerifiedAt = new Date();

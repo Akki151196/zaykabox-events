@@ -3,7 +3,7 @@ import { storage } from "./storage";
 import { isAdmin } from "./replit_integrations/auth";
 import { registerAdminBulkRoutes } from "./admin-bulk";
 import { validateImageUrls } from "./imageValidation";
-import { CustomerAuthError, getRequestCustomer, normalizePhone, publicCustomer } from "./customerAuth";
+import { CustomerAuthError, getRequestCustomer, isFirebaseConfigured, normalizePhone, publicCustomer } from "./customerAuth";
 import { OtpError, isOtpConfigured, requestOtp, verifyOtp } from "./customerOtp";
 import { revokeCustomerSession } from "./customerSession";
 import { insertTestimonialSchema, insertGalleryItemSchema, insertOrderStatusHistorySchema, insertDailyDishSchema, insertExtraMenuItemSchema, insertBannerSchema, insertPromoBannerSchema, insertSiteSettingSchema, insertComplimentaryDishSchema, insertCompanySchema, insertKitchenInventorySchema, insertKitchenOrderSchema, insertExpenseConfigSchema, insertLoyaltyAccountSchema, insertLiveEventSchema } from "../shared/schema";
@@ -238,7 +238,7 @@ export function registerRoutes(app: Express) {
 
   app.get("/api/public/auth-status", (_req: Request, res: Response) => {
     res.json({
-      configured: Boolean(process.env.FIREBASE_PROJECT_ID && process.env.FIREBASE_CLIENT_EMAIL && process.env.FIREBASE_PRIVATE_KEY),
+      configured: isFirebaseConfigured(),
       otpConfigured: isOtpConfigured(),
     });
   });

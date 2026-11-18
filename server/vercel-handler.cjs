@@ -2763,32 +2763,37 @@ var CustomerAuthError = class extends Error {
 function env(name) {
   return (process.env[name] || "").trim();
 }
+function firebaseProjectId() {
+  return env("FIREBASE_PROJECT_ID") || env("VITE_FIREBASE_PROJECT_ID");
+}
 function isFirebaseConfigured() {
-  return Boolean(env("FIREBASE_PROJECT_ID") && env("FIREBASE_CLIENT_EMAIL") && env("FIREBASE_PRIVATE_KEY"));
+  return Boolean(firebaseProjectId());
 }
 var appReady = false;
 function ensureFirebaseApp() {
   if (appReady) return;
-  if (!isFirebaseConfigured()) {
+  const projectId = firebaseProjectId();
+  if (!projectId) {
     throw new CustomerAuthError("Customer sign-in is not configured on this server.", 503, "AUTH_NOT_CONFIGURED");
   }
   if (!(0, import_app.getApps)().length) {
-    (0, import_app.initializeApp)({
-      credential: (0, import_app.cert)({
-        projectId: env("FIREBASE_PROJECT_ID"),
-        clientEmail: env("FIREBASE_CLIENT_EMAIL"),
-        // Vercel/dotenv store newlines as the literal characters \n.
-        privateKey: env("FIREBASE_PRIVATE_KEY").replace(/\\n/g, "\n")
-      })
-    });
+    const clientEmail = env("FIREBASE_CLIENT_EMAIL");
+    const privateKey = env("FIREBASE_PRIVATE_KEY").replace(/\\n/g, "\n");
+    (0, import_app.initializeApp)(
+      clientEmail && privateKey ? { credential: (0, import_app.cert)({ projectId, clientEmail, privateKey }) } : { projectId }
+    );
   }
   appReady = true;
 }
 async function verifyFirebaseIdToken(idToken) {
   if (!idToken) return null;
-  ensureFirebaseApp();
   try {
-    return await (0, import_auth3.getAuth)().verifyIdToken(idToken, true);
+    ensureFirebaseApp();
+  } catch {
+    return null;
+  }
+  try {
+    return await (0, import_auth3.getAuth)().verifyIdToken(idToken, false);
   } catch {
     return null;
   }
@@ -2881,15 +2886,21 @@ async function provisionCustomer(decoded) {
     }
   }
   if (!customer) {
-    customer = await storage.createCustomer({
-      firebaseUid: uid,
-      name: displayName,
-      email,
-      phone: verifiedPhone,
-      photoUrl,
-      emailVerifiedAt: emailVerified ? /* @__PURE__ */ new Date() : null,
-      status: "active"
-    });
+    try {
+      customer = await storage.createCustomer({
+        firebaseUid: uid,
+        name: displayName,
+        email,
+        phone: verifiedPhone,
+        photoUrl,
+        emailVerifiedAt: emailVerified ? /* @__PURE__ */ new Date() : null,
+        status: "active"
+      });
+    } catch (error) {
+      customer = await storage.getCustomerByFirebaseUid(uid);
+      if (!customer && email) customer = await storage.getCustomerByEmail(email);
+      if (!customer) throw error;
+    }
   } else {
     const patch = {};
     if (emailVerified && !customer.emailVerifiedAt) patch.emailVerifiedAt = /* @__PURE__ */ new Date();
@@ -3408,7 +3419,7 @@ function registerRoutes(app) {
   });
   app.get("/api/public/auth-status", (_req, res) => {
     res.json({
-      configured: Boolean(process.env.FIREBASE_PROJECT_ID && process.env.FIREBASE_CLIENT_EMAIL && process.env.FIREBASE_PRIVATE_KEY),
+      configured: isFirebaseConfigured(),
       otpConfigured: isOtpConfigured()
     });
   });
