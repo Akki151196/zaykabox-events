@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { X, Mail, Lock, User, Loader2, MailCheck, Eye, EyeOff } from "lucide-react";
 
 type Mode = "login" | "signup" | "reset";
+type Method = "email" | "mobile";
 
 const GoogleIcon = () => (
   <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
@@ -28,6 +29,9 @@ const AuthModal = () => {
     signUp,
     signInWithGoogle,
     resetPassword,
+    sendPhoneOtp,
+    verifyPhoneOtp,
+    otpConfigured,
     resendVerification,
     refreshVerification,
     customer,
@@ -37,6 +41,11 @@ const AuthModal = () => {
   const { toast } = useToast();
 
   const [mode, setMode] = useState<Mode>("login");
+  const [method, setMethod] = useState<Method>("email");
+  const [phone, setPhone] = useState("");
+  const [otpCode, setOtpCode] = useState("");
+  const [otpStep, setOtpStep] = useState<"phone" | "code">("phone");
+  const [countdown, setCountdown] = useState(0);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -59,11 +68,22 @@ const AuthModal = () => {
       setNotice("");
       setAwaitingVerification(false);
       setShowPassword(false);
+      setMethod("email");
+      setPhone("");
+      setOtpCode("");
+      setOtpStep("phone");
+      setCountdown(0);
     }
   }, [showLoginModal]);
 
   useEffect(() => {
-    if (showLoginModal && customer && !customer.emailVerified) {
+    if (countdown <= 0) return;
+    const timer = window.setTimeout(() => setCountdown((value) => value - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [countdown]);
+
+  useEffect(() => {
+    if (showLoginModal && customer && !customer.contactVerified) {
       setAwaitingVerification(true);
     }
   }, [showLoginModal, customer]);
@@ -147,6 +167,65 @@ const AuthModal = () => {
       }
     } catch (e) {
       handleError(e);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSendOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    setNotice("");
+    const digits = phone.replace(/\D/g, "");
+    if (!/^\d{10}$/.test(digits)) {
+      setError("Enter a valid 10-digit mobile number.");
+      return;
+    }
+    setLoading(true);
+    try {
+      await sendPhoneOtp(digits);
+      setOtpStep("code");
+      setOtpCode("");
+      setCountdown(30);
+      setNotice(`We sent a 6-digit code to +91 ${digits}.`);
+    } catch (err) {
+      handleError(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    const code = otpCode.replace(/\D/g, "");
+    if (code.length !== 6) {
+      setError("Enter the 6-digit code from the SMS.");
+      return;
+    }
+    setLoading(true);
+    try {
+      await verifyPhoneOtp(phone.replace(/\D/g, ""), code);
+      toast({ title: "Welcome to ZaykaBox", description: "You're logged in." });
+      finish();
+    } catch (err) {
+      handleError(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    if (countdown > 0) return;
+    setError("");
+    setLoading(true);
+    try {
+      await sendPhoneOtp(phone.replace(/\D/g, ""));
+      setOtpCode("");
+      setCountdown(30);
+      setNotice("A new code is on its way.");
+    } catch (err) {
+      handleError(err);
     } finally {
       setLoading(false);
     }
@@ -295,15 +374,39 @@ const AuthModal = () => {
             </Button>
             <div className="flex items-center gap-3 mb-4">
               <div className="h-px bg-border flex-1" />
-              <span className="text-xs uppercase tracking-wide text-muted-foreground">or use email</span>
+              <span className="text-xs uppercase tracking-wide text-muted-foreground">or continue with</span>
               <div className="h-px bg-border flex-1" />
             </div>
+
+            <div className="grid grid-cols-2 gap-1 p-1 bg-muted rounded-lg mb-4">
+              <button
+                type="button"
+                onClick={() => { setMethod("email"); setError(""); setNotice(""); }}
+                className={`h-9 rounded-md text-sm font-medium transition-colors ${method === "email" ? "bg-card shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+              >
+                Email
+              </button>
+              <button
+                type="button"
+                onClick={() => { setMethod("mobile"); setError(""); setNotice(""); setOtpStep("phone"); }}
+                className={`h-9 rounded-md text-sm font-medium transition-colors ${method === "mobile" ? "bg-card shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+              >
+                Mobile OTP
+              </button>
+            </div>
           </>
+        )}
+
+        {mode !== "reset" && method === "mobile" && !otpConfigured && (
+          <div className="bg-amber-50 text-amber-800 text-sm px-4 py-2.5 rounded-lg mb-4">
+            Mobile login is not connected yet. Add your SMS API key to switch it on.
+          </div>
         )}
 
         {error && <div className="bg-red-50 text-red-600 text-sm px-4 py-2.5 rounded-lg mb-4">{error}</div>}
         {notice && <div className="bg-primary/5 text-primary text-sm px-4 py-2.5 rounded-lg mb-4">{notice}</div>}
 
+        {method === "email" ? (
         <form onSubmit={submit} className="space-y-3">
           {mode === "signup" && (
             <div className="space-y-1.5">
@@ -397,9 +500,74 @@ const AuthModal = () => {
             {mode === "login" ? "Log in" : mode === "signup" ? "Create account" : "Send reset link"}
           </Button>
         </form>
+        ) : (
+        <form onSubmit={otpStep === "phone" ? handleSendOtp : handleVerifyOtp} className="space-y-3">
+          {otpStep === "phone" ? (
+            <div className="space-y-1.5">
+              <Label htmlFor="auth-phone">Mobile number</Label>
+              <div className="flex gap-2">
+                <span className="inline-flex h-11 items-center rounded-md border px-3 text-sm text-muted-foreground">+91</span>
+                <Input
+                  id="auth-phone"
+                  type="tel"
+                  inputMode="numeric"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                  placeholder="98765 43210"
+                  autoComplete="tel"
+                  className="h-11"
+                  autoFocus
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                We'll text you a 6-digit code. Standard SMS rates may apply.
+              </p>
+            </div>
+          ) : (
+            <>
+              <div className="space-y-1.5">
+                <Label htmlFor="auth-otp">6-digit code</Label>
+                <Input
+                  id="auth-otp"
+                  inputMode="numeric"
+                  value={otpCode}
+                  onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                  placeholder="123456"
+                  autoComplete="one-time-code"
+                  className="h-12 text-center text-xl tracking-[0.4em]"
+                  autoFocus
+                />
+              </div>
+              <div className="flex items-center justify-between text-sm">
+                <button
+                  type="button"
+                  onClick={() => { setOtpStep("phone"); setOtpCode(""); setError(""); setNotice(""); }}
+                  className="text-muted-foreground hover:text-foreground"
+                >
+                  Change number
+                </button>
+                <button
+                  type="button"
+                  onClick={handleResendOtp}
+                  disabled={countdown > 0 || loading}
+                  className={countdown > 0 ? "text-muted-foreground" : "text-primary hover:text-primary/80"}
+                >
+                  {countdown > 0 ? `Resend in ${countdown}s` : "Resend code"}
+                </button>
+              </div>
+            </>
+          )}
+          <Button type="submit" className="w-full h-11" disabled={loading}>
+            {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+            {otpStep === "phone" ? "Send code" : "Verify & log in"}
+          </Button>
+        </form>
+        )}
 
         <div className="mt-5 text-center text-sm text-muted-foreground">
-          {mode === "reset" ? (
+          {method === "mobile" ? (
+            <span>New here? Verifying your mobile number creates your account automatically.</span>
+          ) : mode === "reset" ? (
             <button type="button" onClick={() => { setMode("login"); setError(""); setNotice(""); }} className="text-primary hover:text-primary/80">
               Back to log in
             </button>

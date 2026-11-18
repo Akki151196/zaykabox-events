@@ -11,11 +11,11 @@ var __export = (target, all) => {
   for (var name in all)
     __defProp(target, name, { get: all[name], enumerable: true });
 };
-var __copyProps = (to, from, except, desc) => {
+var __copyProps = (to, from, except, desc2) => {
   if (from && typeof from === "object" || typeof from === "function") {
     for (let key of __getOwnPropNames(from))
       if (!__hasOwnProp.call(to, key) && key !== except)
-        __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+        __defProp(to, key, { get: () => from[key], enumerable: !(desc2 = __getOwnPropDesc(from, key)) || desc2.enumerable });
   }
   return to;
 };
@@ -95,6 +95,7 @@ __export(schema_exports, {
   companies: () => companies,
   complimentaryDishes: () => complimentaryDishes,
   coupons: () => coupons,
+  customerSessions: () => customerSessions,
   customerTokens: () => customerTokens,
   customers: () => customers,
   dailyDish: () => dailyDish,
@@ -154,6 +155,7 @@ __export(schema_exports, {
   orderStatusEvents: () => orderStatusEvents,
   orderStatusHistory: () => orderStatusHistory,
   orders: () => orders,
+  otpCodes: () => otpCodes,
   otpVerifications: () => otpVerifications,
   packageComplimentaryDishes: () => packageComplimentaryDishes,
   packages: () => packages,
@@ -174,7 +176,7 @@ __export(schema_exports, {
   uploadedFiles: () => uploadedFiles,
   users: () => users
 });
-var import_pg_core3, import_drizzle_zod, cities, packages, complimentaryDishes, packageComplimentaryDishes, orders, orderStatusEvents, payments, testimonials, galleryItems, orderStatusHistory, extraMenuItems, banners, promoBanners, dailyDish, siteSettings, otpVerifications, customerTokens, customers, companies, kitchenInventory, kitchens, kitchenOrders, expenseConfig, loyaltyAccounts, liveEvents, menuCategories, menuItems, tastings, tastingCredits, quotations, refunds, coupons, reviews, dishReviews, addresses, notifications, supportTickets, eventExpenses, suppliers, ingredients, purchaseOrders, staff, attendance, deliveries, adminAuditLogs, uploadedFiles, insertKitchenSchema, insertUploadedFileSchema, insertSiteSettingSchema, insertTestimonialSchema, insertGalleryItemSchema, insertOrderStatusHistorySchema, insertDailyDishSchema, insertExtraMenuItemSchema, insertBannerSchema, insertPromoBannerSchema, insertComplimentaryDishSchema, insertPackageComplimentaryDishSchema, insertCustomerSchema, insertCompanySchema, insertKitchenInventorySchema, insertKitchenOrderSchema, insertExpenseConfigSchema, insertLoyaltyAccountSchema, insertLiveEventSchema, insertMenuCategorySchema, insertMenuItemSchema, insertTastingSchema, insertTastingCreditSchema, insertQuotationSchema, insertRefundSchema, insertCouponSchema, insertReviewSchema, insertDishReviewSchema, insertAddressSchema, insertNotificationSchema, insertSupportTicketSchema, insertEventExpenseSchema, insertSupplierSchema, insertIngredientSchema, insertPurchaseOrderSchema, insertStaffSchema, insertAttendanceSchema, insertDeliverySchema;
+var import_pg_core3, import_drizzle_zod, cities, packages, complimentaryDishes, packageComplimentaryDishes, orders, orderStatusEvents, payments, testimonials, galleryItems, orderStatusHistory, extraMenuItems, banners, promoBanners, dailyDish, siteSettings, otpVerifications, customerTokens, customers, otpCodes, customerSessions, companies, kitchenInventory, kitchens, kitchenOrders, expenseConfig, loyaltyAccounts, liveEvents, menuCategories, menuItems, tastings, tastingCredits, quotations, refunds, coupons, reviews, dishReviews, addresses, notifications, supportTickets, eventExpenses, suppliers, ingredients, purchaseOrders, staff, attendance, deliveries, adminAuditLogs, uploadedFiles, insertKitchenSchema, insertUploadedFileSchema, insertSiteSettingSchema, insertTestimonialSchema, insertGalleryItemSchema, insertOrderStatusHistorySchema, insertDailyDishSchema, insertExtraMenuItemSchema, insertBannerSchema, insertPromoBannerSchema, insertComplimentaryDishSchema, insertPackageComplimentaryDishSchema, insertCustomerSchema, insertCompanySchema, insertKitchenInventorySchema, insertKitchenOrderSchema, insertExpenseConfigSchema, insertLoyaltyAccountSchema, insertLiveEventSchema, insertMenuCategorySchema, insertMenuItemSchema, insertTastingSchema, insertTastingCreditSchema, insertQuotationSchema, insertRefundSchema, insertCouponSchema, insertReviewSchema, insertDishReviewSchema, insertAddressSchema, insertNotificationSchema, insertSupportTicketSchema, insertEventExpenseSchema, insertSupplierSchema, insertIngredientSchema, insertPurchaseOrderSchema, insertStaffSchema, insertAttendanceSchema, insertDeliverySchema;
 var init_schema = __esm({
   "shared/schema.ts"() {
     import_pg_core3 = require("drizzle-orm/pg-core");
@@ -372,9 +374,29 @@ var init_schema = __esm({
       photoUrl: (0, import_pg_core3.text)("photo_url"),
       address: (0, import_pg_core3.text)("address"),
       emailVerifiedAt: (0, import_pg_core3.timestamp)("email_verified_at", { withTimezone: true }),
+      phoneVerifiedAt: (0, import_pg_core3.timestamp)("phone_verified_at", { withTimezone: true }),
       status: (0, import_pg_core3.varchar)("status", { length: 20 }).notNull().default("active"),
       createdAt: (0, import_pg_core3.timestamp)("created_at").notNull().defaultNow(),
       updatedAt: (0, import_pg_core3.timestamp)("updated_at", { withTimezone: true }).notNull().defaultNow()
+    });
+    otpCodes = (0, import_pg_core3.pgTable)("otp_codes", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      phone: (0, import_pg_core3.varchar)("phone", { length: 20 }).notNull(),
+      codeHash: (0, import_pg_core3.varchar)("code_hash", { length: 128 }).notNull(),
+      attempts: (0, import_pg_core3.integer)("attempts").notNull().default(0),
+      expiresAt: (0, import_pg_core3.timestamp)("expires_at", { withTimezone: true }).notNull(),
+      consumedAt: (0, import_pg_core3.timestamp)("consumed_at", { withTimezone: true }),
+      requestedIp: (0, import_pg_core3.varchar)("requested_ip", { length: 64 }),
+      createdAt: (0, import_pg_core3.timestamp)("created_at", { withTimezone: true }).notNull().defaultNow()
+    });
+    customerSessions = (0, import_pg_core3.pgTable)("customer_sessions", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      customerId: (0, import_pg_core3.integer)("customer_id").notNull().references(() => customers.id, { onDelete: "cascade" }),
+      tokenHash: (0, import_pg_core3.varchar)("token_hash", { length: 64 }).notNull().unique(),
+      expiresAt: (0, import_pg_core3.timestamp)("expires_at", { withTimezone: true }).notNull(),
+      revokedAt: (0, import_pg_core3.timestamp)("revoked_at", { withTimezone: true }),
+      lastUsedAt: (0, import_pg_core3.timestamp)("last_used_at", { withTimezone: true }).notNull().defaultNow(),
+      createdAt: (0, import_pg_core3.timestamp)("created_at", { withTimezone: true }).notNull().defaultNow()
     });
     companies = (0, import_pg_core3.pgTable)("companies", {
       id: (0, import_pg_core3.serial)("id").primaryKey(),
@@ -2054,7 +2076,7 @@ module.exports = __toCommonJS(handler_exports);
 var import_express = __toESM(require("express"), 1);
 var import_helmet = __toESM(require("helmet"), 1);
 var import_express_rate_limit = __toESM(require("express-rate-limit"), 1);
-var import_drizzle_orm6 = require("drizzle-orm");
+var import_drizzle_orm8 = require("drizzle-orm");
 
 // server/routes.ts
 init_storage();
@@ -2685,9 +2707,49 @@ function validateImageUrls(fields) {
 // server/customerAuth.ts
 var import_app = require("firebase-admin/app");
 var import_auth3 = require("firebase-admin/auth");
+var import_drizzle_orm5 = require("drizzle-orm");
+init_db();
+init_storage();
+
+// server/customerSession.ts
+var import_crypto4 = __toESM(require("crypto"), 1);
 var import_drizzle_orm4 = require("drizzle-orm");
 init_db();
 init_storage();
+init_schema();
+var SESSION_TOKEN_PREFIX = "zk1_";
+var SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1e3;
+function sha256(value) {
+  return import_crypto4.default.createHash("sha256").update(value).digest("hex");
+}
+async function createCustomerSession(customerId) {
+  const token = SESSION_TOKEN_PREFIX + import_crypto4.default.randomBytes(32).toString("base64url");
+  await db.insert(customerSessions).values({
+    customerId,
+    tokenHash: sha256(token),
+    expiresAt: new Date(Date.now() + SESSION_TTL_MS)
+  });
+  return token;
+}
+async function getCustomerBySessionToken(token) {
+  if (!token.startsWith(SESSION_TOKEN_PREFIX)) return null;
+  const [row] = await db.select().from(customerSessions).where((0, import_drizzle_orm4.eq)(customerSessions.tokenHash, sha256(token))).limit(1);
+  const now = /* @__PURE__ */ new Date();
+  if (!row || row.revokedAt || row.expiresAt.getTime() < now.getTime()) return null;
+  const customer = await storage.getCustomerById(row.customerId);
+  if (!customer) return null;
+  if (now.getTime() - new Date(row.lastUsedAt).getTime() > 60 * 60 * 1e3) {
+    await db.update(customerSessions).set({ lastUsedAt: now }).where((0, import_drizzle_orm4.eq)(customerSessions.id, row.id)).catch(() => {
+    });
+  }
+  return customer;
+}
+async function revokeCustomerSession(token) {
+  if (!token.startsWith(SESSION_TOKEN_PREFIX)) return;
+  await db.update(customerSessions).set({ revokedAt: /* @__PURE__ */ new Date() }).where((0, import_drizzle_orm4.eq)(customerSessions.tokenHash, sha256(token)));
+}
+
+// server/customerAuth.ts
 var CustomerAuthError = class extends Error {
   status;
   code;
@@ -2748,6 +2810,8 @@ function publicCustomer(customer) {
     phone: customer.phone || null,
     photoUrl: customer.photoUrl || null,
     emailVerified: Boolean(customer.emailVerifiedAt),
+    phoneVerified: Boolean(customer.phoneVerifiedAt),
+    contactVerified: Boolean(customer.emailVerifiedAt || customer.phoneVerifiedAt),
     status: customer.status || "active"
   };
 }
@@ -2769,8 +2833,8 @@ async function claimLegacyRecords(customerId, identifiers) {
   const phone = normalizePhone(identifiers.phone);
   if (email) {
     for (const table of EMAIL_CLAIM_TABLES) {
-      await db.execute(import_drizzle_orm4.sql`
-        UPDATE ${import_drizzle_orm4.sql.raw(`"${table}"`)}
+      await db.execute(import_drizzle_orm5.sql`
+        UPDATE ${import_drizzle_orm5.sql.raw(`"${table}"`)}
         SET "customer_id" = ${customerId}
         WHERE "customer_id" IS NULL
           AND lower(btrim(coalesce("customer_email", ''))) = ${email}
@@ -2779,8 +2843,8 @@ async function claimLegacyRecords(customerId, identifiers) {
   }
   if (phone) {
     for (const table of PHONE_CLAIM_TABLES) {
-      await db.execute(import_drizzle_orm4.sql`
-        UPDATE ${import_drizzle_orm4.sql.raw(`"${table}"`)}
+      await db.execute(import_drizzle_orm5.sql`
+        UPDATE ${import_drizzle_orm5.sql.raw(`"${table}"`)}
         SET "customer_id" = ${customerId}
         WHERE "customer_id" IS NULL
           AND regexp_replace(coalesce("customer_phone", ''), '\\s', '', 'g') = ${phone}
@@ -2854,9 +2918,186 @@ async function provisionCustomer(decoded) {
 async function getRequestCustomer(req) {
   const authHeader = req.headers?.authorization;
   if (!authHeader || !String(authHeader).startsWith("Bearer ")) return null;
-  const decoded = await verifyFirebaseIdToken(String(authHeader).slice(7));
+  const token = String(authHeader).slice(7);
+  if (token.startsWith(SESSION_TOKEN_PREFIX)) {
+    return getCustomerBySessionToken(token);
+  }
+  const decoded = await verifyFirebaseIdToken(token);
   if (!decoded) return null;
   return provisionCustomer(decoded);
+}
+
+// server/customerOtp.ts
+var import_crypto5 = __toESM(require("crypto"), 1);
+var import_drizzle_orm6 = require("drizzle-orm");
+init_db();
+init_storage();
+init_schema();
+var OTP_TTL_MS = 5 * 60 * 1e3;
+var OTP_RESEND_COOLDOWN_MS = 30 * 1e3;
+var OTP_MAX_ATTEMPTS = 5;
+var OTP_MAX_PER_HOUR = 5;
+var PROVIDER_URL = "https://apitxt.com/api/sendOTP";
+var OtpError = class extends Error {
+  status;
+  code;
+  constructor(message, status = 400, code = "OTP_ERROR") {
+    super(message);
+    this.name = "OtpError";
+    this.status = status;
+    this.code = code;
+  }
+};
+function isOtpConfigured() {
+  return Boolean((process.env.APITXT_AUTH_KEY || "").trim());
+}
+var ephemeralSecret = null;
+function otpSecret() {
+  const configured = (process.env.OTP_SECRET || process.env.SESSION_SECRET || "").trim();
+  if (configured) return configured;
+  if (!ephemeralSecret) {
+    ephemeralSecret = import_crypto5.default.randomBytes(32).toString("hex");
+    console.warn("OTP_SECRET is not set; using an ephemeral secret for this process.");
+  }
+  return ephemeralSecret;
+}
+function hashCode(phone, code) {
+  return import_crypto5.default.createHmac("sha256", otpSecret()).update(`${phone}:${code}`).digest("hex");
+}
+function safeEqualHex(a, b) {
+  if (a.length !== b.length) return false;
+  try {
+    return import_crypto5.default.timingSafeEqual(Buffer.from(a, "hex"), Buffer.from(b, "hex"));
+  } catch {
+    return false;
+  }
+}
+function normalizeIndianPhone(input) {
+  const digits = normalizePhone(input);
+  if (!digits) return null;
+  if (digits.length === 10) return digits;
+  if (digits.length === 12 && digits.startsWith("91")) return digits.slice(2);
+  if (digits.length === 11 && digits.startsWith("0")) return digits.slice(1);
+  return null;
+}
+function toProviderNumber(phone) {
+  return `91${phone}`;
+}
+async function sendViaProvider(phone, code) {
+  const key = (process.env.APITXT_AUTH_KEY || "").trim();
+  if (!key) {
+    throw new OtpError(
+      "Mobile login is not configured yet. Please use Google or email login.",
+      503,
+      "OTP_NOT_CONFIGURED"
+    );
+  }
+  const url = new URL(PROVIDER_URL);
+  url.searchParams.set("authkey", key);
+  url.searchParams.set("mobile", toProviderNumber(phone));
+  url.searchParams.set("otp", code);
+  url.searchParams.set("channel", "sms");
+  let status = 0;
+  let body = null;
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(12e3) });
+    status = res.status;
+    body = await res.json().catch(() => null);
+  } catch (error) {
+    console.error("OTP provider request failed:", error?.name || "network error");
+    throw new OtpError("We couldn't send the SMS right now. Please try again.", 502, "OTP_SEND_FAILED");
+  }
+  const ok = status >= 200 && status < 300 && String(body?.status ?? "").toLowerCase() === "success";
+  if (!ok) {
+    console.error("OTP provider rejected the request:", status, body?.status || body?.message || "unknown");
+    throw new OtpError("We couldn't send the SMS right now. Please try again.", 502, "OTP_SEND_FAILED");
+  }
+}
+async function requestOtp(rawPhone, ip) {
+  const phone = normalizeIndianPhone(rawPhone);
+  if (!phone) {
+    throw new OtpError("Enter a valid 10-digit mobile number.", 400, "INVALID_PHONE");
+  }
+  const now = /* @__PURE__ */ new Date();
+  const hourAgo = new Date(now.getTime() - 60 * 60 * 1e3);
+  const recent = await db.select({ id: otpCodes.id, createdAt: otpCodes.createdAt }).from(otpCodes).where((0, import_drizzle_orm6.and)((0, import_drizzle_orm6.eq)(otpCodes.phone, phone), import_drizzle_orm6.sql`${otpCodes.createdAt} > ${hourAgo}`)).orderBy((0, import_drizzle_orm6.desc)(otpCodes.createdAt)).limit(OTP_MAX_PER_HOUR);
+  if (recent.length >= OTP_MAX_PER_HOUR) {
+    throw new OtpError("Too many codes requested for this number. Please try again later.", 429, "OTP_RATE_LIMITED");
+  }
+  const last = recent[0];
+  if (last && now.getTime() - new Date(last.createdAt).getTime() < OTP_RESEND_COOLDOWN_MS) {
+    throw new OtpError("Please wait 30 seconds before requesting another code.", 429, "OTP_COOLDOWN");
+  }
+  const code = String(import_crypto5.default.randomInt(0, 1e6)).padStart(6, "0");
+  const expiresAt = new Date(now.getTime() + OTP_TTL_MS);
+  const [row] = await db.insert(otpCodes).values({
+    phone,
+    codeHash: hashCode(phone, code),
+    expiresAt,
+    requestedIp: ip ? String(ip).slice(0, 64) : null
+  }).returning({ id: otpCodes.id });
+  try {
+    await sendViaProvider(phone, code);
+  } catch (error) {
+    await db.delete(otpCodes).where((0, import_drizzle_orm6.eq)(otpCodes.id, row.id));
+    throw error;
+  }
+  await db.delete(otpCodes).where((0, import_drizzle_orm6.lt)(otpCodes.expiresAt, new Date(now.getTime() - 24 * 60 * 60 * 1e3))).catch(() => {
+  });
+  return { expiresIn: Math.floor(OTP_TTL_MS / 1e3) };
+}
+async function verifyOtp(rawPhone, rawCode) {
+  const phone = normalizeIndianPhone(rawPhone);
+  const code = String(rawCode || "").replace(/\D/g, "");
+  if (!phone) throw new OtpError("Enter a valid 10-digit mobile number.", 400, "INVALID_PHONE");
+  if (code.length !== 6) throw new OtpError("Enter the 6-digit code we sent you.", 400, "INVALID_OTP");
+  const now = /* @__PURE__ */ new Date();
+  const [row] = await db.select().from(otpCodes).where((0, import_drizzle_orm6.and)((0, import_drizzle_orm6.eq)(otpCodes.phone, phone), (0, import_drizzle_orm6.isNull)(otpCodes.consumedAt))).orderBy((0, import_drizzle_orm6.desc)(otpCodes.createdAt)).limit(1);
+  if (!row) throw new OtpError("Request a new code and try again.", 400, "OTP_NOT_FOUND");
+  if (row.expiresAt.getTime() < now.getTime()) {
+    throw new OtpError("That code has expired. Please request a new one.", 400, "OTP_EXPIRED");
+  }
+  if (row.attempts >= OTP_MAX_ATTEMPTS) {
+    throw new OtpError("Too many incorrect attempts. Please request a new code.", 429, "OTP_ATTEMPTS");
+  }
+  await db.update(otpCodes).set({ attempts: import_drizzle_orm6.sql`${otpCodes.attempts} + 1` }).where((0, import_drizzle_orm6.eq)(otpCodes.id, row.id));
+  if (!safeEqualHex(hashCode(phone, code), row.codeHash)) {
+    const remaining = OTP_MAX_ATTEMPTS - (row.attempts + 1);
+    throw new OtpError(
+      remaining > 0 ? `Incorrect code. ${remaining} attempt${remaining === 1 ? "" : "s"} left.` : "Too many incorrect attempts. Please request a new code.",
+      remaining > 0 ? 400 : 429,
+      "OTP_INCORRECT"
+    );
+  }
+  await db.update(otpCodes).set({ consumedAt: now }).where((0, import_drizzle_orm6.eq)(otpCodes.id, row.id));
+  const customer = await provisionPhoneCustomer(phone);
+  const token = await createCustomerSession(customer.id);
+  return { token, customer };
+}
+async function provisionPhoneCustomer(phone) {
+  let customer = await storage.getCustomerByPhone(phone) || await storage.getCustomerByPhone(`91${phone}`);
+  if (!customer) {
+    customer = await storage.createCustomer({
+      name: "Customer",
+      phone,
+      phoneVerifiedAt: /* @__PURE__ */ new Date(),
+      status: "active"
+    });
+  } else {
+    const patch = {};
+    if (!customer.phoneVerifiedAt) patch.phoneVerifiedAt = /* @__PURE__ */ new Date();
+    if (!customer.phone) patch.phone = phone;
+    if (Object.keys(patch).length > 0) {
+      patch.updatedAt = /* @__PURE__ */ new Date();
+      customer = await storage.updateCustomer(customer.id, patch);
+    }
+  }
+  if (!customer) throw new OtpError("Could not sign you in. Please try again.", 500, "CUSTOMER_FAILED");
+  if (customer.status && customer.status !== "active") {
+    throw new OtpError("This account is suspended. Please contact support.", 403, "ACCOUNT_SUSPENDED");
+  }
+  await claimLegacyRecords(customer.id, { phone });
+  return customer;
 }
 
 // server/routes.ts
@@ -2932,7 +3173,7 @@ function applyCoupon(discountType, discountValue, subtotal, maxDiscount = 0) {
 // server/routes.ts
 var isDev = process.env.NODE_ENV !== "production";
 function serverError(res, e, message = "Internal server error") {
-  if (e instanceof CustomerAuthError) {
+  if (e instanceof CustomerAuthError || e instanceof OtpError) {
     return res.status(e.status).json({ error: e.message, code: e.code });
   }
   console.error(e);
@@ -2942,9 +3183,9 @@ async function getAuthedCustomer(req) {
   return getRequestCustomer(req);
 }
 function requireVerifiedEmail(customer, res) {
-  if (!customer.emailVerifiedAt) {
+  if (!customer.emailVerifiedAt && !customer.phoneVerifiedAt) {
     res.status(403).json({
-      error: "Please verify your email address before continuing. Check your inbox for the verification link.",
+      error: "Please verify your email address or mobile number before continuing.",
       code: "EMAIL_UNVERIFIED"
     });
     return false;
@@ -3111,11 +3352,24 @@ function registerRoutes(app) {
       serverError(res, e);
     }
   });
-  app.post("/api/public/send-otp", (_req, res) => {
-    res.status(503).json({ error: "Phone login is currently unavailable. Please sign in with Google or email." });
+  app.post("/api/public/send-otp", async (req, res) => {
+    try {
+      const result = await requestOtp(req.body?.phone, req.ip);
+      res.json({ success: true, ...result });
+    } catch (e) {
+      serverError(res, e);
+    }
   });
-  app.post("/api/public/verify-otp", (_req, res) => {
-    res.status(503).json({ error: "Phone login is currently unavailable. Please sign in with Google or email." });
+  app.post("/api/public/verify-otp", async (req, res) => {
+    try {
+      const result = await verifyOtp(req.body?.phone, req.body?.otp ?? req.body?.code);
+      res.json({
+        token: result.token,
+        customer: publicCustomer(result.customer)
+      });
+    } catch (e) {
+      serverError(res, e);
+    }
   });
   app.get("/api/public/customer-me", async (req, res) => {
     try {
@@ -3126,11 +3380,22 @@ function registerRoutes(app) {
       serverError(res, e);
     }
   });
-  app.post("/api/public/customer-logout", (_req, res) => {
-    res.json({ success: true });
+  app.post("/api/public/customer-logout", async (req, res) => {
+    try {
+      const authHeader = req.headers.authorization;
+      if (authHeader?.startsWith("Bearer ")) {
+        await revokeCustomerSession(authHeader.slice(7));
+      }
+      res.json({ success: true });
+    } catch (e) {
+      serverError(res, e);
+    }
   });
   app.get("/api/public/auth-status", (_req, res) => {
-    res.json({ configured: Boolean(process.env.FIREBASE_PROJECT_ID && process.env.FIREBASE_CLIENT_EMAIL && process.env.FIREBASE_PRIVATE_KEY) });
+    res.json({
+      configured: Boolean(process.env.FIREBASE_PROJECT_ID && process.env.FIREBASE_CLIENT_EMAIL && process.env.FIREBASE_PRIVATE_KEY),
+      otpConfigured: isOtpConfigured()
+    });
   });
   app.get("/api/public/me/overview", async (req, res) => {
     try {
@@ -4613,14 +4878,14 @@ init_db();
 // server/uploadRoute.ts
 var import_multer = __toESM(require("multer"), 1);
 var import_path = __toESM(require("path"), 1);
-var import_drizzle_orm5 = require("drizzle-orm");
+var import_drizzle_orm7 = require("drizzle-orm");
 init_db();
 init_schema();
 
 // server/r2.ts
 var import_client_s3 = require("@aws-sdk/client-s3");
 var import_s3_request_presigner = require("@aws-sdk/s3-request-presigner");
-var import_crypto4 = require("crypto");
+var import_crypto6 = require("crypto");
 var REQUIRED_VARS = [
   "CLOUDFLARE_ACCOUNT_ID",
   "CLOUDFLARE_R2_ACCESS_KEY_ID",
@@ -4672,7 +4937,7 @@ function buildObjectKey(filename) {
   const yyyy = now.getUTCFullYear();
   const mm = String(now.getUTCMonth() + 1).padStart(2, "0");
   const safe = String(filename || "image").replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/-+/g, "-").slice(-100).replace(/^-+/, "") || "image";
-  return `uploads/${yyyy}/${mm}/${(0, import_crypto4.randomUUID)()}-${safe}`;
+  return `uploads/${yyyy}/${mm}/${(0, import_crypto6.randomUUID)()}-${safe}`;
 }
 function publicUrlFor(key) {
   const base = publicBase();
@@ -4788,7 +5053,7 @@ function registerUploadRoutes(app) {
       if (!Number.isInteger(id) || id <= 0) {
         return res.status(404).json({ error: "Not found" });
       }
-      const [row] = await db.select().from(uploadedFiles).where((0, import_drizzle_orm5.eq)(uploadedFiles.id, id)).limit(1);
+      const [row] = await db.select().from(uploadedFiles).where((0, import_drizzle_orm7.eq)(uploadedFiles.id, id)).limit(1);
       if (!row) return res.status(404).json({ error: "Not found" });
       const directUrl = row.publicUrl || (row.r2Key ? publicUrlFor(row.r2Key) : null);
       if (directUrl) {
@@ -4846,7 +5111,7 @@ function registerUploadRoutes(app) {
 // server/seed.ts
 init_pgClient();
 var import_bcryptjs3 = __toESM(require("bcryptjs"), 1);
-var import_crypto5 = __toESM(require("crypto"), 1);
+var import_crypto7 = __toESM(require("crypto"), 1);
 async function seed() {
   const existingCities = await pgClient.getAll("Cities");
   if (existingCities.length > 0) return;
@@ -5164,7 +5429,7 @@ async function seedAdminUser() {
   const existingByEmail = existingUsers.find((u) => u.email === "admin@zaykabox.com");
   if (existingByEmail) return;
   const hashedPassword = await import_bcryptjs3.default.hash("ZaykaAdmin@2026", 10);
-  const id = import_crypto5.default.randomUUID();
+  const id = import_crypto7.default.randomUUID();
   await pgClient.append("Users", {
     id,
     username: "admin",
@@ -5184,7 +5449,7 @@ init_pgClient();
 init_env();
 var import_path2 = __toESM(require("path"), 1);
 var import_fs = __toESM(require("fs"), 1);
-var import_crypto6 = __toESM(require("crypto"), 1);
+var import_crypto8 = __toESM(require("crypto"), 1);
 async function createApp(options = {}) {
   const { serveStatic = false } = options;
   const app = (0, import_express.default)();
@@ -5216,7 +5481,7 @@ async function createApp(options = {}) {
     const auth = String(req.headers?.authorization || "");
     const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
     if (token) {
-      return "token:" + import_crypto6.default.createHash("sha256").update(token).digest("hex").slice(0, 32);
+      return "token:" + import_crypto8.default.createHash("sha256").update(token).digest("hex").slice(0, 32);
     }
     return "ip:" + (0, import_express_rate_limit.ipKeyGenerator)(req.ip, 56);
   };
@@ -5251,8 +5516,26 @@ async function createApp(options = {}) {
     legacyHeaders: false,
     message: { message: "Too many requests, please try again later.", error: "Too many requests, please try again later." }
   });
+  const otpSendLimiter = (0, import_express_rate_limit.default)({
+    windowMs: 15 * 60 * 1e3,
+    max: 8,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => "otp-send:" + (0, import_express_rate_limit.ipKeyGenerator)(req.ip, 56),
+    message: { message: "Too many code requests. Please wait and try again.", error: "Too many code requests. Please wait and try again." }
+  });
+  const otpVerifyLimiter = (0, import_express_rate_limit.default)({
+    windowMs: 15 * 60 * 1e3,
+    max: 25,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => "otp-verify:" + (0, import_express_rate_limit.ipKeyGenerator)(req.ip, 56),
+    message: { message: "Too many verification attempts. Please wait and try again.", error: "Too many verification attempts. Please wait and try again." }
+  });
   app.use("/api/", apiLimiter);
   app.use("/api/login", loginLimiter);
+  app.use("/api/public/send-otp", otpSendLimiter);
+  app.use("/api/public/verify-otp", otpVerifyLimiter);
   app.use("/api/public/customer-me", customerReadLimiter);
   app.use("/api/public/customer-lookup", customerReadLimiter);
   app.use("/api/public/auth-status", signupProbeLimiter);
@@ -5273,7 +5556,7 @@ async function createApp(options = {}) {
   app.get("/api/health", async (_req, res) => {
     const config = envSnapshot();
     try {
-      await db.execute(import_drizzle_orm6.sql`SELECT 1`);
+      await db.execute(import_drizzle_orm8.sql`SELECT 1`);
       res.json({ status: "ok", db: "connected", config });
     } catch (e) {
       console.error("Health check DB error:", e);

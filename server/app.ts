@@ -98,8 +98,30 @@ export async function createApp(options: { serveStatic?: boolean } = {}) {
     message: { message: "Too many requests, please try again later.", error: "Too many requests, please try again later." },
   });
 
+  // SMS costs money per message, so sending is tightened beyond the global API
+  // cap. Per-number cooldowns and a 5-per-hour cap also live in customerOtp.
+  const otpSendLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 8,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => "otp-send:" + ipKeyGenerator(req.ip, 56),
+    message: { message: "Too many code requests. Please wait and try again.", error: "Too many code requests. Please wait and try again." },
+  });
+
+  const otpVerifyLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 25,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => "otp-verify:" + ipKeyGenerator(req.ip, 56),
+    message: { message: "Too many verification attempts. Please wait and try again.", error: "Too many verification attempts. Please wait and try again." },
+  });
+
   app.use("/api/", apiLimiter);
   app.use("/api/login", loginLimiter);
+  app.use("/api/public/send-otp", otpSendLimiter);
+  app.use("/api/public/verify-otp", otpVerifyLimiter);
   app.use("/api/public/customer-me", customerReadLimiter);
   app.use("/api/public/customer-lookup", customerReadLimiter);
   app.use("/api/public/auth-status", signupProbeLimiter);

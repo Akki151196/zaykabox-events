@@ -4,12 +4,14 @@ import { isAdmin } from "./replit_integrations/auth";
 import { registerAdminBulkRoutes } from "./admin-bulk";
 import { validateImageUrls } from "./imageValidation";
 import { CustomerAuthError, getRequestCustomer, normalizePhone, publicCustomer } from "./customerAuth";
+import { OtpError, isOtpConfigured, requestOtp, verifyOtp } from "./customerOtp";
+import { revokeCustomerSession } from "./customerSession";
 import { insertTestimonialSchema, insertGalleryItemSchema, insertOrderStatusHistorySchema, insertDailyDishSchema, insertExtraMenuItemSchema, insertBannerSchema, insertPromoBannerSchema, insertSiteSettingSchema, insertComplimentaryDishSchema, insertCompanySchema, insertKitchenInventorySchema, insertKitchenOrderSchema, insertExpenseConfigSchema, insertLoyaltyAccountSchema, insertLiveEventSchema } from "../shared/schema";
 import { calculateMenuPricing, evaluateTastingCredit, applyCoupon, DEFAULT_TASTING_RULES } from "../shared/pricing";
 
 const isDev = process.env.NODE_ENV !== "production";
 function serverError(res: Response, e: any, message = "Internal server error") {
-  if (e instanceof CustomerAuthError) {
+  if (e instanceof CustomerAuthError || e instanceof OtpError) {
     return res.status(e.status).json({ error: e.message, code: e.code });
   }
   console.error(e);
@@ -21,9 +23,9 @@ async function getAuthedCustomer(req: Request) {
 }
 
 function requireVerifiedEmail(customer: any, res: Response): boolean {
-  if (!customer.emailVerifiedAt) {
+  if (!customer.emailVerifiedAt && !customer.phoneVerifiedAt) {
     res.status(403).json({
-      error: "Please verify your email address before continuing. Check your inbox for the verification link.",
+      error: "Please verify your email address or mobile number before continuing.",
       code: "EMAIL_UNVERIFIED",
     });
     return false;
@@ -189,14 +191,26 @@ export function registerRoutes(app: Express) {
     } catch (e) { serverError(res, e); }
   });
 
-  // Phone/OTP login is intentionally disabled: customers sign in with Firebase
-  // (Google or email/password). Re-enable only with a real SMS provider.
-  app.post("/api/public/send-otp", (_req: Request, res: Response) => {
-    res.status(503).json({ error: "Phone login is currently unavailable. Please sign in with Google or email." });
+  // ── Mobile OTP login (APITxT) ───────────────────────────────────────────
+  app.post("/api/public/send-otp", async (req: Request, res: Response) => {
+    try {
+      const result = await requestOtp(req.body?.phone, req.ip);
+      res.json({ success: true, ...result });
+    } catch (e) {
+      serverError(res, e);
+    }
   });
 
-  app.post("/api/public/verify-otp", (_req: Request, res: Response) => {
-    res.status(503).json({ error: "Phone login is currently unavailable. Please sign in with Google or email." });
+  app.post("/api/public/verify-otp", async (req: Request, res: Response) => {
+    try {
+      const result = await verifyOtp(req.body?.phone, req.body?.otp ?? req.body?.code);
+      res.json({
+        token: result.token,
+        customer: publicCustomer(result.customer),
+      });
+    } catch (e) {
+      serverError(res, e);
+    }
   });
 
   app.get("/api/public/customer-me", async (req: Request, res: Response) => {
@@ -209,14 +223,24 @@ export function registerRoutes(app: Express) {
     }
   });
 
-  // Firebase sessions are ended in the browser. This endpoint exists so older
-  // clients get a clean response instead of a 404.
-  app.post("/api/public/customer-logout", (_req: Request, res: Response) => {
-    res.json({ success: true });
+  // Revokes a mobile-OTP session. Firebase sessions are ended in the browser.
+  app.post("/api/public/customer-logout", async (req: Request, res: Response) => {
+    try {
+      const authHeader = req.headers.authorization;
+      if (authHeader?.startsWith("Bearer ")) {
+        await revokeCustomerSession(authHeader.slice(7));
+      }
+      res.json({ success: true });
+    } catch (e) {
+      serverError(res, e);
+    }
   });
 
   app.get("/api/public/auth-status", (_req: Request, res: Response) => {
-    res.json({ configured: Boolean(process.env.FIREBASE_PROJECT_ID && process.env.FIREBASE_CLIENT_EMAIL && process.env.FIREBASE_PRIVATE_KEY) });
+    res.json({
+      configured: Boolean(process.env.FIREBASE_PROJECT_ID && process.env.FIREBASE_CLIENT_EMAIL && process.env.FIREBASE_PRIVATE_KEY),
+      otpConfigured: isOtpConfigured(),
+    });
   });
 
   // ── Customer account: addresses ─────────────────────────────────────────

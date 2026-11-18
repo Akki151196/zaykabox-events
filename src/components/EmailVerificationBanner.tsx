@@ -5,13 +5,13 @@ import { Button } from "@/components/ui/button";
 import { MailWarning, Loader2, X } from "lucide-react";
 
 const EmailVerificationBanner = () => {
-  const { isAuthenticated, emailVerified, customer, resendVerification, refreshVerification } = useCustomerAuth();
+  const { isAuthenticated, contactVerified, customer, resendVerification, refreshVerification } = useCustomerAuth();
   const { toast } = useToast();
   const [dismissed, setDismissed] = useState(false);
   const [sending, setSending] = useState(false);
   const [checking, setChecking] = useState(false);
 
-  if (!isAuthenticated || emailVerified || dismissed) return null;
+  if (!isAuthenticated || contactVerified || dismissed) return null;
 
   const handleResend = async () => {
     setSending(true);
@@ -45,7 +45,7 @@ const EmailVerificationBanner = () => {
         <div className="flex items-center gap-2">
           <MailWarning className="h-4 w-4 flex-shrink-0" />
           <span>
-            Please verify <span className="font-medium">{customer?.email || "your email"}</span> to place orders.
+            Please verify <span className="font-medium">{customer?.email || "your email"}</span> or your mobile number to place orders.
           </span>
         </div>
         <div className="flex items-center gap-2">

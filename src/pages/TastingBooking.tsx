@@ -35,7 +35,7 @@ const statusStyles: Record<string, string> = {
 };
 
 const TastingBooking = () => {
-  const { isAuthenticated, emailVerified, setShowLoginModal, setRedirectAfterLogin } = useCustomerAuth();
+  const { isAuthenticated, contactVerified, setShowLoginModal, setRedirectAfterLogin } = useCustomerAuth();
   const { toast } = useToast();
 
   const [eventType, setEventType] = useState("wedding");
@@ -107,7 +107,7 @@ const TastingBooking = () => {
 
   const requireAuth = () => {
     if (isAuthenticated) {
-      if (!emailVerified) {
+      if (!contactVerified) {
         toast({
           title: "Please verify your email",
           description: "Open the verification link we emailed you, then book your tasting.",

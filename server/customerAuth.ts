@@ -15,6 +15,7 @@ import { getAuth, type DecodedIdToken } from "firebase-admin/auth";
 import { sql } from "drizzle-orm";
 import { db } from "./db";
 import { storage } from "./storage";
+import { getCustomerBySessionToken, SESSION_TOKEN_PREFIX } from "./customerSession";
 
 export class CustomerAuthError extends Error {
   status: number;
@@ -86,6 +87,8 @@ export function publicCustomer(customer: any) {
     phone: customer.phone || null,
     photoUrl: customer.photoUrl || null,
     emailVerified: Boolean(customer.emailVerifiedAt),
+    phoneVerified: Boolean(customer.phoneVerifiedAt),
+    contactVerified: Boolean(customer.emailVerifiedAt || customer.phoneVerifiedAt),
     status: customer.status || "active",
   };
 }
@@ -218,7 +221,14 @@ export async function provisionCustomer(decoded: DecodedIdToken): Promise<any> {
 export async function getRequestCustomer(req: any): Promise<any | null> {
   const authHeader = req.headers?.authorization;
   if (!authHeader || !String(authHeader).startsWith("Bearer ")) return null;
-  const decoded = await verifyFirebaseIdToken(String(authHeader).slice(7));
+  const token = String(authHeader).slice(7);
+
+  // Mobile OTP sessions are opaque tokens issued by this server.
+  if (token.startsWith(SESSION_TOKEN_PREFIX)) {
+    return getCustomerBySessionToken(token);
+  }
+
+  const decoded = await verifyFirebaseIdToken(token);
   if (!decoded) return null;
   return provisionCustomer(decoded);
 }

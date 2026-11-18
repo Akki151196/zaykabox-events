@@ -58,7 +58,7 @@ const Checkout = () => {
 
   const { config, setGuestCount } = useEvent();
   const { toast } = useToast();
-  const { isAuthenticated, emailVerified, customer, setShowLoginModal, setRedirectAfterLogin } = useCustomerAuth();
+  const { isAuthenticated, contactVerified, customer, setShowLoginModal, setRedirectAfterLogin } = useCustomerAuth();
   const [submitted, setSubmitted] = useState(false);
   const [createdOrderId, setCreatedOrderId] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -118,7 +118,7 @@ const Checkout = () => {
       toast({ title: "Please log in to place your order", variant: "destructive" });
       return;
     }
-    if (!emailVerified) {
+    if (!contactVerified) {
       toast({
         title: "Please verify your email",
         description: "Open the verification link we emailed you, then try again.",

@@ -21,6 +21,8 @@ export interface CustomerProfile {
   phone: string | null;
   photoUrl: string | null;
   emailVerified: boolean;
+  phoneVerified: boolean;
+  contactVerified: boolean;
   status: string;
 }
 
@@ -29,7 +31,9 @@ interface CustomerAuthContextType {
   isAuthenticated: boolean;
   isLoading: boolean;
   emailVerified: boolean;
+  contactVerified: boolean;
   configured: boolean;
+  otpConfigured: boolean;
   showLoginModal: boolean;
   setShowLoginModal: (show: boolean) => void;
   redirectAfterLogin: string | null;
@@ -38,6 +42,8 @@ interface CustomerAuthContextType {
   signUp: (name: string, email: string, password: string) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
+  sendPhoneOtp: (phone: string) => Promise<void>;
+  verifyPhoneOtp: (phone: string, code: string) => Promise<void>;
   resendVerification: () => Promise<void>;
   refreshVerification: () => Promise<boolean>;
   logout: () => Promise<void>;
@@ -45,9 +51,29 @@ interface CustomerAuthContextType {
 
 const CustomerAuthContext = createContext<CustomerAuthContextType | null>(null);
 
-let cachedToken: string | null = null;
+const SESSION_STORAGE_KEY = "zaykabox_customer_token";
 
-/** Synchronous cached Firebase ID token. Prefer getFreshCustomerToken for requests. */
+function readStoredSession(): string | null {
+  try {
+    const value = localStorage.getItem(SESSION_STORAGE_KEY);
+    return value && value.startsWith("zk1_") ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function storeSession(token: string | null) {
+  try {
+    if (token) localStorage.setItem(SESSION_STORAGE_KEY, token);
+    else localStorage.removeItem(SESSION_STORAGE_KEY);
+  } catch {
+    /* ignore storage errors */
+  }
+}
+
+let cachedToken: string | null = readStoredSession();
+
+/** Synchronous cached token (Firebase ID token or mobile OTP session). */
 export function getCustomerToken(): string | null {
   return cachedToken;
 }
@@ -105,6 +131,22 @@ export function authErrorMessage(error: unknown): string {
   }
 }
 
+function toProfile(data: any): CustomerProfile {
+  const emailVerified = Boolean(data.emailVerified);
+  const phoneVerified = Boolean(data.phoneVerified);
+  return {
+    id: data.id,
+    name: data.name || "Customer",
+    email: data.email ?? null,
+    phone: data.phone ?? null,
+    photoUrl: data.photoUrl ?? null,
+    emailVerified,
+    phoneVerified,
+    contactVerified: Boolean(data.contactVerified ?? (emailVerified || phoneVerified)),
+    status: data.status || "active",
+  };
+}
+
 async function fetchProfile(token: string): Promise<CustomerProfile> {
   const res = await fetch("/api/public/customer-me", {
     headers: { Authorization: `Bearer ${token}` },
@@ -113,31 +155,25 @@ async function fetchProfile(token: string): Promise<CustomerProfile> {
     const body = await res.json().catch(() => ({}));
     throw new Error(body.error || "Could not load your account.");
   }
-  const data = await res.json();
-  return {
-    id: data.id,
-    name: data.name || "Customer",
-    email: data.email ?? null,
-    phone: data.phone ?? null,
-    photoUrl: data.photoUrl ?? null,
-    emailVerified: Boolean(data.emailVerified),
-    status: data.status || "active",
-  };
+  return toProfile(await res.json());
 }
 
 export function CustomerAuthProvider({ children }: { children: ReactNode }) {
   const [customer, setCustomer] = useState<CustomerProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [otpConfigured, setOtpConfigured] = useState(false);
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [redirectAfterLogin, setRedirectAfterLogin] = useState<string | null>(null);
   const mounted = useRef(true);
 
   const syncUser = useCallback(async (user: User | null) => {
     if (!user) {
+      if (cachedToken?.startsWith("zk1_")) return;
       cachedToken = null;
       if (mounted.current) setCustomer(null);
       return;
     }
+    storeSession(null);
     const token = await user.getIdToken();
     cachedToken = token;
     try {
@@ -153,18 +189,49 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  // Restore a saved mobile-OTP session (Firebase restores its own sessions).
+  useEffect(() => {
+    const stored = readStoredSession();
+    if (!stored) return;
+    cachedToken = stored;
+    fetchProfile(stored)
+      .then((profile) => {
+        if (mounted.current) setCustomer(profile);
+      })
+      .catch(() => {
+        cachedToken = null;
+        storeSession(null);
+      })
+      .finally(() => {
+        if (mounted.current && !firebaseAuth?.currentUser) setIsLoading(false);
+      });
+  }, []);
+
   useEffect(() => {
     mounted.current = true;
+
+    fetch("/api/public/auth-status")
+      .then((res) => res.json())
+      .then((data) => {
+        if (mounted.current) setOtpConfigured(Boolean(data?.otpConfigured));
+      })
+      .catch(() => {});
+
     if (!firebaseAuth) {
-      setIsLoading(false);
+      if (!readStoredSession()) setIsLoading(false);
       return () => {
         mounted.current = false;
       };
     }
 
     const unsubscribe = onIdTokenChanged(firebaseAuth, async (user) => {
-      cachedToken = user ? await user.getIdToken().catch(() => null) : null;
-      await syncUser(user);
+      if (user) {
+        cachedToken = await user.getIdToken().catch(() => null);
+        await syncUser(user);
+      } else if (!cachedToken?.startsWith("zk1_")) {
+        cachedToken = null;
+        if (mounted.current) setCustomer(null);
+      }
       if (mounted.current) setIsLoading(false);
     });
 
@@ -225,6 +292,29 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
     await sendPasswordResetEmail(auth, email.trim());
   }, []);
 
+  const sendPhoneOtp = useCallback(async (phone: string) => {
+    const res = await fetch("/api/public/send-otp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ phone }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "Could not send the code. Please try again.");
+  }, []);
+
+  const verifyPhoneOtp = useCallback(async (phone: string, code: string) => {
+    const res = await fetch("/api/public/verify-otp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ phone, otp: code }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "Could not verify the code. Please try again.");
+    cachedToken = data.token;
+    storeSession(data.token);
+    setCustomer(toProfile(data.customer));
+  }, []);
+
   const resendVerification = useCallback(async () => {
     const auth = requireAuth();
     const user = auth.currentUser;
@@ -242,7 +332,7 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
       const token = await user.getIdToken(true);
       cachedToken = token;
       const profile = await fetchProfile(token);
-      setCustomer({ ...profile, emailVerified: true });
+      setCustomer({ ...profile, emailVerified: true, contactVerified: true });
       return true;
     } catch {
       return false;
@@ -250,10 +340,18 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const logout = useCallback(async () => {
+    const token = cachedToken;
     try {
+      if (token?.startsWith("zk1_")) {
+        await fetch("/api/public/customer-logout", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+        }).catch(() => {});
+      }
       if (firebaseAuth) await signOut(firebaseAuth);
     } catch { /* ignore */ }
     cachedToken = null;
+    storeSession(null);
     setCustomer(null);
   }, []);
 
@@ -264,7 +362,9 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
         isAuthenticated: !!customer,
         isLoading,
         emailVerified: Boolean(customer?.emailVerified),
+        contactVerified: Boolean(customer?.contactVerified),
         configured: firebaseConfigured,
+        otpConfigured,
         showLoginModal,
         setShowLoginModal,
         redirectAfterLogin,
@@ -273,6 +373,8 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
         signUp,
         signInWithGoogle: signInWithGoogleFn,
         resetPassword,
+        sendPhoneOtp,
+        verifyPhoneOtp,
         resendVerification,
         refreshVerification,
         logout,
