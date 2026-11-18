@@ -2992,15 +2992,30 @@ async function sendViaProvider(phone, code) {
       "OTP_NOT_CONFIGURED"
     );
   }
-  const url = new URL(PROVIDER_URL);
-  url.searchParams.set("authkey", key);
-  url.searchParams.set("mobile", toProviderNumber(phone));
-  url.searchParams.set("otp", code);
-  url.searchParams.set("channel", "sms");
+  const form = new URLSearchParams();
+  form.set("authkey", key);
+  form.set("mobile", toProviderNumber(phone));
+  form.set("otp", code);
+  form.set("channel", (process.env.APITXT_CHANNEL || "sms").trim());
+  const optional = [
+    ["template_id", process.env.APITXT_TEMPLATE_ID],
+    ["template_name", process.env.APITXT_TEMPLATE_NAME],
+    ["project_ref_id", process.env.APITXT_PROJECT_REF_ID],
+    ["country", process.env.APITXT_COUNTRY]
+  ];
+  for (const [name, value] of optional) {
+    const trimmed = String(value || "").trim();
+    if (trimmed) form.set(name, trimmed);
+  }
   let status = 0;
   let body = null;
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(12e3) });
+    const res = await fetch(PROVIDER_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: form.toString(),
+      signal: AbortSignal.timeout(12e3)
+    });
     status = res.status;
     body = await res.json().catch(() => null);
   } catch (error) {
