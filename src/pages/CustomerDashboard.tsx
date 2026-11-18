@@ -318,7 +318,9 @@ const CustomerDashboard = () => {
           <div>
             <p className="text-xs uppercase tracking-widest text-primary font-bold">My account</p>
             <h1 className="text-3xl font-display font-bold">Hi {customer?.name || "there"}</h1>
-            <p className="text-muted-foreground text-sm">{customer?.phone}{customer?.email ? ` · ${customer.email}` : ""}</p>
+            <p className="text-muted-foreground text-sm">
+              {[customer?.phone, customer?.email].filter(Boolean).join(" · ") || "Add your contact details"}
+            </p>
           </div>
           <div className="flex gap-2">
             <Button variant="outline" size="sm" onClick={load}><RefreshCw className="h-4 w-4 mr-1" /> Refresh</Button>
@@ -680,10 +682,10 @@ const CustomerDashboard = () => {
               <CardHeader><CardTitle className="text-lg flex items-center gap-2"><User className="h-5 w-5" /> Profile</CardTitle></CardHeader>
               <CardContent className="space-y-3 text-sm">
                 <div className="flex justify-between border-b pb-2"><span className="text-muted-foreground">Name</span><span className="font-medium">{customer?.name || "—"}</span></div>
-                <div className="flex justify-between border-b pb-2"><span className="text-muted-foreground">Phone</span><span className="font-medium">{customer?.phone}</span></div>
+                <div className="flex justify-between border-b pb-2"><span className="text-muted-foreground">Phone</span><span className="font-medium">{customer?.phone || "Not added"}</span></div>
                 <div className="flex justify-between border-b pb-2"><span className="text-muted-foreground">Email</span><span className="font-medium">{customer?.email || "Not added"}</span></div>
                 <div className="flex justify-between"><span className="text-muted-foreground">Loyalty</span><Link to="/account" className="text-primary font-medium">View offers</Link></div>
-                <p className="text-xs text-muted-foreground pt-2">Your phone number is used for login and order communication. Contact support to update your registered number.</p>
+                <p className="text-xs text-muted-foreground pt-2">You sign in with your email address. Contact support to update your registered phone number.</p>
               </CardContent>
             </Card>
           </TabsContent>

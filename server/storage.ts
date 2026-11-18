@@ -919,7 +919,15 @@ export const storage = {
     return filtered.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   },
   async createNotification(data: any): Promise<any> {
-    return sheetsClient.append("Notifications", data);
+    const payload = { ...data };
+    // Admin-composed notifications often only carry a phone number. Resolve it
+    // to the account so the message shows up in that customer's dashboard.
+    if (!payload.customerId && payload.customerPhone) {
+      const normalized = String(payload.customerPhone).replace(/\s/g, "");
+      const owner = await sheetsClient.findOneBy("Customers", "phone", normalized);
+      if (owner) payload.customerId = owner.id;
+    }
+    return sheetsClient.append("Notifications", payload);
   },
   async updateNotification(id: number, data: any): Promise<any | undefined> {
     return sheetsClient.update("Notifications", id, data);

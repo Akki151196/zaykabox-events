@@ -1,7 +1,8 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { useEvent } from "@/contexts/EventContext";
+import { useCustomerAuth, getFreshCustomerToken } from "@/contexts/CustomerAuthContext";
 import { Button } from "@/components/ui/button";
 import { SafeImage } from "@/components/SafeImage";
 import { Input } from "@/components/ui/input";
@@ -57,6 +58,7 @@ const Checkout = () => {
 
   const { config, setGuestCount } = useEvent();
   const { toast } = useToast();
+  const { isAuthenticated, emailVerified, customer, setShowLoginModal, setRedirectAfterLogin } = useCustomerAuth();
   const [submitted, setSubmitted] = useState(false);
   const [createdOrderId, setCreatedOrderId] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -73,6 +75,15 @@ const Checkout = () => {
   const guestCount = config.guestCount || 10;
   const minGuests = pkg?.minGuests || 10;
   const maxGuests = pkg?.maxGuests || 500;
+
+  useEffect(() => {
+    if (!customer) return;
+    setForm((prev) => ({
+      ...prev,
+      name: prev.name || customer.name || "",
+      phone: prev.phone || customer.phone || "",
+    }));
+  }, [customer]);
 
   const getEffectivePrice = (p: any, guests: number) => {
     if (p.priceSlab1 && p.priceSlab2) {
@@ -101,6 +112,20 @@ const Checkout = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isAuthenticated) {
+      setRedirectAfterLogin(window.location.pathname + window.location.search);
+      setShowLoginModal(true);
+      toast({ title: "Please log in to place your order", variant: "destructive" });
+      return;
+    }
+    if (!emailVerified) {
+      toast({
+        title: "Please verify your email",
+        description: "Open the verification link we emailed you, then try again.",
+        variant: "destructive",
+      });
+      return;
+    }
     if (guestCount < 10) {
       toast({ title: "Minimum 10 guests required", variant: "destructive" });
       return;
@@ -115,9 +140,13 @@ const Checkout = () => {
     }
     setSubmitting(true);
     try {
+      const token = await getFreshCustomerToken();
       const res = await fetch("/api/orders", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({
           packageId: pkg.id,
           cityId: pkg.cityId,
@@ -136,13 +165,27 @@ const Checkout = () => {
           status: "pending",
         }),
       });
-      if (!res.ok) throw new Error("Failed to create order");
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        if (res.status === 401) {
+          setShowLoginModal(true);
+          throw new Error("Please log in to place your order.");
+        }
+        if (body.code === "EMAIL_UNVERIFIED") {
+          throw new Error("Please verify your email address, then try again.");
+        }
+        throw new Error(body.error || "Failed to create order");
+      }
       const orderData = await res.json();
       setCreatedOrderId(orderData.id);
       setSubmitted(true);
       toast({ title: "Booking Confirmed!", description: "We'll contact you shortly to confirm details." });
-    } catch {
-      toast({ title: "Something went wrong", description: "Please try again.", variant: "destructive" });
+    } catch (err) {
+      toast({
+        title: "Something went wrong",
+        description: err instanceof Error ? err.message : "Please try again.",
+        variant: "destructive",
+      });
     } finally {
       setSubmitting(false);
     }

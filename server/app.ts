@@ -1,6 +1,6 @@
 import express from "express";
 import helmet from "helmet";
-import rateLimit from "express-rate-limit";
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import { sql } from "drizzle-orm";
 import { registerRoutes } from "./routes";
 import { auditAdminMutations } from "./admin-audit";
@@ -12,6 +12,7 @@ import { pgClient } from "./pgClient";
 import { envSnapshot } from "./env";
 import path from "path";
 import fs from "fs";
+import crypto from "crypto";
 
 export async function createApp(options: { serveStatic?: boolean } = {}) {
   const { serveStatic = false } = options;
@@ -49,8 +50,67 @@ export async function createApp(options: { serveStatic?: boolean } = {}) {
     message: { message: "Too many login attempts, please try again in 15 minutes.", error: "Too many login attempts, please try again in 15 minutes." },
   });
 
+  // Customers authenticate with a Firebase ID token in the Authorization header
+  // (Google or email/password). Firebase itself is rate limited by Google, but
+  // our API still needs its own protection: limit authenticated traffic per
+  // account token, and fall back to IP for anonymous callers.
+  const customerKey = (req: any) => {
+    const auth = String(req.headers?.authorization || "");
+    const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+    if (token) {
+      return "token:" + crypto.createHash("sha256").update(token).digest("hex").slice(0, 32);
+    }
+    return "ip:" + ipKeyGenerator(req.ip, 56);
+  };
+
+  const customerReadLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 300,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: customerKey,
+    message: { message: "Too many requests, please try again later.", error: "Too many requests, please try again later." },
+  });
+
+  const customerWriteLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 60,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: customerKey,
+    message: { message: "Too many changes in a short time. Please wait a few minutes and try again.", error: "Too many changes in a short time. Please wait a few minutes and try again." },
+  });
+
+  const orderLimiter = rateLimit({
+    windowMs: 60 * 60 * 1000,
+    max: 15,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: customerKey,
+    message: { message: "You have submitted too many orders. Please contact us on WhatsApp for help.", error: "Too many order attempts. Please try again later." },
+  });
+
+  const signupProbeLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 120,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { message: "Too many requests, please try again later.", error: "Too many requests, please try again later." },
+  });
+
   app.use("/api/", apiLimiter);
   app.use("/api/login", loginLimiter);
+  app.use("/api/public/customer-me", customerReadLimiter);
+  app.use("/api/public/customer-lookup", customerReadLimiter);
+  app.use("/api/public/auth-status", signupProbeLimiter);
+  app.use("/api/public/me", customerReadLimiter);
+  app.post("/api/public/me", customerWriteLimiter);
+  app.use("/api/public/tastings", customerWriteLimiter);
+  app.use("/api/public/quotations", customerWriteLimiter);
+  app.use("/api/public/reviews", customerWriteLimiter);
+  app.use("/api/public/dish-reviews", customerWriteLimiter);
+  app.use("/api/public/support-tickets", customerWriteLimiter);
+  app.post("/api/orders", orderLimiter);
   app.use(express.json({ limit: "2mb" }));
   app.use("/api", auditAdminMutations);
 

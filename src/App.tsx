@@ -8,7 +8,8 @@ import { EventProvider } from "@/contexts/EventContext";
 import { CustomerAuthProvider, useCustomerAuth } from "@/contexts/CustomerAuthContext";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
-import OtpLoginModal from "@/components/OtpLoginModal";
+import AuthModal from "@/components/AuthModal";
+import EmailVerificationBanner from "@/components/EmailVerificationBanner";
 import AdminLayout from "@/components/AdminLayout";
 import Index from "./pages/Index";
 import Packages from "./pages/Packages";
@@ -156,7 +157,8 @@ const AppContent = () => {
   return (
     <>
       <Header />
-      <OtpLoginModal />
+      <EmailVerificationBanner />
+      <AuthModal />
       <Routes>
         <Route path="/" element={<Index />} />
         <Route path="/packages" element={<Packages />} />

@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { useCustomerAuth, getCustomerToken } from "@/contexts/CustomerAuthContext";
+import { useCustomerAuth, getFreshCustomerToken } from "@/contexts/CustomerAuthContext";
 import { Phone, Package, Calendar, Users, IndianRupee, ArrowRight, ShoppingBag, Loader2 } from "lucide-react";
 
 const statusColors: Record<string, string> = {
@@ -28,25 +28,29 @@ const MyOrders = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const token = getCustomerToken();
-    if (!token) {
-      setLoading(false);
-      return;
-    }
-    fetch("/api/public/customer-lookup", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-    })
-      .then((res) => {
-        if (res.ok) return res.json();
-        return { orders: [] };
+    let cancelled = false;
+    (async () => {
+      const token = await getFreshCustomerToken();
+      if (!token) {
+        if (!cancelled) setLoading(false);
+        return;
+      }
+      fetch("/api/public/customer-lookup", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
       })
-      .then((data) => setOrders(data.orders || []))
-      .catch(() => setOrders([]))
-      .finally(() => setLoading(false));
+        .then((res) => {
+          if (res.ok) return res.json();
+          return { orders: [] };
+        })
+        .then((data) => { if (!cancelled) setOrders(data.orders || []); })
+        .catch(() => { if (!cancelled) setOrders([]); })
+        .finally(() => { if (!cancelled) setLoading(false); });
+    })();
+    return () => { cancelled = true; };
   }, []);
 
   return (
@@ -66,7 +70,7 @@ const MyOrders = () => {
             </div>
             <div>
               <p className="font-medium">{customer.name}</p>
-              <p className="text-sm text-muted-foreground">{customer.phone}</p>
+              <p className="text-sm text-muted-foreground">{customer.phone || customer.email}</p>
             </div>
           </div>
         )}

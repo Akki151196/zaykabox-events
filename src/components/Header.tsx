@@ -1,10 +1,19 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { MapPin, ShoppingBag, Menu, X, LogOut, User } from "lucide-react";
+import { MapPin, ShoppingBag, Menu, X, LogOut, User, Package, LayoutDashboard } from "lucide-react";
 import { useEvent } from "@/contexts/EventContext";
 import { useCustomerAuth } from "@/contexts/CustomerAuthContext";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 const Header = () => {
   const { config } = useEvent();
@@ -120,19 +129,46 @@ const Header = () => {
             </div>
           )}
           {isAuthenticated ? (
-            <div className="flex items-center gap-2">
-              <span className="hidden sm:inline text-sm text-muted-foreground">
-                {customer?.name || customer?.phone}
-              </span>
-              <Button
-                size="icon"
-                variant="ghost"
-                onClick={handleLogout}
-                title="Logout"
-              >
-                <LogOut className="h-4 w-4" />
-              </Button>
-            </div>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  className="flex items-center gap-2 rounded-full border pl-1 pr-2 py-1 hover:bg-accent transition-colors"
+                  aria-label="Account menu"
+                  data-testid="button-account-menu"
+                >
+                  <Avatar className="h-7 w-7">
+                    <AvatarImage src={customer?.photoUrl || undefined} alt={customer?.name || "Account"} />
+                    <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
+                      {(customer?.name || customer?.email || "Z").slice(0, 1).toUpperCase()}
+                    </AvatarFallback>
+                  </Avatar>
+                  <span className="hidden sm:inline text-sm font-medium max-w-[120px] truncate">
+                    {customer?.name || customer?.email}
+                  </span>
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuLabel>
+                  <p className="font-medium truncate">{customer?.name || "Customer"}</p>
+                  <p className="text-xs font-normal text-muted-foreground truncate">{customer?.email}</p>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild>
+                  <Link to="/my-orders" className="cursor-pointer">
+                    <Package className="h-4 w-4 mr-2" /> My Orders
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/account" className="cursor-pointer">
+                    <LayoutDashboard className="h-4 w-4 mr-2" /> My Account
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={handleLogout} className="cursor-pointer text-red-600 focus:text-red-600">
+                  <LogOut className="h-4 w-4 mr-2" /> Sign out
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           ) : (
             <Button
               size="sm"

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { getCustomerToken } from "@/contexts/CustomerAuthContext";
+import { getFreshCustomerToken } from "@/contexts/CustomerAuthContext";
 import { Search, CheckCircle2, Clock, Truck, ChefHat, PackageCheck, PartyPopper, Circle } from "lucide-react";
 
 const statusSteps = [
@@ -45,7 +45,7 @@ const OrderTracking = () => {
     queryKey: ["/api/public/order-tracking", searchId],
     queryFn: async () => {
       if (!searchId) return null;
-      const token = getCustomerToken();
+      const token = await getFreshCustomerToken();
       const headers: Record<string, string> = {};
       if (token) headers["Authorization"] = `Bearer ${token}`;
       const res = await fetch(`/api/public/order-tracking/${searchId}`, { headers });

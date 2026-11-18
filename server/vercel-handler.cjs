@@ -229,6 +229,7 @@ var init_schema = __esm({
     });
     orders = (0, import_pg_core3.pgTable)("orders", {
       id: (0, import_pg_core3.serial)("id").primaryKey(),
+      customerId: (0, import_pg_core3.integer)("customer_id").references(() => customers.id),
       packageId: (0, import_pg_core3.integer)("package_id").references(() => packages.id),
       cityId: (0, import_pg_core3.integer)("city_id").references(() => cities.id),
       customerName: (0, import_pg_core3.varchar)("customer_name", { length: 200 }).notNull(),
@@ -364,11 +365,16 @@ var init_schema = __esm({
     });
     customers = (0, import_pg_core3.pgTable)("customers", {
       id: (0, import_pg_core3.serial)("id").primaryKey(),
+      firebaseUid: (0, import_pg_core3.varchar)("firebase_uid", { length: 128 }).unique(),
       name: (0, import_pg_core3.varchar)("name", { length: 200 }).notNull(),
-      phone: (0, import_pg_core3.varchar)("phone", { length: 20 }).notNull().unique(),
-      email: (0, import_pg_core3.varchar)("email", { length: 200 }),
+      phone: (0, import_pg_core3.varchar)("phone", { length: 20 }).unique(),
+      email: (0, import_pg_core3.varchar)("email", { length: 200 }).unique(),
+      photoUrl: (0, import_pg_core3.text)("photo_url"),
       address: (0, import_pg_core3.text)("address"),
-      createdAt: (0, import_pg_core3.timestamp)("created_at").notNull().defaultNow()
+      emailVerifiedAt: (0, import_pg_core3.timestamp)("email_verified_at", { withTimezone: true }),
+      status: (0, import_pg_core3.varchar)("status", { length: 20 }).notNull().default("active"),
+      createdAt: (0, import_pg_core3.timestamp)("created_at").notNull().defaultNow(),
+      updatedAt: (0, import_pg_core3.timestamp)("updated_at", { withTimezone: true }).notNull().defaultNow()
     });
     companies = (0, import_pg_core3.pgTable)("companies", {
       id: (0, import_pg_core3.serial)("id").primaryKey(),
@@ -487,6 +493,7 @@ var init_schema = __esm({
     });
     tastings = (0, import_pg_core3.pgTable)("tastings", {
       id: (0, import_pg_core3.serial)("id").primaryKey(),
+      customerId: (0, import_pg_core3.integer)("customer_id").references(() => customers.id),
       customerPhone: (0, import_pg_core3.varchar)("customer_phone", { length: 20 }).notNull(),
       customerName: (0, import_pg_core3.varchar)("customer_name", { length: 200 }).notNull(),
       customerEmail: (0, import_pg_core3.varchar)("customer_email", { length: 200 }),
@@ -509,6 +516,7 @@ var init_schema = __esm({
     });
     tastingCredits = (0, import_pg_core3.pgTable)("tasting_credits", {
       id: (0, import_pg_core3.serial)("id").primaryKey(),
+      customerId: (0, import_pg_core3.integer)("customer_id").references(() => customers.id),
       customerPhone: (0, import_pg_core3.varchar)("customer_phone", { length: 20 }).notNull(),
       tastingId: (0, import_pg_core3.integer)("tasting_id").references(() => tastings.id),
       amount: (0, import_pg_core3.integer)("amount").notNull().default(0),
@@ -519,6 +527,7 @@ var init_schema = __esm({
     });
     quotations = (0, import_pg_core3.pgTable)("quotations", {
       id: (0, import_pg_core3.serial)("id").primaryKey(),
+      customerId: (0, import_pg_core3.integer)("customer_id").references(() => customers.id),
       customerPhone: (0, import_pg_core3.varchar)("customer_phone", { length: 20 }).notNull(),
       customerName: (0, import_pg_core3.varchar)("customer_name", { length: 200 }).notNull(),
       customerEmail: (0, import_pg_core3.varchar)("customer_email", { length: 200 }),
@@ -540,6 +549,7 @@ var init_schema = __esm({
     });
     refunds = (0, import_pg_core3.pgTable)("refunds", {
       id: (0, import_pg_core3.serial)("id").primaryKey(),
+      customerId: (0, import_pg_core3.integer)("customer_id").references(() => customers.id),
       orderId: (0, import_pg_core3.integer)("order_id"),
       paymentId: (0, import_pg_core3.integer)("payment_id"),
       customerPhone: (0, import_pg_core3.varchar)("customer_phone", { length: 20 }),
@@ -566,6 +576,7 @@ var init_schema = __esm({
     });
     reviews = (0, import_pg_core3.pgTable)("reviews", {
       id: (0, import_pg_core3.serial)("id").primaryKey(),
+      customerId: (0, import_pg_core3.integer)("customer_id").references(() => customers.id),
       customerPhone: (0, import_pg_core3.varchar)("customer_phone", { length: 20 }),
       customerName: (0, import_pg_core3.varchar)("customer_name", { length: 200 }),
       orderId: (0, import_pg_core3.integer)("order_id"),
@@ -578,6 +589,7 @@ var init_schema = __esm({
     });
     dishReviews = (0, import_pg_core3.pgTable)("dish_reviews", {
       id: (0, import_pg_core3.serial)("id").primaryKey(),
+      customerId: (0, import_pg_core3.integer)("customer_id").references(() => customers.id),
       customerPhone: (0, import_pg_core3.varchar)("customer_phone", { length: 20 }),
       customerName: (0, import_pg_core3.varchar)("customer_name", { length: 200 }),
       orderId: (0, import_pg_core3.integer)("order_id"),
@@ -594,6 +606,7 @@ var init_schema = __esm({
     });
     addresses = (0, import_pg_core3.pgTable)("addresses", {
       id: (0, import_pg_core3.serial)("id").primaryKey(),
+      customerId: (0, import_pg_core3.integer)("customer_id").references(() => customers.id),
       customerPhone: (0, import_pg_core3.varchar)("customer_phone", { length: 20 }).notNull(),
       label: (0, import_pg_core3.varchar)("label", { length: 50 }).notNull().default("Home"),
       line1: (0, import_pg_core3.text)("line1").notNull(),
@@ -605,6 +618,7 @@ var init_schema = __esm({
     });
     notifications = (0, import_pg_core3.pgTable)("notifications", {
       id: (0, import_pg_core3.serial)("id").primaryKey(),
+      customerId: (0, import_pg_core3.integer)("customer_id").references(() => customers.id),
       audience: (0, import_pg_core3.varchar)("audience", { length: 20 }).notNull().default("customer"),
       customerPhone: (0, import_pg_core3.varchar)("customer_phone", { length: 20 }),
       title: (0, import_pg_core3.varchar)("title", { length: 200 }).notNull(),
@@ -615,6 +629,7 @@ var init_schema = __esm({
     });
     supportTickets = (0, import_pg_core3.pgTable)("support_tickets", {
       id: (0, import_pg_core3.serial)("id").primaryKey(),
+      customerId: (0, import_pg_core3.integer)("customer_id").references(() => customers.id),
       customerPhone: (0, import_pg_core3.varchar)("customer_phone", { length: 20 }),
       orderId: (0, import_pg_core3.integer)("order_id"),
       subject: (0, import_pg_core3.varchar)("subject", { length: 200 }).notNull(),
@@ -1032,6 +1047,30 @@ var storage_exports = {};
 __export(storage_exports, {
   storage: () => storage
 });
+async function decorateOrders(rows) {
+  const allPackages = await pgClient.getAll("Packages");
+  const pkgMap = new Map(allPackages.map((p) => [p.id, p]));
+  return rows.map((o) => {
+    const pkg = pkgMap.get(o.packageId);
+    return {
+      id: o.id,
+      customerName: o.customerName,
+      customerPhone: o.customerPhone,
+      eventDate: o.eventDate,
+      guestCount: o.guestCount,
+      totalAmount: o.totalAmount,
+      status: o.status,
+      trackingStatus: o.trackingStatus,
+      serviceType: o.serviceType,
+      createdAt: o.createdAt,
+      packageName: pkg?.name || null,
+      packageImage: pkg?.image || null,
+      customMenuItems: o.customMenuItems || [],
+      selectedAddOns: o.selectedAddOns || [],
+      packageMenuItems: pkg?.menuItems || []
+    };
+  }).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+}
 var import_crypto, storage;
 var init_storage = __esm({
   "server/storage.ts"() {
@@ -1388,32 +1427,31 @@ var init_storage = __esm({
         const normalized = phone.replace(/\s/g, "");
         return pgClient.findOneBy("Customers", "phone", normalized);
       },
+      async getCustomerByFirebaseUid(firebaseUid) {
+        return pgClient.findOneBy("Customers", "firebaseUid", firebaseUid);
+      },
+      async getCustomerByEmail(email) {
+        const normalized = email.trim().toLowerCase();
+        if (!normalized) return void 0;
+        return pgClient.findOneBy("Customers", "email", normalized);
+      },
+      async getCustomerById(id) {
+        return pgClient.getById("Customers", id);
+      },
+      async createCustomer(data) {
+        return pgClient.append("Customers", data);
+      },
+      async updateCustomer(id, data) {
+        return pgClient.update("Customers", id, data);
+      },
       async getCustomerOrders(phone) {
         const normalized = phone.replace(/\s/g, "");
         const allOrders = await pgClient.getAll("Orders");
-        const phoneOrders = allOrders.filter((o) => o.customerPhone === normalized);
-        const allPackages = await pgClient.getAll("Packages");
-        const pkgMap = new Map(allPackages.map((p) => [p.id, p]));
-        return phoneOrders.map((o) => {
-          const pkg = pkgMap.get(o.packageId);
-          return {
-            id: o.id,
-            customerName: o.customerName,
-            customerPhone: o.customerPhone,
-            eventDate: o.eventDate,
-            guestCount: o.guestCount,
-            totalAmount: o.totalAmount,
-            status: o.status,
-            trackingStatus: o.trackingStatus,
-            serviceType: o.serviceType,
-            createdAt: o.createdAt,
-            packageName: pkg?.name || null,
-            packageImage: pkg?.image || null,
-            customMenuItems: o.customMenuItems || [],
-            selectedAddOns: o.selectedAddOns || [],
-            packageMenuItems: pkg?.menuItems || []
-          };
-        }).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        return decorateOrders(allOrders.filter((o) => o.customerPhone === normalized));
+      },
+      async getOrdersByCustomerId(customerId) {
+        const allOrders = await pgClient.getAll("Orders");
+        return decorateOrders(allOrders.filter((o) => o.customerId === customerId));
       },
       async getAllCustomersWithOrderCounts() {
         const allCustomers = await pgClient.getAll("Customers");
@@ -1678,6 +1716,10 @@ var init_storage = __esm({
         const rows = await pgClient.findBy("Tastings", "customerPhone", phone.replace(/\s/g, ""));
         return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
       },
+      async getTastingsByCustomerId(customerId) {
+        const rows = await pgClient.findBy("Tastings", "customerId", customerId);
+        return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      },
       async getTasting(id) {
         return pgClient.getById("Tastings", id);
       },
@@ -1694,6 +1736,9 @@ var init_storage = __esm({
       async getTastingCreditsByPhone(phone) {
         return pgClient.findBy("TastingCredits", "customerPhone", phone.replace(/\s/g, ""));
       },
+      async getTastingCreditsByCustomerId(customerId) {
+        return pgClient.findBy("TastingCredits", "customerId", customerId);
+      },
       async createTastingCredit(data) {
         return pgClient.append("TastingCredits", data);
       },
@@ -1707,6 +1752,10 @@ var init_storage = __esm({
       },
       async getQuotationsByPhone(phone) {
         const rows = await pgClient.findBy("Quotations", "customerPhone", phone.replace(/\s/g, ""));
+        return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      },
+      async getQuotationsByCustomerId(customerId) {
+        const rows = await pgClient.findBy("Quotations", "customerId", customerId);
         return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
       },
       async getQuotation(id) {
@@ -1725,6 +1774,9 @@ var init_storage = __esm({
       },
       async getRefundsByPhone(phone) {
         return pgClient.findBy("Refunds", "customerPhone", phone.replace(/\s/g, ""));
+      },
+      async getRefundsByCustomerId(customerId) {
+        return pgClient.findBy("Refunds", "customerId", customerId);
       },
       async getRefund(id) {
         return pgClient.getById("Refunds", id);
@@ -1781,6 +1833,14 @@ var init_storage = __esm({
         const normalized = phone.replace(/\s/g, "");
         return rows.filter((r) => r.customerPhone === normalized).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
       },
+      async getDishReviewsByCustomerId(customerId) {
+        const rows = await pgClient.findBy("DishReviews", "customerId", customerId);
+        return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      },
+      async getReviewsByCustomerId(customerId) {
+        const rows = await pgClient.findBy("Reviews", "customerId", customerId);
+        return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      },
       async getDishRatingSummary() {
         const rows = await pgClient.getAll("DishReviews");
         const summary = /* @__PURE__ */ new Map();
@@ -1806,6 +1866,9 @@ var init_storage = __esm({
       async getAddressesByPhone(phone) {
         return pgClient.findBy("Addresses", "customerPhone", phone.replace(/\s/g, ""));
       },
+      async getAddressesByCustomerId(customerId) {
+        return pgClient.findBy("Addresses", "customerId", customerId);
+      },
       async createAddress(data) {
         return pgClient.append("Addresses", data);
       },
@@ -1821,8 +1884,19 @@ var init_storage = __esm({
         const filtered = phone ? rows.filter((n) => n.audience === "all" || n.customerPhone === phone.replace(/\s/g, "")) : rows;
         return filtered.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
       },
+      async getNotificationsByCustomerId(customerId) {
+        const rows = await pgClient.getAll("Notifications");
+        const filtered = rows.filter((n) => n.audience === "all" || n.customerId === customerId);
+        return filtered.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      },
       async createNotification(data) {
-        return pgClient.append("Notifications", data);
+        const payload = { ...data };
+        if (!payload.customerId && payload.customerPhone) {
+          const normalized = String(payload.customerPhone).replace(/\s/g, "");
+          const owner = await pgClient.findOneBy("Customers", "phone", normalized);
+          if (owner) payload.customerId = owner.id;
+        }
+        return pgClient.append("Notifications", payload);
       },
       async updateNotification(id, data) {
         return pgClient.update("Notifications", id, data);
@@ -1833,6 +1907,10 @@ var init_storage = __esm({
       // ── Support tickets ────────────────────────────────────────────────────
       async getSupportTickets(phone) {
         const rows = phone ? await pgClient.findBy("SupportTickets", "customerPhone", phone.replace(/\s/g, "")) : await pgClient.getAll("SupportTickets");
+        return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      },
+      async getSupportTicketsByCustomerId(customerId) {
+        const rows = await pgClient.findBy("SupportTickets", "customerId", customerId);
         return rows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
       },
       async createSupportTicket(data) {
@@ -1976,7 +2054,7 @@ module.exports = __toCommonJS(handler_exports);
 var import_express = __toESM(require("express"), 1);
 var import_helmet = __toESM(require("helmet"), 1);
 var import_express_rate_limit = __toESM(require("express-rate-limit"), 1);
-var import_drizzle_orm5 = require("drizzle-orm");
+var import_drizzle_orm6 = require("drizzle-orm");
 
 // server/routes.ts
 init_storage();
@@ -2604,6 +2682,183 @@ function validateImageUrls(fields) {
   return null;
 }
 
+// server/customerAuth.ts
+var import_app = require("firebase-admin/app");
+var import_auth3 = require("firebase-admin/auth");
+var import_drizzle_orm4 = require("drizzle-orm");
+init_db();
+init_storage();
+var CustomerAuthError = class extends Error {
+  status;
+  code;
+  constructor(message, status = 401, code = "CUSTOMER_AUTH") {
+    super(message);
+    this.name = "CustomerAuthError";
+    this.status = status;
+    this.code = code;
+  }
+};
+function env(name) {
+  return (process.env[name] || "").trim();
+}
+function isFirebaseConfigured() {
+  return Boolean(env("FIREBASE_PROJECT_ID") && env("FIREBASE_CLIENT_EMAIL") && env("FIREBASE_PRIVATE_KEY"));
+}
+var appReady = false;
+function ensureFirebaseApp() {
+  if (appReady) return;
+  if (!isFirebaseConfigured()) {
+    throw new CustomerAuthError("Customer sign-in is not configured on this server.", 503, "AUTH_NOT_CONFIGURED");
+  }
+  if (!(0, import_app.getApps)().length) {
+    (0, import_app.initializeApp)({
+      credential: (0, import_app.cert)({
+        projectId: env("FIREBASE_PROJECT_ID"),
+        clientEmail: env("FIREBASE_CLIENT_EMAIL"),
+        // Vercel/dotenv store newlines as the literal characters \n.
+        privateKey: env("FIREBASE_PRIVATE_KEY").replace(/\\n/g, "\n")
+      })
+    });
+  }
+  appReady = true;
+}
+async function verifyFirebaseIdToken(idToken) {
+  if (!idToken) return null;
+  ensureFirebaseApp();
+  try {
+    return await (0, import_auth3.getAuth)().verifyIdToken(idToken, true);
+  } catch {
+    return null;
+  }
+}
+function normalizeEmail(email) {
+  const value = String(email || "").trim().toLowerCase();
+  return value || null;
+}
+function normalizePhone(phone) {
+  const digits = String(phone || "").replace(/\D/g, "");
+  return digits || null;
+}
+function publicCustomer(customer) {
+  if (!customer) return null;
+  return {
+    id: customer.id,
+    name: customer.name,
+    email: customer.email || null,
+    phone: customer.phone || null,
+    photoUrl: customer.photoUrl || null,
+    emailVerified: Boolean(customer.emailVerifiedAt),
+    status: customer.status || "active"
+  };
+}
+var EMAIL_CLAIM_TABLES = ["orders", "tastings", "quotations"];
+var PHONE_CLAIM_TABLES = [
+  "orders",
+  "tastings",
+  "tasting_credits",
+  "quotations",
+  "refunds",
+  "reviews",
+  "dish_reviews",
+  "addresses",
+  "notifications",
+  "support_tickets"
+];
+async function claimLegacyRecords(customerId, identifiers) {
+  const email = normalizeEmail(identifiers.email);
+  const phone = normalizePhone(identifiers.phone);
+  if (email) {
+    for (const table of EMAIL_CLAIM_TABLES) {
+      await db.execute(import_drizzle_orm4.sql`
+        UPDATE ${import_drizzle_orm4.sql.raw(`"${table}"`)}
+        SET "customer_id" = ${customerId}
+        WHERE "customer_id" IS NULL
+          AND lower(btrim(coalesce("customer_email", ''))) = ${email}
+      `);
+    }
+  }
+  if (phone) {
+    for (const table of PHONE_CLAIM_TABLES) {
+      await db.execute(import_drizzle_orm4.sql`
+        UPDATE ${import_drizzle_orm4.sql.raw(`"${table}"`)}
+        SET "customer_id" = ${customerId}
+        WHERE "customer_id" IS NULL
+          AND regexp_replace(coalesce("customer_phone", ''), '\\s', '', 'g') = ${phone}
+      `);
+    }
+  }
+}
+async function provisionCustomer(decoded) {
+  const uid = decoded.uid;
+  const email = normalizeEmail(decoded.email);
+  const emailVerified = decoded.email_verified === true;
+  const verifiedPhone = decoded.phone_number_verified === true ? normalizePhone(decoded.phone_number) : null;
+  const displayName = String(decoded.name || "").trim() || (email ? email.split("@")[0] : "Customer");
+  const photoUrl = decoded.picture || null;
+  let customer = await storage.getCustomerByFirebaseUid(uid);
+  if (!customer && email) {
+    const byEmail = await storage.getCustomerByEmail(email);
+    if (byEmail) {
+      if (byEmail.firebaseUid && byEmail.firebaseUid !== uid) {
+        throw new CustomerAuthError("This email is already linked to another account.", 409, "EMAIL_IN_USE");
+      }
+      const patch = {
+        firebaseUid: uid,
+        updatedAt: /* @__PURE__ */ new Date()
+      };
+      if (!byEmail.name || byEmail.name === "Customer") patch.name = displayName;
+      if (photoUrl) patch.photoUrl = photoUrl;
+      if (emailVerified && !byEmail.emailVerifiedAt) patch.emailVerifiedAt = /* @__PURE__ */ new Date();
+      if (verifiedPhone && !byEmail.phone) {
+        const owner = await storage.getCustomerByPhone(verifiedPhone);
+        if (!owner || owner.id === byEmail.id) patch.phone = verifiedPhone;
+      }
+      customer = await storage.updateCustomer(byEmail.id, patch);
+    }
+  }
+  if (!customer) {
+    customer = await storage.createCustomer({
+      firebaseUid: uid,
+      name: displayName,
+      email,
+      phone: verifiedPhone,
+      photoUrl,
+      emailVerifiedAt: emailVerified ? /* @__PURE__ */ new Date() : null,
+      status: "active"
+    });
+  } else {
+    const patch = {};
+    if (emailVerified && !customer.emailVerifiedAt) patch.emailVerifiedAt = /* @__PURE__ */ new Date();
+    if (photoUrl && customer.photoUrl !== photoUrl) patch.photoUrl = photoUrl;
+    if (!customer.email && email) patch.email = email;
+    if (verifiedPhone && !customer.phone) {
+      const owner = await storage.getCustomerByPhone(verifiedPhone);
+      if (!owner || owner.id === customer.id) patch.phone = verifiedPhone;
+    }
+    if (Object.keys(patch).length > 0) {
+      patch.updatedAt = /* @__PURE__ */ new Date();
+      customer = await storage.updateCustomer(customer.id, patch);
+    }
+  }
+  if (!customer) {
+    throw new CustomerAuthError("Could not create your account. Please try again.", 500, "CUSTOMER_PROVISION_FAILED");
+  }
+  if (customer.status && customer.status !== "active") {
+    throw new CustomerAuthError("This account is suspended. Please contact support.", 403, "ACCOUNT_SUSPENDED");
+  }
+  if (emailVerified && email) {
+    await claimLegacyRecords(customer.id, { email, phone: verifiedPhone });
+  }
+  return customer;
+}
+async function getRequestCustomer(req) {
+  const authHeader = req.headers?.authorization;
+  if (!authHeader || !String(authHeader).startsWith("Bearer ")) return null;
+  const decoded = await verifyFirebaseIdToken(String(authHeader).slice(7));
+  if (!decoded) return null;
+  return provisionCustomer(decoded);
+}
+
 // server/routes.ts
 init_schema();
 
@@ -2677,13 +2932,24 @@ function applyCoupon(discountType, discountValue, subtotal, maxDiscount = 0) {
 // server/routes.ts
 var isDev = process.env.NODE_ENV !== "production";
 function serverError(res, e, message = "Internal server error") {
+  if (e instanceof CustomerAuthError) {
+    return res.status(e.status).json({ error: e.message, code: e.code });
+  }
   console.error(e);
   res.status(500).json({ error: isDev ? e?.message ?? message : message });
 }
 async function getAuthedCustomer(req) {
-  const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith("Bearer ")) return null;
-  return storage.getCustomerByToken(authHeader.slice(7));
+  return getRequestCustomer(req);
+}
+function requireVerifiedEmail(customer, res) {
+  if (!customer.emailVerifiedAt) {
+    res.status(403).json({
+      error: "Please verify your email address before continuing. Check your inbox for the verification link.",
+      code: "EMAIL_UNVERIFIED"
+    });
+    return false;
+  }
+  return true;
 }
 function registerCrud(app, base, handlers) {
   app.get(base, isAdmin, async (_req, res) => {
@@ -2824,131 +3090,75 @@ function registerRoutes(app) {
     }
   });
   app.get("/api/public/order-tracking/:id", async (req, res) => {
-    const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
-      return res.status(401).json({ error: "Authentication required" });
-    }
-    const tokenCustomer = await storage.getCustomerByToken(authHeader.slice(7));
-    if (!tokenCustomer) {
-      return res.status(401).json({ error: "Invalid or expired session" });
-    }
-    const order = await storage.getOrder(Number(req.params.id));
-    if (!order) return res.status(404).json({ error: "Not found" });
-    const normalizedOrderPhone = order.customerPhone?.replace(/\s/g, "") || "";
-    if (normalizedOrderPhone !== tokenCustomer.phone) {
-      return res.status(403).json({ error: "You can only track your own orders" });
-    }
-    const history = await storage.getOrderStatusHistory(order.id);
-    res.json({
-      orderId: order.id,
-      customerName: order.customerName,
-      eventDate: order.eventDate,
-      trackingStatus: order.trackingStatus,
-      status: order.status,
-      history
-    });
-  });
-  app.post("/api/public/send-otp", async (req, res) => {
     try {
-      const { phone } = req.body;
-      if (!phone || typeof phone !== "string") {
-        return res.status(400).json({ error: "Phone number is required" });
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      const order = await storage.getOrder(Number(req.params.id));
+      if (!order) return res.status(404).json({ error: "Not found" });
+      if (order.customerId !== customer.id) {
+        return res.status(403).json({ error: "You can only track your own orders" });
       }
-      const normalized = phone.replace(/\s/g, "");
-      if (!/^\d{10,15}$/.test(normalized)) {
-        return res.status(400).json({ error: "Invalid phone number format" });
-      }
-      const recentCount = await storage.getRecentOtpCount(normalized);
-      if (recentCount >= 5) {
-        return res.status(429).json({ error: "Too many OTP requests. Please try again later." });
-      }
-      const { otpCode } = await storage.createOtp(normalized);
-      console.log(`[OTP] Code for ${normalized}: ${otpCode}`);
-      const isDev2 = process.env.NODE_ENV !== "production";
+      const history = await storage.getOrderStatusHistory(order.id);
       res.json({
-        success: true,
-        message: "OTP sent successfully",
-        ...isDev2 && { debug_otp: otpCode }
+        orderId: order.id,
+        customerName: order.customerName,
+        eventDate: order.eventDate,
+        trackingStatus: order.trackingStatus,
+        status: order.status,
+        history
       });
     } catch (e) {
       serverError(res, e);
     }
   });
-  app.post("/api/public/verify-otp", async (req, res) => {
-    try {
-      const { phone, otp } = req.body;
-      if (!phone || !otp) {
-        return res.status(400).json({ error: "Phone and OTP are required" });
-      }
-      const normalized = phone.replace(/\s/g, "");
-      const valid = await storage.verifyOtp(normalized, otp);
-      if (!valid) {
-        await storage.incrementOtpAttempts(normalized);
-        return res.status(401).json({ error: "Invalid or expired OTP" });
-      }
-      let customer = await storage.getCustomerByPhone(normalized);
-      if (!customer) {
-        customer = await storage.getOrCreateCustomer(normalized, "Customer");
-      }
-      const token = await storage.createCustomerToken(normalized);
-      res.json({ success: true, token, customer });
-    } catch (e) {
-      serverError(res, e);
-    }
+  app.post("/api/public/send-otp", (_req, res) => {
+    res.status(503).json({ error: "Phone login is currently unavailable. Please sign in with Google or email." });
+  });
+  app.post("/api/public/verify-otp", (_req, res) => {
+    res.status(503).json({ error: "Phone login is currently unavailable. Please sign in with Google or email." });
   });
   app.get("/api/public/customer-me", async (req, res) => {
     try {
-      const authHeader = req.headers.authorization;
-      if (!authHeader || !authHeader.startsWith("Bearer ")) {
-        return res.status(401).json({ error: "Not authenticated" });
-      }
-      const token = authHeader.slice(7);
-      const customer = await storage.getCustomerByToken(token);
-      if (!customer) {
-        return res.status(401).json({ error: "Invalid or expired session" });
-      }
-      res.json(customer);
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Invalid or expired session" });
+      res.json(publicCustomer(customer));
     } catch (e) {
       serverError(res, e);
     }
   });
-  app.post("/api/public/customer-logout", async (req, res) => {
-    try {
-      const authHeader = req.headers.authorization;
-      if (authHeader && authHeader.startsWith("Bearer ")) {
-        await storage.deleteCustomerToken(authHeader.slice(7));
-      }
-      res.json({ success: true });
-    } catch (e) {
-      serverError(res, e);
-    }
+  app.post("/api/public/customer-logout", (_req, res) => {
+    res.json({ success: true });
+  });
+  app.get("/api/public/auth-status", (_req, res) => {
+    res.json({ configured: Boolean(process.env.FIREBASE_PROJECT_ID && process.env.FIREBASE_CLIENT_EMAIL && process.env.FIREBASE_PRIVATE_KEY) });
   });
   app.get("/api/public/me/overview", async (req, res) => {
     try {
       const customer = await getAuthedCustomer(req);
       if (!customer) return res.status(401).json({ error: "Authentication required" });
+      const cid = customer.id;
       const [addresses2, orders2, tastings2, quotations2, refunds2, credits, reviews2, dishReviews2, notifications2, coupons2, tickets] = await Promise.all([
-        storage.getAddressesByPhone(customer.phone),
-        storage.getCustomerOrders(customer.phone),
-        storage.getTastingsByPhone(customer.phone),
-        storage.getQuotationsByPhone(customer.phone),
-        storage.getRefundsByPhone(customer.phone),
-        storage.getTastingCreditsByPhone(customer.phone),
-        storage.getReviews(),
-        storage.getDishReviewsByPhone(customer.phone),
-        storage.getNotifications(customer.phone),
+        storage.getAddressesByCustomerId(cid),
+        storage.getOrdersByCustomerId(cid),
+        storage.getTastingsByCustomerId(cid),
+        storage.getQuotationsByCustomerId(cid),
+        storage.getRefundsByCustomerId(cid),
+        storage.getTastingCreditsByCustomerId(cid),
+        storage.getReviewsByCustomerId(cid),
+        storage.getDishReviewsByCustomerId(cid),
+        storage.getNotificationsByCustomerId(cid),
         storage.getActiveCoupons(),
-        storage.getSupportTickets(customer.phone)
+        storage.getSupportTicketsByCustomerId(cid)
       ]);
       res.json({
-        customer,
+        customer: publicCustomer(customer),
         addresses: addresses2,
         orders: orders2,
         tastings: tastings2,
         quotations: quotations2,
         refunds: refunds2,
         credits,
-        reviews: reviews2.filter((r) => r.customerPhone === customer.phone),
+        reviews: reviews2,
         dishReviews: dishReviews2,
         notifications: notifications2,
         coupons: coupons2,
@@ -2958,11 +3168,40 @@ function registerRoutes(app) {
       serverError(res, e);
     }
   });
+  app.patch("/api/public/me/profile", async (req, res) => {
+    try {
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      const patch = {};
+      if (typeof req.body.name === "string" && req.body.name.trim()) {
+        patch.name = req.body.name.trim().slice(0, 200);
+      }
+      if (req.body.phone !== void 0) {
+        const phone = normalizePhone(req.body.phone);
+        if (phone && phone.length < 10) {
+          return res.status(400).json({ error: "Enter a valid phone number" });
+        }
+        if (phone) {
+          const owner = await storage.getCustomerByPhone(phone);
+          if (owner && owner.id !== customer.id) {
+            return res.status(409).json({ error: "That phone number is already registered to another account" });
+          }
+        }
+        patch.phone = phone;
+      }
+      if (Object.keys(patch).length === 0) return res.json(publicCustomer(customer));
+      patch.updatedAt = /* @__PURE__ */ new Date();
+      const updated = await storage.updateCustomer(customer.id, patch);
+      res.json(publicCustomer(updated));
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
   app.get("/api/public/me/addresses", async (req, res) => {
     try {
       const customer = await getAuthedCustomer(req);
       if (!customer) return res.status(401).json({ error: "Authentication required" });
-      res.json(await storage.getAddressesByPhone(customer.phone));
+      res.json(await storage.getAddressesByCustomerId(customer.id));
     } catch (e) {
       serverError(res, e);
     }
@@ -2972,7 +3211,9 @@ function registerRoutes(app) {
       const customer = await getAuthedCustomer(req);
       if (!customer) return res.status(401).json({ error: "Authentication required" });
       if (!req.body.line1) return res.status(400).json({ error: "Address line 1 is required" });
-      const address = await storage.createAddress({ ...req.body, customerPhone: customer.phone });
+      const phone = customer.phone || normalizePhone(req.body.customerPhone);
+      if (!phone) return res.status(400).json({ error: "Add a phone number to your profile before saving an address" });
+      const address = await storage.createAddress({ ...req.body, customerId: customer.id, customerPhone: phone });
       res.status(201).json(address);
     } catch (e) {
       serverError(res, e);
@@ -2982,9 +3223,9 @@ function registerRoutes(app) {
     try {
       const customer = await getAuthedCustomer(req);
       if (!customer) return res.status(401).json({ error: "Authentication required" });
-      const existing = (await storage.getAddressesByPhone(customer.phone)).find((a) => String(a.id) === req.params.id);
+      const existing = (await storage.getAddressesByCustomerId(customer.id)).find((a) => String(a.id) === req.params.id);
       if (!existing) return res.status(404).json({ error: "Address not found" });
-      res.json(await storage.updateAddress(existing.id, { ...req.body, customerPhone: customer.phone }));
+      res.json(await storage.updateAddress(existing.id, { ...req.body, customerId: customer.id, customerPhone: existing.customerPhone }));
     } catch (e) {
       serverError(res, e);
     }
@@ -2993,7 +3234,7 @@ function registerRoutes(app) {
     try {
       const customer = await getAuthedCustomer(req);
       if (!customer) return res.status(401).json({ error: "Authentication required" });
-      const existing = (await storage.getAddressesByPhone(customer.phone)).find((a) => String(a.id) === req.params.id);
+      const existing = (await storage.getAddressesByCustomerId(customer.id)).find((a) => String(a.id) === req.params.id);
       if (!existing) return res.status(404).json({ error: "Address not found" });
       await storage.deleteAddress(existing.id);
       res.status(204).end();
@@ -3005,7 +3246,7 @@ function registerRoutes(app) {
     try {
       const customer = await getAuthedCustomer(req);
       if (!customer) return res.status(401).json({ error: "Authentication required" });
-      res.json(await storage.getTastingsByPhone(customer.phone));
+      res.json(await storage.getTastingsByCustomerId(customer.id));
     } catch (e) {
       serverError(res, e);
     }
@@ -3014,6 +3255,7 @@ function registerRoutes(app) {
     try {
       const customer = await getAuthedCustomer(req);
       if (!customer) return res.status(401).json({ error: "Authentication required" });
+      if (!requireVerifiedEmail(customer, res)) return;
       const { eventType, tentativeEventDate, guestCount, tastingDate, deliveryMode, address, dishes } = req.body;
       if (!eventType || !tastingDate) return res.status(400).json({ error: "Event type and tasting date are required" });
       if (!Array.isArray(dishes) || dishes.length === 0) return res.status(400).json({ error: "Select at least one dish for tasting" });
@@ -3021,9 +3263,10 @@ function registerRoutes(app) {
       if (deliveryMode === "delivery" && !address) return res.status(400).json({ error: "Delivery address is required" });
       const fee = DEFAULT_TASTING_RULES.tastingFee;
       const tasting = await storage.createTasting({
-        customerPhone: customer.phone,
-        customerName: req.body.customerName || customer.name || "Customer",
-        customerEmail: req.body.customerEmail || customer.email || "",
+        customerId: customer.id,
+        customerPhone: customer.phone || normalizePhone(req.body.customerPhone) || "",
+        customerName: customer.name || "Customer",
+        customerEmail: customer.email || "",
         eventType,
         tentativeEventDate: tentativeEventDate || "",
         guestCount: Number(guestCount) || 10,
@@ -3037,6 +3280,7 @@ function registerRoutes(app) {
       });
       await storage.createNotification({
         audience: "customer",
+        customerId: customer.id,
         customerPhone: customer.phone,
         title: "Tasting request received",
         message: `Your tasting on ${tastingDate} is pending payment of \u20B9${fee}.`,
@@ -3057,7 +3301,7 @@ function registerRoutes(app) {
       const customer = await getAuthedCustomer(req);
       if (!customer) return res.status(401).json({ error: "Authentication required" });
       const tasting = await storage.getTasting(Number(req.params.id));
-      if (!tasting || tasting.customerPhone !== customer.phone) return res.status(404).json({ error: "Tasting not found" });
+      if (!tasting || tasting.customerId !== customer.id) return res.status(404).json({ error: "Tasting not found" });
       if (tasting.paymentStatus === "paid") return res.json(tasting);
       await storage.createPayment({
         orderId: null,
@@ -3070,6 +3314,7 @@ function registerRoutes(app) {
       const updated = await storage.updateTasting(tasting.id, { paymentStatus: "paid", status: "confirmed" });
       await storage.createNotification({
         audience: "customer",
+        customerId: customer.id,
         customerPhone: customer.phone,
         title: "Tasting payment received",
         message: `Your tasting on ${tasting.tastingDate} is confirmed. Our kitchen will prepare your selected dishes.`,
@@ -3087,7 +3332,7 @@ function registerRoutes(app) {
       const customer = await getAuthedCustomer(req);
       if (!customer) return res.status(401).json({ error: "Authentication required" });
       const tasting = await storage.getTasting(Number(req.params.id));
-      if (!tasting || tasting.customerPhone !== customer.phone) return res.status(404).json({ error: "Tasting not found" });
+      if (!tasting || tasting.customerId !== customer.id) return res.status(404).json({ error: "Tasting not found" });
       const rating = Number(req.body.rating);
       if (!rating || rating < 1 || rating > 5) return res.status(400).json({ error: "Rating must be between 1 and 5" });
       const updated = await storage.updateTasting(tasting.id, {
@@ -3104,7 +3349,7 @@ function registerRoutes(app) {
     try {
       const customer = await getAuthedCustomer(req);
       if (!customer) return res.status(401).json({ error: "Authentication required" });
-      res.json(await storage.getQuotationsByPhone(customer.phone));
+      res.json(await storage.getQuotationsByCustomerId(customer.id));
     } catch (e) {
       serverError(res, e);
     }
@@ -3113,6 +3358,7 @@ function registerRoutes(app) {
     try {
       const customer = await getAuthedCustomer(req);
       if (!customer) return res.status(401).json({ error: "Authentication required" });
+      if (!requireVerifiedEmail(customer, res)) return;
       const { items = [], guestCount = 10, eventDate, occasion, couponCode, notes, serviceCharge, deliveryFee } = req.body;
       if (!Array.isArray(items) || items.length === 0) return res.status(400).json({ error: "Select at least one dish" });
       const menuItems2 = await storage.getMenuItems(true);
@@ -3151,9 +3397,10 @@ function registerRoutes(app) {
       });
       const validUntil = new Date(Date.now() + 7 * 24 * 60 * 60 * 1e3).toISOString().slice(0, 10);
       const quotation = await storage.createQuotation({
-        customerPhone: customer.phone,
-        customerName: req.body.customerName || customer.name || "Customer",
-        customerEmail: req.body.customerEmail || customer.email || "",
+        customerId: customer.id,
+        customerPhone: customer.phone || normalizePhone(req.body.customerPhone) || "",
+        customerName: customer.name || "Customer",
+        customerEmail: customer.email || "",
         eventDate: eventDate || "",
         guestCount: Number(guestCount) || 10,
         occasion: occasion || "",
@@ -3171,6 +3418,7 @@ function registerRoutes(app) {
       });
       await storage.createNotification({
         audience: "customer",
+        customerId: customer.id,
         customerPhone: customer.phone,
         title: "Quotation request submitted",
         message: `We received your quotation request. Your estimate is \u20B9${pricing.total.toLocaleString("en-IN")}.`,
@@ -3188,7 +3436,7 @@ function registerRoutes(app) {
       const customer = await getAuthedCustomer(req);
       if (!customer) return res.status(401).json({ error: "Authentication required" });
       const quotation = await storage.getQuotation(Number(req.params.id));
-      if (!quotation || quotation.customerPhone !== customer.phone) return res.status(404).json({ error: "Quotation not found" });
+      if (!quotation || quotation.customerId !== customer.id) return res.status(404).json({ error: "Quotation not found" });
       if (!["approved", "sent"].includes(quotation.status)) return res.status(400).json({ error: "Quotation is not ready for acceptance" });
       res.json(await storage.updateQuotation(quotation.id, { status: "accepted" }));
     } catch (e) {
@@ -3217,8 +3465,9 @@ function registerRoutes(app) {
       const rating = Number(req.body.rating) || 5;
       if (rating < 1 || rating > 5) return res.status(400).json({ error: "Rating must be between 1 and 5" });
       const review = await storage.createReview({
-        customerPhone: customer.phone,
-        customerName: req.body.customerName || customer.name || "Customer",
+        customerId: customer.id,
+        customerPhone: null,
+        customerName: customer.name || "Customer",
         orderId: req.body.orderId || null,
         rating,
         foodRating: Number(req.body.foodRating) || rating,
@@ -3233,7 +3482,16 @@ function registerRoutes(app) {
   });
   app.get("/api/public/reviews", async (_req, res) => {
     try {
-      res.json(await storage.getReviews(true));
+      const rows = await storage.getReviews(true);
+      res.json(rows.map((r) => ({
+        id: r.id,
+        customerName: r.customerName,
+        rating: r.rating,
+        foodRating: r.foodRating,
+        serviceRating: r.serviceRating,
+        comment: r.comment,
+        createdAt: r.createdAt
+      })));
     } catch (e) {
       serverError(res, e);
     }
@@ -3242,7 +3500,16 @@ function registerRoutes(app) {
     try {
       const rows = await storage.getDishReviews(true);
       const dish = typeof req.query.dish === "string" ? req.query.dish : "";
-      res.json(dish ? rows.filter((r) => r.dishName === dish) : rows);
+      const safe = (dish ? rows.filter((r) => r.dishName === dish) : rows).map((r) => ({
+        id: r.id,
+        dishName: r.dishName,
+        dishCategory: r.dishCategory,
+        customerName: r.customerName,
+        rating: r.rating,
+        comment: r.comment,
+        createdAt: r.createdAt
+      }));
+      res.json(safe);
     } catch (e) {
       serverError(res, e);
     }
@@ -3265,8 +3532,9 @@ function registerRoutes(app) {
         return res.status(400).json({ error: "Rating must be between 1 and 5" });
       }
       const review = await storage.createDishReview({
-        customerPhone: customer.phone,
-        customerName: req.body.customerName || customer.name || "Customer",
+        customerId: customer.id,
+        customerPhone: null,
+        customerName: customer.name || "Customer",
         orderId: req.body.orderId ? Number(req.body.orderId) : null,
         dishName,
         dishCategory: req.body.dishCategory || null,
@@ -3283,7 +3551,7 @@ function registerRoutes(app) {
     try {
       const customer = await getAuthedCustomer(req);
       if (!customer) return res.status(401).json({ error: "Authentication required" });
-      res.json(await storage.getDishReviewsByPhone(customer.phone));
+      res.json(await storage.getDishReviewsByCustomerId(customer.id));
     } catch (e) {
       serverError(res, e);
     }
@@ -3292,7 +3560,7 @@ function registerRoutes(app) {
     try {
       const customer = await getAuthedCustomer(req);
       if (!customer) return res.status(401).json({ error: "Authentication required" });
-      res.json(await storage.getNotifications(customer.phone));
+      res.json(await storage.getNotificationsByCustomerId(customer.id));
     } catch (e) {
       serverError(res, e);
     }
@@ -3301,7 +3569,7 @@ function registerRoutes(app) {
     try {
       const customer = await getAuthedCustomer(req);
       if (!customer) return res.status(401).json({ error: "Authentication required" });
-      const all = await storage.getNotifications(customer.phone);
+      const all = await storage.getNotificationsByCustomerId(customer.id);
       const existing = all.find((n) => String(n.id) === req.params.id);
       if (!existing) return res.status(404).json({ error: "Notification not found" });
       res.json(await storage.updateNotification(existing.id, { isRead: true }));
@@ -3313,7 +3581,7 @@ function registerRoutes(app) {
     try {
       const customer = await getAuthedCustomer(req);
       if (!customer) return res.status(401).json({ error: "Authentication required" });
-      res.json(await storage.getSupportTickets(customer.phone));
+      res.json(await storage.getSupportTicketsByCustomerId(customer.id));
     } catch (e) {
       serverError(res, e);
     }
@@ -3324,7 +3592,8 @@ function registerRoutes(app) {
       if (!customer) return res.status(401).json({ error: "Authentication required" });
       if (!req.body.subject || !req.body.message) return res.status(400).json({ error: "Subject and message are required" });
       res.status(201).json(await storage.createSupportTicket({
-        customerPhone: customer.phone,
+        customerId: customer.id,
+        customerPhone: null,
         orderId: req.body.orderId || null,
         subject: req.body.subject,
         message: req.body.message,
@@ -3337,16 +3606,12 @@ function registerRoutes(app) {
   });
   app.post("/api/public/customer-lookup", async (req, res) => {
     try {
-      const authHeader = req.headers.authorization;
-      if (!authHeader || !authHeader.startsWith("Bearer ")) {
-        return res.status(401).json({ error: "Authentication required" });
-      }
-      const tokenCustomer = await storage.getCustomerByToken(authHeader.slice(7));
-      if (!tokenCustomer) {
+      const customer = await getAuthedCustomer(req);
+      if (!customer) {
         return res.status(401).json({ error: "Invalid or expired session" });
       }
-      const customerOrders = await storage.getCustomerOrders(tokenCustomer.phone);
-      res.json({ customer: tokenCustomer, orders: customerOrders });
+      const customerOrders = await storage.getOrdersByCustomerId(customer.id);
+      res.json({ customer: publicCustomer(customer), orders: customerOrders });
     } catch (e) {
       serverError(res, e);
     }
@@ -3417,6 +3682,11 @@ function registerRoutes(app) {
   });
   app.post("/api/orders", async (req, res) => {
     try {
+      const customer = await getAuthedCustomer(req);
+      if (!customer) {
+        return res.status(401).json({ error: "Please sign in to place an order.", code: "AUTH_REQUIRED" });
+      }
+      if (!requireVerifiedEmail(customer, res)) return;
       const guestCount = Number(req.body.guestCount);
       if (!guestCount || guestCount < 10) {
         return res.status(400).json({ error: "Minimum 10 guests required" });
@@ -3466,9 +3736,10 @@ function registerRoutes(app) {
       const order = await storage.createOrder({
         packageId: pkg.id,
         cityId: pkg.cityId,
-        customerName: req.body.customerName,
-        customerEmail: req.body.customerEmail || "",
-        customerPhone: req.body.customerPhone,
+        customerId: customer.id,
+        customerName: customer.name || "Customer",
+        customerEmail: customer.email || "",
+        customerPhone: customer.phone || normalizePhone(req.body.customerPhone) || "",
         eventDate: req.body.eventDate,
         guestCount,
         occasion: req.body.occasion || null,
@@ -3481,20 +3752,18 @@ function registerRoutes(app) {
         status: "pending",
         trackingStatus: "confirmed"
       });
-      if (order.customerPhone && order.customerName) {
-        try {
-          await storage.getOrCreateCustomer(
-            order.customerPhone,
-            order.customerName,
-            order.customerEmail || void 0
-          );
-        } catch (e) {
-          console.error("Failed to upsert customer record:", e);
+      if (!customer.phone && order.customerPhone) {
+        const owner = await storage.getCustomerByPhone(order.customerPhone);
+        if (!owner || owner.id === customer.id) {
+          await storage.updateCustomer(customer.id, { phone: order.customerPhone, updatedAt: /* @__PURE__ */ new Date() });
         }
       }
       res.status(201).json(order);
     } catch (e) {
-      res.status(400).json({ error: e.message });
+      if (e?.message?.startsWith("Menu item")) {
+        return res.status(400).json({ error: e.message });
+      }
+      serverError(res, e);
     }
   });
   app.patch("/api/orders/:id", isAdmin, async (req, res) => {
@@ -4026,6 +4295,7 @@ function registerRoutes(app) {
         status: "credited"
       });
       const credit = await storage.createTastingCredit({
+        customerId: tasting.customerId,
         customerPhone: tasting.customerPhone,
         tastingId: tasting.id,
         amount: decision.amount,
@@ -4035,6 +4305,7 @@ function registerRoutes(app) {
       });
       await storage.createNotification({
         audience: "customer",
+        customerId: tasting.customerId,
         customerPhone: tasting.customerPhone,
         title: "Tasting credit approved",
         message: `\u20B9${decision.amount} tasting credit is available until ${decision.expiresAt}.`,
@@ -4097,6 +4368,7 @@ function registerRoutes(app) {
       if (req.body.status && req.body.status !== existing.status) {
         await storage.createNotification({
           audience: "customer",
+          customerId: existing.customerId,
           customerPhone: existing.customerPhone,
           title: `Quotation ${req.body.status}`,
           message: `Your quotation #${existing.id} is now ${req.body.status}.`,
@@ -4341,7 +4613,7 @@ init_db();
 // server/uploadRoute.ts
 var import_multer = __toESM(require("multer"), 1);
 var import_path = __toESM(require("path"), 1);
-var import_drizzle_orm4 = require("drizzle-orm");
+var import_drizzle_orm5 = require("drizzle-orm");
 init_db();
 init_schema();
 
@@ -4358,7 +4630,7 @@ var REQUIRED_VARS = [
 function isR2Configured() {
   return REQUIRED_VARS.every((name) => Boolean(process.env[name]));
 }
-function env(name) {
+function env2(name) {
   const value = process.env[name];
   if (!value) throw new Error(`${name} is not configured`);
   return value;
@@ -4371,17 +4643,17 @@ function getClient() {
   if (!client) {
     client = new import_client_s3.S3Client({
       region: "auto",
-      endpoint: `https://${env("CLOUDFLARE_ACCOUNT_ID")}.r2.cloudflarestorage.com`,
+      endpoint: `https://${env2("CLOUDFLARE_ACCOUNT_ID")}.r2.cloudflarestorage.com`,
       credentials: {
-        accessKeyId: env("CLOUDFLARE_R2_ACCESS_KEY_ID"),
-        secretAccessKey: env("CLOUDFLARE_R2_SECRET_ACCESS_KEY")
+        accessKeyId: env2("CLOUDFLARE_R2_ACCESS_KEY_ID"),
+        secretAccessKey: env2("CLOUDFLARE_R2_SECRET_ACCESS_KEY")
       }
     });
   }
   return client;
 }
 function r2Bucket() {
-  return env("R2_BUCKET_NAME");
+  return env2("R2_BUCKET_NAME");
 }
 function publicBase() {
   const raw = process.env.R2_PUBLIC_URL?.trim();
@@ -4516,7 +4788,7 @@ function registerUploadRoutes(app) {
       if (!Number.isInteger(id) || id <= 0) {
         return res.status(404).json({ error: "Not found" });
       }
-      const [row] = await db.select().from(uploadedFiles).where((0, import_drizzle_orm4.eq)(uploadedFiles.id, id)).limit(1);
+      const [row] = await db.select().from(uploadedFiles).where((0, import_drizzle_orm5.eq)(uploadedFiles.id, id)).limit(1);
       if (!row) return res.status(404).json({ error: "Not found" });
       const directUrl = row.publicUrl || (row.r2Key ? publicUrlFor(row.r2Key) : null);
       if (directUrl) {
@@ -4912,6 +5184,7 @@ init_pgClient();
 init_env();
 var import_path2 = __toESM(require("path"), 1);
 var import_fs = __toESM(require("fs"), 1);
+var import_crypto6 = __toESM(require("crypto"), 1);
 async function createApp(options = {}) {
   const { serveStatic = false } = options;
   const app = (0, import_express.default)();
@@ -4939,8 +5212,58 @@ async function createApp(options = {}) {
     legacyHeaders: false,
     message: { message: "Too many login attempts, please try again in 15 minutes.", error: "Too many login attempts, please try again in 15 minutes." }
   });
+  const customerKey = (req) => {
+    const auth = String(req.headers?.authorization || "");
+    const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+    if (token) {
+      return "token:" + import_crypto6.default.createHash("sha256").update(token).digest("hex").slice(0, 32);
+    }
+    return "ip:" + (0, import_express_rate_limit.ipKeyGenerator)(req.ip, 56);
+  };
+  const customerReadLimiter = (0, import_express_rate_limit.default)({
+    windowMs: 15 * 60 * 1e3,
+    max: 300,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: customerKey,
+    message: { message: "Too many requests, please try again later.", error: "Too many requests, please try again later." }
+  });
+  const customerWriteLimiter = (0, import_express_rate_limit.default)({
+    windowMs: 15 * 60 * 1e3,
+    max: 60,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: customerKey,
+    message: { message: "Too many changes in a short time. Please wait a few minutes and try again.", error: "Too many changes in a short time. Please wait a few minutes and try again." }
+  });
+  const orderLimiter = (0, import_express_rate_limit.default)({
+    windowMs: 60 * 60 * 1e3,
+    max: 15,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: customerKey,
+    message: { message: "You have submitted too many orders. Please contact us on WhatsApp for help.", error: "Too many order attempts. Please try again later." }
+  });
+  const signupProbeLimiter = (0, import_express_rate_limit.default)({
+    windowMs: 15 * 60 * 1e3,
+    max: 120,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { message: "Too many requests, please try again later.", error: "Too many requests, please try again later." }
+  });
   app.use("/api/", apiLimiter);
   app.use("/api/login", loginLimiter);
+  app.use("/api/public/customer-me", customerReadLimiter);
+  app.use("/api/public/customer-lookup", customerReadLimiter);
+  app.use("/api/public/auth-status", signupProbeLimiter);
+  app.use("/api/public/me", customerReadLimiter);
+  app.post("/api/public/me", customerWriteLimiter);
+  app.use("/api/public/tastings", customerWriteLimiter);
+  app.use("/api/public/quotations", customerWriteLimiter);
+  app.use("/api/public/reviews", customerWriteLimiter);
+  app.use("/api/public/dish-reviews", customerWriteLimiter);
+  app.use("/api/public/support-tickets", customerWriteLimiter);
+  app.post("/api/orders", orderLimiter);
   app.use(import_express.default.json({ limit: "2mb" }));
   app.use("/api", auditAdminMutations);
   app.use("/api/public", (_req, res, next) => {
@@ -4950,7 +5273,7 @@ async function createApp(options = {}) {
   app.get("/api/health", async (_req, res) => {
     const config = envSnapshot();
     try {
-      await db.execute(import_drizzle_orm5.sql`SELECT 1`);
+      await db.execute(import_drizzle_orm6.sql`SELECT 1`);
       res.json({ status: "ok", db: "connected", config });
     } catch (e) {
       console.error("Health check DB error:", e);
