@@ -241,6 +241,21 @@ export const customerSessions = pgTable("customer_sessions", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+// Customer-built menus. Items are stored as a JSON snapshot so a saved menu
+// keeps working even if a dish is later edited or removed from the catalogue.
+export const savedMenus = pgTable("saved_menus", {
+  id: serial("id").primaryKey(),
+  customerId: integer("customer_id").notNull().references(() => customers.id, { onDelete: "cascade" }),
+  name: varchar("name", { length: 200 }).notNull(),
+  guestCount: integer("guest_count").notNull().default(10),
+  occasion: varchar("occasion", { length: 60 }),
+  notes: text("notes"),
+  items: jsonb("items").notNull().default([]),
+  aiMeta: jsonb("ai_meta"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 // Feature 1: Corporate Companies
 export const companies = pgTable("companies", {
   id: serial("id").primaryKey(),

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -8,14 +8,14 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { useCustomerAuth } from "@/contexts/CustomerAuthContext";
+import { useCustomerAuth, getFreshCustomerToken } from "@/contexts/CustomerAuthContext";
 import { useToast } from "@/hooks/use-toast";
 import { customerRequest } from "@/lib/customerApi";
 import { SafeImage } from "@/components/SafeImage";
 import { calculateMenuPricing } from "@shared/pricing";
 import {
   Sparkles, Users, Plus, Minus, X, ShoppingBag, Share2, Save, Copy, FileText,
-  Leaf, Drumstick, Loader2, Wand2, ChevronRight, IndianRupee, AlertTriangle,
+  Leaf, Drumstick, Loader2, Wand2, ChevronRight, IndianRupee, AlertTriangle, Trash2,
 } from "lucide-react";
 
 interface SelectedDish {
@@ -28,6 +28,72 @@ interface SelectedDish {
   quantity: number;
 }
 
+type DietPreference = "veg" | "nonveg" | "mixed";
+
+interface SavedMenu {
+  id: number | string;
+  name: string;
+  guestCount: number;
+  occasion?: string | null;
+  notes?: string | null;
+  items: SelectedDish[];
+  savedAt?: string;
+}
+
+const LOCAL_MENUS_KEY = "zaykabox_saved_menus";
+
+function toSelectedDish(raw: any): SelectedDish | null {
+  if (!raw || raw.id === undefined || raw.id === null) return null;
+  const id = Number(raw.id);
+  const price = Number(raw.price);
+  const quantity = Math.floor(Number(raw.quantity));
+  if (!Number.isFinite(id) || !raw.name || !Number.isFinite(price) || price < 0) return null;
+  return {
+    id,
+    name: String(raw.name),
+    price,
+    pricingUnit: String(raw.pricingUnit || "per-plate"),
+    dietType: String(raw.dietType || "veg"),
+    categoryName: String(raw.categoryName || "Menu"),
+    quantity: Number.isFinite(quantity) && quantity > 0 ? quantity : 1,
+  };
+}
+
+function normalizeSavedMenu(raw: any): SavedMenu | null {
+  if (!raw || raw.id === undefined || raw.id === null) return null;
+  const items = Array.isArray(raw.items)
+    ? raw.items.map(toSelectedDish).filter((item: SelectedDish | null): item is SelectedDish => item !== null)
+    : [];
+  return {
+    id: raw.id,
+    name: String(raw.name || "Saved menu"),
+    guestCount: Math.max(1, Number(raw.guestCount) || 10),
+    occasion: raw.occasion ?? null,
+    notes: raw.notes ?? null,
+    items,
+    savedAt: raw.savedAt || raw.updatedAt || raw.createdAt || new Date().toISOString(),
+  };
+}
+
+function readLocalMenus(): SavedMenu[] {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(LOCAL_MENUS_KEY) || "[]");
+    if (!Array.isArray(parsed)) return [];
+    return parsed.map(normalizeSavedMenu).filter((menu: SavedMenu | null): menu is SavedMenu => menu !== null);
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalMenus(menus: SavedMenu[]) {
+  try {
+    localStorage.setItem(LOCAL_MENUS_KEY, JSON.stringify(menus.slice(0, 20)));
+  } catch {
+    // Storage can be blocked in an embedded browser. The account copy is the
+    // source of truth for signed-in customers.
+  }
+}
+
 const MenuBuilder = () => {
   const { isAuthenticated, setShowLoginModal, setRedirectAfterLogin } = useCustomerAuth();
   const { toast } = useToast();
@@ -35,9 +101,8 @@ const MenuBuilder = () => {
   const [diet, setDiet] = useState("any");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<SelectedDish[]>([]);
-  const [savedMenus, setSavedMenus] = useState<any[]>(() => {
-    try { return JSON.parse(localStorage.getItem("zaykabox_saved_menus") || "[]"); } catch { return []; }
-  });
+  const [savedMenus, setSavedMenus] = useState<SavedMenu[]>(() => readLocalMenus());
+  const [savingMenu, setSavingMenu] = useState(false);
   const [couponCode, setCouponCode] = useState("");
   const [couponDiscount, setCouponDiscount] = useState(0);
   const [couponMessage, setCouponMessage] = useState("");
@@ -48,13 +113,40 @@ const MenuBuilder = () => {
 
   const [aiOpen, setAiOpen] = useState(false);
   const [aiEventType, setAiEventType] = useState("wedding");
-  const [aiBudget, setAiBudget] = useState("25000");
-  const [aiCuisine, setAiCuisine] = useState("North Indian");
+  const [aiBudget, setAiBudget] = useState("10000");
+  const [aiDiet, setAiDiet] = useState<DietPreference>("mixed");
   const [aiLoading, setAiLoading] = useState(false);
   const [aiResult, setAiResult] = useState<any>(null);
+  const [aiError, setAiError] = useState("");
 
   const { data: categories = [], isLoading: categoriesLoading } = useQuery<any[]>({ queryKey: ["/api/public/menu-categories"] });
   const { data: items = [], isLoading: itemsLoading } = useQuery<any[]>({ queryKey: ["/api/public/menu-items"] });
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!isAuthenticated) return;
+    (async () => {
+      try {
+        const token = await getFreshCustomerToken();
+        const res = await fetch("/api/public/me/saved-menus", {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        if (!res.ok) return;
+        const rows = await res.json();
+        if (cancelled || !Array.isArray(rows)) return;
+        const serverMenus = rows
+          .map(normalizeSavedMenu)
+          .filter((menu: SavedMenu | null): menu is SavedMenu => menu !== null);
+        setSavedMenus(serverMenus);
+        writeLocalMenus(serverMenus);
+      } catch {
+        // Keep the browser copy when the account cannot be reached.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated]);
 
   const categoryById = useMemo(() => new Map(categories.map(c => [c.id, c])), [categories]);
   const filteredItems = useMemo(() => items.filter(i => {
@@ -85,28 +177,112 @@ const MenuBuilder = () => {
   const removeDish = (id: number) => setSelected(prev => prev.filter(s => s.id !== id));
   const changeQty = (id: number, delta: number) => setSelected(prev => prev.map(s => s.id === id ? { ...s, quantity: Math.max(1, s.quantity + delta) } : s));
 
-  const saveMenu = () => {
+  const saveMenu = async (menuName?: string) => {
     if (selected.length === 0) return;
-    const menu = { id: Date.now(), name: `Menu for ${occasion} · ${guestCount} guests`, guestCount, items: selected, savedAt: new Date().toISOString() };
-    const next = [menu, ...savedMenus].slice(0, 10);
-    setSavedMenus(next);
-    localStorage.setItem("zaykabox_saved_menus", JSON.stringify(next));
-    toast({ title: "Menu saved", description: "You can reload it from saved menus." });
+    setSavingMenu(true);
+    const payload = {
+      name: menuName || `Menu for ${occasion} · ${guestCount} guests`,
+      guestCount,
+      occasion,
+      notes,
+      items: selected,
+      aiMeta: aiResult
+        ? {
+            budget: aiResult.budget,
+            guestCount: aiResult.guestCount,
+            diet: aiResult.diet,
+            budgetStatus: aiResult.budgetStatus,
+            total: aiResult.pricing?.total ?? null,
+          }
+        : null,
+    };
+
+    const saveLocally = () => {
+      const local: SavedMenu = {
+        id: `local-${Date.now()}`,
+        ...payload,
+        items: selected,
+        savedAt: new Date().toISOString(),
+      };
+      const next = [local, ...savedMenus].slice(0, 20);
+      setSavedMenus(next);
+      writeLocalMenus(next);
+    };
+
+    try {
+      if (!isAuthenticated) {
+        saveLocally();
+        toast({ title: menuName ? "Menu duplicated" : "Menu saved", description: "Saved on this device. Sign in to keep it on your account." });
+        return;
+      }
+      const token = await getFreshCustomerToken();
+      const res = await fetch("/api/public/me/saved-menus", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Could not save your menu");
+      const saved = normalizeSavedMenu(data);
+      if (saved) {
+        const next = [saved, ...savedMenus.filter((m) => String(m.id) !== String(saved.id))].slice(0, 20);
+        setSavedMenus(next);
+        writeLocalMenus(next);
+      }
+      toast({
+        title: menuName ? "Menu duplicated" : "Menu saved",
+        description: `${selected.length} dishes saved to your account.`,
+      });
+    } catch (e: any) {
+      saveLocally();
+      toast({
+        title: "Saved on this device only",
+        description: e?.message || "We could not reach your account, but the menu is kept in this browser.",
+        variant: "destructive",
+      });
+    } finally {
+      setSavingMenu(false);
+    }
   };
 
   const duplicateMenu = () => {
     if (selected.length === 0) return;
-    const menu = { id: Date.now(), name: `Copy · ${occasion} · ${guestCount} guests`, guestCount, items: selected, savedAt: new Date().toISOString() };
-    const next = [menu, ...savedMenus].slice(0, 10);
-    setSavedMenus(next);
-    localStorage.setItem("zaykabox_saved_menus", JSON.stringify(next));
-    toast({ title: "Menu duplicated" });
+    void saveMenu(`Copy · ${occasion} · ${guestCount} guests`);
   };
 
-  const loadMenu = (menu: any) => {
-    setSelected(menu.items || []);
+  const loadMenu = (menu: SavedMenu) => {
+    const items = (Array.isArray(menu.items) ? menu.items : [])
+      .map((item) => toSelectedDish(item))
+      .filter((item): item is SelectedDish => item !== null);
+    if (items.length === 0) {
+      toast({ title: "This saved menu has no dishes", variant: "destructive" });
+      return;
+    }
+    setSelected(items);
     setGuestCount(menu.guestCount || 25);
-    toast({ title: "Saved menu loaded" });
+    if (menu.occasion) setOccasion(menu.occasion);
+    if (typeof menu.notes === "string") setNotes(menu.notes);
+    toast({ title: "Saved menu loaded", description: `${items.length} dishes · ${menu.guestCount} guests` });
+  };
+
+  const deleteMenu = async (menu: SavedMenu) => {
+    const next = savedMenus.filter((m) => String(m.id) !== String(menu.id));
+    setSavedMenus(next);
+    writeLocalMenus(next);
+    if (isAuthenticated && typeof menu.id === "number") {
+      try {
+        const token = await getFreshCustomerToken();
+        await fetch(`/api/public/me/saved-menus/${menu.id}`, {
+          method: "DELETE",
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+      } catch {
+        // It is already gone from this browser; the account copy can be removed later.
+      }
+    }
   };
 
   const shareMenu = async () => {
@@ -163,29 +339,88 @@ const MenuBuilder = () => {
   const runAssistant = async () => {
     setAiLoading(true);
     setAiResult(null);
+    setAiError("");
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 25_000);
     try {
       const res = await fetch("/api/public/ai/menu-assistant", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ guestCount, budget: Number(aiBudget) || 0, eventType: aiEventType, diet, cuisine: aiCuisine }),
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify({
+          guestCount,
+          budget: Number(aiBudget) || 0,
+          eventType: aiEventType,
+          dietaryPreference: aiDiet,
+          diet: aiDiet === "mixed" ? "any" : aiDiet,
+        }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Assistant unavailable");
+      const contentType = res.headers.get("content-type") || "";
+      const data = contentType.includes("application/json") ? await res.json().catch(() => null) : null;
+      if (!res.ok) {
+        throw new Error(
+          data?.error || `The assistant could not respond (${res.status}). Please try again in a moment.`
+        );
+      }
+      if (!data || !Array.isArray(data.recommendedItems)) {
+        throw new Error("The assistant returned an unexpected response. Please try again.");
+      }
       setAiResult(data);
+      if (Number(data.guestCount) > 0) setGuestCount(Number(data.guestCount));
     } catch (e: any) {
-      toast({ title: "Assistant error", description: e.message, variant: "destructive" });
+      const message =
+        e?.name === "AbortError"
+          ? "The assistant took too long to respond. Please try again."
+          : e?.message || "The assistant is unavailable right now. Please try again.";
+      setAiError(message);
+      toast({ title: "Assistant error", description: message, variant: "destructive" });
     } finally {
+      window.clearTimeout(timer);
       setAiLoading(false);
     }
   };
 
   const applyRecommendation = () => {
     if (!aiResult) return;
-    (aiResult.recommendedItems || []).forEach((rec: any) => {
-      const item = items.find(i => String(i.id) === String(rec.id));
-      if (item) addDish(item);
+    const recommended: any[] = Array.isArray(aiResult.recommendedItems) ? aiResult.recommendedItems : [];
+    if (recommended.length === 0) {
+      toast({ title: "Nothing to add", description: "The assistant did not return any dishes.", variant: "destructive" });
+      return;
+    }
+    const dishes = recommended
+      .map((rec: any) => {
+        const catalogueItem = items.find((i: any) => String(i.id) === String(rec.id));
+        if (catalogueItem) {
+          return toSelectedDish({
+            id: catalogueItem.id,
+            name: catalogueItem.name,
+            price: catalogueItem.price,
+            pricingUnit: catalogueItem.pricingUnit,
+            dietType: catalogueItem.dietType,
+            categoryName: categoryById.get(catalogueItem.categoryId)?.name || "Menu",
+            quantity: Number(rec.quantity) || 1,
+          });
+        }
+        return toSelectedDish(rec);
+      })
+      .filter((dish: SelectedDish | null): dish is SelectedDish => dish !== null);
+
+    setSelected((prev) => {
+      const seen = new Set(prev.map((s) => s.id));
+      const next = [...prev];
+      for (const dish of dishes) {
+        if (seen.has(dish.id)) continue;
+        seen.add(dish.id);
+        next.push(dish);
+      }
+      return next;
     });
+    const added = dishes.filter((dish) => !selected.some((s) => s.id === dish.id)).length;
     setAiOpen(false);
-    toast({ title: "Recommendation applied", description: "Review the menu and adjust quantities before requesting a quotation." });
+    toast({
+      title: "Recommendation applied",
+      description: `${added} dish${added === 1 ? "" : "es"} added. Review quantities before checkout.`,
+    });
   };
 
   return (
@@ -210,18 +445,68 @@ const MenuBuilder = () => {
                     {["wedding", "birthday", "corporate", "housewarming", "anniversary"].map(v => <SelectItem key={v} value={v}>{v}</SelectItem>)}
                   </SelectContent></Select>
                 </div>
-                <div><Label>Budget (₹)</Label><Input type="number" value={aiBudget} onChange={e => setAiBudget(e.target.value)} /></div>
-                <div><Label>Cuisine</Label><Input value={aiCuisine} onChange={e => setAiCuisine(e.target.value)} placeholder="North Indian" /></div>
+                <div><Label>Budget (₹)</Label>
+                  <Input type="number" min={1000} step={500} value={aiBudget} onChange={e => setAiBudget(e.target.value)} />
+                  <p className="text-[11px] text-muted-foreground mt-1">Total for the whole event, not per dish.</p>
+                </div>
+                <div><Label>Dietary preference</Label>
+                  <Select value={aiDiet} onValueChange={(value) => setAiDiet(value as DietPreference)}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="veg">Vegetarian / Jain only</SelectItem>
+                      <SelectItem value="nonveg">Non-Vegetarian</SelectItem>
+                      <SelectItem value="mixed">Both / Mixed</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
               <Button onClick={runAssistant} disabled={aiLoading}>{aiLoading ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Sparkles className="h-4 w-4 mr-2" />}Suggest a menu</Button>
+              {aiError && (
+                <p className="text-sm text-destructive flex items-start gap-2"><AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />{aiError}</p>
+              )}
               {aiResult && (
                 <div className="bg-background rounded-lg border p-4 space-y-3">
-                  <div className="flex flex-wrap gap-2">
-                    {(aiResult.recommendedItems || []).map((r: any) => <Badge key={r.id} variant="outline">{r.name} · ₹{r.price}</Badge>)}
+                  <div className="flex items-start justify-between gap-2 flex-wrap">
+                    <p className="text-sm font-medium">{aiResult.message}</p>
+                    <Badge variant={aiResult.withinBudget ? "default" : "destructive"}>
+                      {aiResult.budgetStatus === "not-set"
+                        ? "Budget not set"
+                        : aiResult.withinBudget
+                          ? "Within budget"
+                          : "Over budget"}
+                    </Badge>
                   </div>
-                  <p className="text-sm">Estimated total: <strong>₹{(aiResult.pricing?.total || 0).toLocaleString("en-IN")}</strong> · {aiResult.budgetStatus}</p>
+                  <div className="flex flex-wrap gap-2">
+                    {(aiResult.recommendedItems || []).map((r: any) => (
+                      <Badge key={r.id} variant="outline">
+                        {r.name} · ₹{Number(r.lineTotal || 0).toLocaleString("en-IN")}
+                        {r.dietType ? ` · ${String(r.dietType).toLowerCase() === "nonveg" ? "non-veg" : r.dietType}` : ""}
+                      </Badge>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 text-xs">
+                    <div>
+                      <p className="text-muted-foreground">Food</p>
+                      <p className="font-medium">₹{Number(aiResult.pricing?.subtotal || 0).toLocaleString("en-IN")}</p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground">Service + GST</p>
+                      <p className="font-medium">₹{Number((aiResult.pricing?.serviceCharge || 0) + (aiResult.pricing?.tax || 0)).toLocaleString("en-IN")}</p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground">Total · {aiResult.guestCount} guests</p>
+                      <p className="font-semibold text-primary">₹{Number(aiResult.pricing?.total || 0).toLocaleString("en-IN")}</p>
+                    </div>
+                  </div>
+                  {Array.isArray(aiResult.warnings) && aiResult.warnings.length > 0 && (
+                    <ul className="text-xs text-muted-foreground space-y-1 list-disc pl-4">
+                      {aiResult.warnings.map((warning: string, index: number) => <li key={index}>{warning}</li>)}
+                    </ul>
+                  )}
                   <p className="text-xs text-muted-foreground">{aiResult.disclaimer}</p>
-                  <Button size="sm" onClick={applyRecommendation}>Apply recommendation</Button>
+                  <Button size="sm" onClick={applyRecommendation} disabled={(aiResult.recommendedItems || []).length === 0}>
+                    Apply recommendation
+                  </Button>
                 </div>
               )}
             </CardContent>
@@ -351,7 +636,9 @@ const MenuBuilder = () => {
                   {submitting ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <FileText className="h-4 w-4 mr-2" />} Request quotation
                 </Button>
                 <div className="grid grid-cols-3 gap-2">
-                  <Button variant="outline" size="sm" onClick={saveMenu} disabled={selected.length === 0}><Save className="h-3 w-3 mr-1" />Save</Button>
+                  <Button variant="outline" size="sm" onClick={() => void saveMenu()} disabled={selected.length === 0 || savingMenu}>
+                    {savingMenu ? <Loader2 className="h-3 w-3 mr-1 animate-spin" /> : <Save className="h-3 w-3 mr-1" />}Save
+                  </Button>
                   <Button variant="outline" size="sm" onClick={duplicateMenu} disabled={selected.length === 0}><Copy className="h-3 w-3 mr-1" />Copy</Button>
                   <Button variant="outline" size="sm" onClick={shareMenu} disabled={selected.length === 0}><Share2 className="h-3 w-3 mr-1" />Share</Button>
                 </div>
@@ -364,11 +651,24 @@ const MenuBuilder = () => {
               <Card>
                 <CardHeader><CardTitle className="text-sm">Saved menus</CardTitle></CardHeader>
                 <CardContent className="space-y-2">
-                  {savedMenus.map((m: any) => (
-                    <button key={m.id} onClick={() => loadMenu(m)} className="w-full text-left text-sm p-2 rounded-lg border hover:bg-muted/50">
-                      <p className="font-medium truncate">{m.name}</p>
-                      <p className="text-xs text-muted-foreground flex items-center gap-1"><IndianRupee className="h-3 w-3" />{m.guestCount} guests · {m.items?.length || 0} dishes</p>
-                    </button>
+                  {savedMenus.map((m) => (
+                    <div key={m.id} className="flex items-center gap-1">
+                      <button onClick={() => loadMenu(m)} className="flex-1 min-w-0 text-left text-sm p-2 rounded-lg border hover:bg-muted/50">
+                        <p className="font-medium truncate">{m.name}</p>
+                        <p className="text-xs text-muted-foreground flex items-center gap-1">
+                          <IndianRupee className="h-3 w-3" />{m.guestCount} guests · {m.items.length} dishes
+                        </p>
+                      </button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
+                        aria-label={`Delete ${m.name}`}
+                        onClick={() => void deleteMenu(m)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
                   ))}
                 </CardContent>
               </Card>

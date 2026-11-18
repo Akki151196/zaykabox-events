@@ -36,19 +36,14 @@ export function isOtpConfigured(): boolean {
   return Boolean((process.env.APITXT_AUTH_KEY || "").trim());
 }
 
-let ephemeralSecret: string | null = null;
-function otpSecret(): string {
-  const configured = (process.env.OTP_SECRET || process.env.SESSION_SECRET || "").trim();
-  if (configured) return configured;
-  if (!ephemeralSecret) {
-    ephemeralSecret = crypto.randomBytes(32).toString("hex");
-    console.warn("OTP_SECRET is not set; using an ephemeral secret for this process.");
-  }
-  return ephemeralSecret;
-}
-
+/**
+ * Codes are short-lived (5 minutes) and single-use, so a plain hash is enough
+ * and — unlike an HMAC — it does not depend on a secret being present and
+ * identical on every server instance, which previously broke verification
+ * whenever the request and the check landed on different processes.
+ */
 function hashCode(phone: string, code: string): string {
-  return crypto.createHmac("sha256", otpSecret()).update(`${phone}:${code}`).digest("hex");
+  return crypto.createHash("sha256").update(`${phone}:${code}`).digest("hex");
 }
 
 function safeEqualHex(a: string, b: string): boolean {
@@ -195,36 +190,48 @@ export async function verifyOtp(rawPhone: string, rawCode: string): Promise<OtpL
   if (code.length !== 6) throw new OtpError("Enter the 6-digit code we sent you.", 400, "INVALID_OTP");
 
   const now = new Date();
-  const [row] = await db
+  // Several codes can be outstanding (a resend, or two devices). Accept a
+  // match against any unconsumed code that has not expired yet, newest first.
+  const rows = await db
     .select()
     .from(otpCodes)
     .where(and(eq(otpCodes.phone, phone), isNull(otpCodes.consumedAt)))
     .orderBy(desc(otpCodes.createdAt))
-    .limit(1);
+    .limit(OTP_MAX_PER_HOUR);
 
-  if (!row) throw new OtpError("Request a new code and try again.", 400, "OTP_NOT_FOUND");
-  if (row.expiresAt.getTime() < now.getTime()) {
+  if (rows.length === 0) throw new OtpError("Request a new code and try again.", 400, "OTP_NOT_FOUND");
+
+  const live = rows.filter((row) => row.expiresAt.getTime() >= now.getTime());
+  if (live.length === 0) {
     throw new OtpError("That code has expired. Please request a new one.", 400, "OTP_EXPIRED");
   }
-  if (row.attempts >= OTP_MAX_ATTEMPTS) {
+
+  const usable = live.filter((row) => row.attempts < OTP_MAX_ATTEMPTS);
+  if (usable.length === 0) {
     throw new OtpError("Too many incorrect attempts. Please request a new code.", 429, "OTP_ATTEMPTS");
   }
 
-  await db
-    .update(otpCodes)
-    .set({ attempts: sql`${otpCodes.attempts} + 1` })
-    .where(eq(otpCodes.id, row.id));
+  const hash = hashCode(phone, code);
+  const match = usable.find((row) => safeEqualHex(hash, row.codeHash));
 
-  if (!safeEqualHex(hashCode(phone, code), row.codeHash)) {
-    const remaining = OTP_MAX_ATTEMPTS - (row.attempts + 1);
+  if (!match) {
+    const target = usable[0];
+    await db
+      .update(otpCodes)
+      .set({ attempts: sql`${otpCodes.attempts} + 1` })
+      .where(eq(otpCodes.id, target.id));
+
+    const remaining = OTP_MAX_ATTEMPTS - (target.attempts + 1);
     throw new OtpError(
-      remaining > 0 ? `Incorrect code. ${remaining} attempt${remaining === 1 ? "" : "s"} left.` : "Too many incorrect attempts. Please request a new code.",
+      remaining > 0
+        ? `Incorrect code. ${remaining} attempt${remaining === 1 ? "" : "s"} left.`
+        : "Too many incorrect attempts. Please request a new code.",
       remaining > 0 ? 400 : 429,
       "OTP_INCORRECT"
     );
   }
 
-  await db.update(otpCodes).set({ consumedAt: now }).where(eq(otpCodes.id, row.id));
+  await db.update(otpCodes).set({ consumedAt: now }).where(eq(otpCodes.id, match.id));
 
   const customer = await provisionPhoneCustomer(phone);
   const token = await createCustomerSession(customer.id);

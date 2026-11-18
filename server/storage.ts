@@ -781,6 +781,26 @@ export const storage = {
     return sheetsClient.update("Quotations", id, data);
   },
 
+  // ── Saved menus (customer menu builder) ────────────────────────────────
+  async getSavedMenusByCustomerId(customerId: number): Promise<any[]> {
+    const rows = await sheetsClient.findBy("SavedMenus", "customerId", customerId);
+    return rows
+      .sort((a, b) => new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime())
+      .slice(0, 20);
+  },
+  async getSavedMenu(id: number): Promise<any | undefined> {
+    return sheetsClient.getById("SavedMenus", id);
+  },
+  async createSavedMenu(data: any): Promise<any> {
+    return sheetsClient.append("SavedMenus", data);
+  },
+  async updateSavedMenu(id: number, data: any): Promise<any | undefined> {
+    return sheetsClient.update("SavedMenus", id, data);
+  },
+  async deleteSavedMenu(id: number): Promise<void> {
+    await sheetsClient.remove("SavedMenus", id);
+  },
+
   // ── Refunds ────────────────────────────────────────────────────────────
   async getRefunds(): Promise<any[]> {
     const rows = await sheetsClient.getAll("Refunds");

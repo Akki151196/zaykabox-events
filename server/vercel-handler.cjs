@@ -165,6 +165,7 @@ __export(schema_exports, {
   quotations: () => quotations,
   refunds: () => refunds,
   reviews: () => reviews,
+  savedMenus: () => savedMenus,
   sessions: () => sessions,
   siteSettings: () => siteSettings,
   staff: () => staff,
@@ -176,7 +177,7 @@ __export(schema_exports, {
   uploadedFiles: () => uploadedFiles,
   users: () => users
 });
-var import_pg_core3, import_drizzle_zod, cities, packages, complimentaryDishes, packageComplimentaryDishes, orders, orderStatusEvents, payments, testimonials, galleryItems, orderStatusHistory, extraMenuItems, banners, promoBanners, dailyDish, siteSettings, otpVerifications, customerTokens, customers, otpCodes, customerSessions, companies, kitchenInventory, kitchens, kitchenOrders, expenseConfig, loyaltyAccounts, liveEvents, menuCategories, menuItems, tastings, tastingCredits, quotations, refunds, coupons, reviews, dishReviews, addresses, notifications, supportTickets, eventExpenses, suppliers, ingredients, purchaseOrders, staff, attendance, deliveries, adminAuditLogs, uploadedFiles, insertKitchenSchema, insertUploadedFileSchema, insertSiteSettingSchema, insertTestimonialSchema, insertGalleryItemSchema, insertOrderStatusHistorySchema, insertDailyDishSchema, insertExtraMenuItemSchema, insertBannerSchema, insertPromoBannerSchema, insertComplimentaryDishSchema, insertPackageComplimentaryDishSchema, insertCustomerSchema, insertCompanySchema, insertKitchenInventorySchema, insertKitchenOrderSchema, insertExpenseConfigSchema, insertLoyaltyAccountSchema, insertLiveEventSchema, insertMenuCategorySchema, insertMenuItemSchema, insertTastingSchema, insertTastingCreditSchema, insertQuotationSchema, insertRefundSchema, insertCouponSchema, insertReviewSchema, insertDishReviewSchema, insertAddressSchema, insertNotificationSchema, insertSupportTicketSchema, insertEventExpenseSchema, insertSupplierSchema, insertIngredientSchema, insertPurchaseOrderSchema, insertStaffSchema, insertAttendanceSchema, insertDeliverySchema;
+var import_pg_core3, import_drizzle_zod, cities, packages, complimentaryDishes, packageComplimentaryDishes, orders, orderStatusEvents, payments, testimonials, galleryItems, orderStatusHistory, extraMenuItems, banners, promoBanners, dailyDish, siteSettings, otpVerifications, customerTokens, customers, otpCodes, customerSessions, savedMenus, companies, kitchenInventory, kitchens, kitchenOrders, expenseConfig, loyaltyAccounts, liveEvents, menuCategories, menuItems, tastings, tastingCredits, quotations, refunds, coupons, reviews, dishReviews, addresses, notifications, supportTickets, eventExpenses, suppliers, ingredients, purchaseOrders, staff, attendance, deliveries, adminAuditLogs, uploadedFiles, insertKitchenSchema, insertUploadedFileSchema, insertSiteSettingSchema, insertTestimonialSchema, insertGalleryItemSchema, insertOrderStatusHistorySchema, insertDailyDishSchema, insertExtraMenuItemSchema, insertBannerSchema, insertPromoBannerSchema, insertComplimentaryDishSchema, insertPackageComplimentaryDishSchema, insertCustomerSchema, insertCompanySchema, insertKitchenInventorySchema, insertKitchenOrderSchema, insertExpenseConfigSchema, insertLoyaltyAccountSchema, insertLiveEventSchema, insertMenuCategorySchema, insertMenuItemSchema, insertTastingSchema, insertTastingCreditSchema, insertQuotationSchema, insertRefundSchema, insertCouponSchema, insertReviewSchema, insertDishReviewSchema, insertAddressSchema, insertNotificationSchema, insertSupportTicketSchema, insertEventExpenseSchema, insertSupplierSchema, insertIngredientSchema, insertPurchaseOrderSchema, insertStaffSchema, insertAttendanceSchema, insertDeliverySchema;
 var init_schema = __esm({
   "shared/schema.ts"() {
     import_pg_core3 = require("drizzle-orm/pg-core");
@@ -397,6 +398,18 @@ var init_schema = __esm({
       revokedAt: (0, import_pg_core3.timestamp)("revoked_at", { withTimezone: true }),
       lastUsedAt: (0, import_pg_core3.timestamp)("last_used_at", { withTimezone: true }).notNull().defaultNow(),
       createdAt: (0, import_pg_core3.timestamp)("created_at", { withTimezone: true }).notNull().defaultNow()
+    });
+    savedMenus = (0, import_pg_core3.pgTable)("saved_menus", {
+      id: (0, import_pg_core3.serial)("id").primaryKey(),
+      customerId: (0, import_pg_core3.integer)("customer_id").notNull().references(() => customers.id, { onDelete: "cascade" }),
+      name: (0, import_pg_core3.varchar)("name", { length: 200 }).notNull(),
+      guestCount: (0, import_pg_core3.integer)("guest_count").notNull().default(10),
+      occasion: (0, import_pg_core3.varchar)("occasion", { length: 60 }),
+      notes: (0, import_pg_core3.text)("notes"),
+      items: (0, import_pg_core3.jsonb)("items").notNull().default([]),
+      aiMeta: (0, import_pg_core3.jsonb)("ai_meta"),
+      createdAt: (0, import_pg_core3.timestamp)("created_at", { withTimezone: true }).notNull().defaultNow(),
+      updatedAt: (0, import_pg_core3.timestamp)("updated_at", { withTimezone: true }).notNull().defaultNow()
     });
     companies = (0, import_pg_core3.pgTable)("companies", {
       id: (0, import_pg_core3.serial)("id").primaryKey(),
@@ -1789,6 +1802,23 @@ var init_storage = __esm({
       async updateQuotation(id, data) {
         return pgClient.update("Quotations", id, data);
       },
+      // ── Saved menus (customer menu builder) ────────────────────────────────
+      async getSavedMenusByCustomerId(customerId) {
+        const rows = await pgClient.findBy("SavedMenus", "customerId", customerId);
+        return rows.sort((a, b) => new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime()).slice(0, 20);
+      },
+      async getSavedMenu(id) {
+        return pgClient.getById("SavedMenus", id);
+      },
+      async createSavedMenu(data) {
+        return pgClient.append("SavedMenus", data);
+      },
+      async updateSavedMenu(id, data) {
+        return pgClient.update("SavedMenus", id, data);
+      },
+      async deleteSavedMenu(id) {
+        await pgClient.remove("SavedMenus", id);
+      },
       // ── Refunds ────────────────────────────────────────────────────────────
       async getRefunds() {
         const rows = await pgClient.getAll("Refunds");
@@ -2962,18 +2992,8 @@ var OtpError = class extends Error {
 function isOtpConfigured() {
   return Boolean((process.env.APITXT_AUTH_KEY || "").trim());
 }
-var ephemeralSecret = null;
-function otpSecret() {
-  const configured = (process.env.OTP_SECRET || process.env.SESSION_SECRET || "").trim();
-  if (configured) return configured;
-  if (!ephemeralSecret) {
-    ephemeralSecret = import_crypto5.default.randomBytes(32).toString("hex");
-    console.warn("OTP_SECRET is not set; using an ephemeral secret for this process.");
-  }
-  return ephemeralSecret;
-}
 function hashCode(phone, code) {
-  return import_crypto5.default.createHmac("sha256", otpSecret()).update(`${phone}:${code}`).digest("hex");
+  return import_crypto5.default.createHash("sha256").update(`${phone}:${code}`).digest("hex");
 }
 function safeEqualHex(a, b) {
   if (a.length !== b.length) return false;
@@ -3078,24 +3098,29 @@ async function verifyOtp(rawPhone, rawCode) {
   if (!phone) throw new OtpError("Enter a valid 10-digit mobile number.", 400, "INVALID_PHONE");
   if (code.length !== 6) throw new OtpError("Enter the 6-digit code we sent you.", 400, "INVALID_OTP");
   const now = /* @__PURE__ */ new Date();
-  const [row] = await db.select().from(otpCodes).where((0, import_drizzle_orm6.and)((0, import_drizzle_orm6.eq)(otpCodes.phone, phone), (0, import_drizzle_orm6.isNull)(otpCodes.consumedAt))).orderBy((0, import_drizzle_orm6.desc)(otpCodes.createdAt)).limit(1);
-  if (!row) throw new OtpError("Request a new code and try again.", 400, "OTP_NOT_FOUND");
-  if (row.expiresAt.getTime() < now.getTime()) {
+  const rows = await db.select().from(otpCodes).where((0, import_drizzle_orm6.and)((0, import_drizzle_orm6.eq)(otpCodes.phone, phone), (0, import_drizzle_orm6.isNull)(otpCodes.consumedAt))).orderBy((0, import_drizzle_orm6.desc)(otpCodes.createdAt)).limit(OTP_MAX_PER_HOUR);
+  if (rows.length === 0) throw new OtpError("Request a new code and try again.", 400, "OTP_NOT_FOUND");
+  const live = rows.filter((row) => row.expiresAt.getTime() >= now.getTime());
+  if (live.length === 0) {
     throw new OtpError("That code has expired. Please request a new one.", 400, "OTP_EXPIRED");
   }
-  if (row.attempts >= OTP_MAX_ATTEMPTS) {
+  const usable = live.filter((row) => row.attempts < OTP_MAX_ATTEMPTS);
+  if (usable.length === 0) {
     throw new OtpError("Too many incorrect attempts. Please request a new code.", 429, "OTP_ATTEMPTS");
   }
-  await db.update(otpCodes).set({ attempts: import_drizzle_orm6.sql`${otpCodes.attempts} + 1` }).where((0, import_drizzle_orm6.eq)(otpCodes.id, row.id));
-  if (!safeEqualHex(hashCode(phone, code), row.codeHash)) {
-    const remaining = OTP_MAX_ATTEMPTS - (row.attempts + 1);
+  const hash = hashCode(phone, code);
+  const match = usable.find((row) => safeEqualHex(hash, row.codeHash));
+  if (!match) {
+    const target = usable[0];
+    await db.update(otpCodes).set({ attempts: import_drizzle_orm6.sql`${otpCodes.attempts} + 1` }).where((0, import_drizzle_orm6.eq)(otpCodes.id, target.id));
+    const remaining = OTP_MAX_ATTEMPTS - (target.attempts + 1);
     throw new OtpError(
       remaining > 0 ? `Incorrect code. ${remaining} attempt${remaining === 1 ? "" : "s"} left.` : "Too many incorrect attempts. Please request a new code.",
       remaining > 0 ? 400 : 429,
       "OTP_INCORRECT"
     );
   }
-  await db.update(otpCodes).set({ consumedAt: now }).where((0, import_drizzle_orm6.eq)(otpCodes.id, row.id));
+  await db.update(otpCodes).set({ consumedAt: now }).where((0, import_drizzle_orm6.eq)(otpCodes.id, match.id));
   const customer = await provisionPhoneCustomer(phone);
   const token = await createCustomerSession(customer.id);
   return { token, customer };
@@ -3194,6 +3219,356 @@ function applyCoupon(discountType, discountValue, subtotal, maxDiscount = 0) {
   let discount = discountType === "percent" ? Math.round(subtotal * (discountValue / 100)) : Math.round(discountValue);
   if (maxDiscount > 0) discount = Math.min(discount, maxDiscount);
   return Math.max(0, Math.min(discount, subtotal));
+}
+
+// shared/menuAssistant.ts
+var BUDGET_BUFFER = 1.05;
+var MAX_GUESTS = 5e3;
+var DEFAULT_TARGET_DISHES = 6;
+var MAX_DISHES = 8;
+var DISCLAIMER = "Availability and final pricing are confirmed in an approved quotation.";
+function normalizeDietPreference(raw) {
+  const value = String(raw ?? "").trim().toLowerCase();
+  if (!value) return "mixed";
+  if (value === "veg" || value === "vegetarian" || value === "pure veg" || value === "jain") return "veg";
+  if (value === "nonveg" || value === "non-veg" || value === "non veg" || value === "nonvegetarian" || value === "non-vegetarian") {
+    return "nonveg";
+  }
+  return "mixed";
+}
+function isVegDish(item) {
+  const diet = String(item.dietType ?? "").toLowerCase();
+  return diet === "veg" || diet === "jain" || diet === "vegetarian";
+}
+function isNonVegDish(item) {
+  const diet = String(item.dietType ?? "").toLowerCase();
+  return diet === "nonveg" || diet === "non-veg" || diet === "non veg" || diet === "nonvegetarian";
+}
+function isServiceItem(item) {
+  const haystack = `${item.name || ""} ${item.categoryName || ""}`.toLowerCase();
+  return /(crockery|cutlery|utensil|tableware|disposable|decoration|decor\b|rental|equipment|staff|manpower|service charge|delivery charge|cleaning|generator|lighting|sound system|buffet service|setup|furniture)/.test(
+    haystack
+  );
+}
+function isDietEligible(item, diet) {
+  if (diet === "veg") return isVegDish(item);
+  return true;
+}
+function roleOf(item) {
+  const haystack = `${item.categoryName || ""} ${item.name || ""}`.toLowerCase();
+  if (/(starter|appetizer|appetiser|snack|tikka|kebab|chaat|finger food)/.test(haystack)) return "starter";
+  if (/(live|counter|station)/.test(haystack)) return "live";
+  if (/(biryani|pulao|rice|pulav)/.test(haystack)) return "rice";
+  if (/(bread|roti|naan|paratha|kulcha)/.test(haystack)) return "bread";
+  if (/(dessert|sweet|mithai|ice ?cream|halwa|kheer|cake|brownie|pastry)/.test(haystack)) return "dessert";
+  if (/(beverage|drink|mocktail|juice|shake|tea|coffee)/.test(haystack)) return "beverage";
+  if (/(main|curry|sabzi|dal|thali|combo|entree)/.test(haystack)) return "main";
+  return "other";
+}
+var SLOTS = [
+  { role: "starter", count: 1 },
+  { role: "main", count: 2 },
+  { role: "rice", count: 1 },
+  { role: "bread", count: 1 },
+  { role: "live", count: 1 },
+  { role: "dessert", count: 1 },
+  { role: "beverage", count: 1 },
+  { role: "other", count: 1 }
+];
+function priceOf(item) {
+  const price = Number(item.price);
+  return Number.isFinite(price) && price > 0 ? price : 0;
+}
+function unitCost(item, guestCount) {
+  return lineTotal(
+    { id: item.id, name: item.name, price: priceOf(item), pricingUnit: item.pricingUnit || void 0, quantity: 1 },
+    guestCount
+  );
+}
+function pricingFor(items, guestCount) {
+  return calculateMenuPricing(
+    items.map((item) => ({
+      id: item.id,
+      name: item.name,
+      price: priceOf(item),
+      pricingUnit: item.pricingUnit || void 0,
+      quantity: 1
+    })),
+    { guestCount }
+  );
+}
+function scoreItem(item, guestCount, budget, cuisine, eventType, diet) {
+  let score = 0;
+  const role = roleOf(item);
+  if (role === "main") score += 5;
+  if (role === "starter") score += 4;
+  if (role === "rice" || role === "bread") score += 3;
+  if (role === "dessert") score += 2;
+  if (role === "beverage") score += 1;
+  if (role === "live") score += eventType === "wedding" ? 4 : 2;
+  if (diet === "nonveg" && isNonVegDish(item)) score += 8;
+  const haystack = `${item.name || ""} ${item.description || ""} ${item.categoryName || ""}`.toLowerCase();
+  if (cuisine && haystack.includes(cuisine)) score += 3;
+  if (budget > 0) {
+    const perHeadAllowance = budget / guestCount;
+    if (priceOf(item) <= perHeadAllowance) score += 3;
+    else score -= 2;
+  }
+  return score;
+}
+function cheapestCombo(eligible, guestCount) {
+  const roles = ["main", "rice", "starter", "bread", "dessert", "other"];
+  const picked = [];
+  const usedCategories = /* @__PURE__ */ new Set();
+  for (const role of roles) {
+    if (picked.length >= 3) break;
+    const candidate = eligible.filter((item) => roleOf(item) === role && priceOf(item) > 0).sort((a, b) => unitCost(a, guestCount) - unitCost(b, guestCount))[0];
+    const key = String(candidate?.categoryId ?? candidate?.categoryName ?? "");
+    if (candidate && !usedCategories.has(key)) {
+      picked.push(candidate);
+      usedCategories.add(key);
+    }
+  }
+  if (picked.length < 3) {
+    for (const item of [...eligible].sort((a, b) => unitCost(a, guestCount) - unitCost(b, guestCount))) {
+      if (picked.length >= 3) break;
+      if (!picked.includes(item) && priceOf(item) > 0) picked.push(item);
+    }
+  }
+  return { items: picked, total: picked.length ? pricingFor(picked, guestCount).total : 0 };
+}
+function trimToBudget(chosen, guestCount, budget) {
+  if (budget <= 0) return chosen;
+  const cap = budget * BUDGET_BUFFER;
+  const trimmed = [...chosen];
+  while (trimmed.length > 1 && pricingFor(trimmed, guestCount).total > cap) {
+    let worst = 0;
+    for (let i = 1; i < trimmed.length; i += 1) {
+      if (unitCost(trimmed[i], guestCount) > unitCost(trimmed[worst], guestCount)) worst = i;
+    }
+    trimmed.splice(worst, 1);
+  }
+  return trimmed;
+}
+function ensureNonVeg(chosen, eligible, guestCount, budget) {
+  if (chosen.some(isNonVegDish)) return chosen;
+  const nonVeg = eligible.filter(isNonVegDish).sort((a, b) => unitCost(a, guestCount) - unitCost(b, guestCount));
+  if (nonVeg.length === 0) return chosen;
+  if (chosen.length === 0) return [nonVeg[0]];
+  const cap = budget > 0 ? budget * BUDGET_BUFFER : Infinity;
+  if (chosen.length < MAX_DISHES) {
+    for (const candidate of nonVeg) {
+      if (pricingFor([...chosen, candidate], guestCount).total <= cap) {
+        return [...chosen, candidate];
+      }
+    }
+  }
+  for (const candidate of nonVeg) {
+    for (let i = chosen.length - 1; i >= 0; i -= 1) {
+      const replaced = [...chosen];
+      replaced[i] = candidate;
+      if (pricingFor(replaced, guestCount).total <= cap) return replaced;
+    }
+  }
+  return chosen;
+}
+function buildMenuRecommendation(input) {
+  const rawGuestCount = Number(input.guestCount);
+  const guestCount = Math.min(MAX_GUESTS, Math.max(1, Number.isFinite(rawGuestCount) ? Math.floor(rawGuestCount) : 20));
+  const rawBudget = Number(input.budget);
+  const budget = Number.isFinite(rawBudget) && rawBudget > 0 ? Math.round(rawBudget) : 0;
+  const diet = normalizeDietPreference(input.dietaryPreference ?? input.diet);
+  const eventType = String(input.eventType || "event").toLowerCase();
+  const cuisine = String(input.cuisine || "").trim().toLowerCase();
+  const catalogue = Array.isArray(input.items) ? input.items : [];
+  const eligible = catalogue.filter(
+    (item) => priceOf(item) > 0 && !isServiceItem(item) && isDietEligible(item, diet)
+  );
+  const minimum = cheapestCombo(eligible, guestCount);
+  if (eligible.length === 0) {
+    return {
+      guestCount,
+      budget,
+      targetBudget: budget,
+      diet,
+      eventType,
+      cuisine,
+      recommendedItems: [],
+      pricing: pricingFor([], guestCount),
+      budgetStatus: budget > 0 ? "over-budget" : "not-set",
+      withinBudget: budget <= 0,
+      budgetDifference: budget > 0 ? -budget : 0,
+      minimumBudget: 0,
+      warnings: [
+        diet === "veg" ? "No vegetarian dishes are available in the catalogue right now." : "The menu catalogue is empty right now."
+      ],
+      message: "We could not build a menu yet. Please try again in a moment.",
+      alternativeBudgetOptions: [],
+      disclaimer: DISCLAIMER,
+      generatedAt: (/* @__PURE__ */ new Date()).toISOString()
+    };
+  }
+  const scored = eligible.map((item) => ({
+    item,
+    role: roleOf(item),
+    score: scoreItem(item, guestCount, budget, cuisine, eventType, diet)
+  })).sort(
+    (a, b) => b.score - a.score || unitCost(a.item, guestCount) - unitCost(b.item, guestCount) || priceOf(a.item) - priceOf(b.item)
+  );
+  if (budget <= 0) {
+    const chosen2 = [];
+    for (const slot of SLOTS) {
+      if (chosen2.length >= DEFAULT_TARGET_DISHES) break;
+      const slotItems = scored.filter((row) => row.role === slot.role);
+      for (const row of slotItems) {
+        if (chosen2.length >= DEFAULT_TARGET_DISHES) break;
+        if (chosen2.filter((c) => String(c.categoryId) === String(row.item.categoryId)).length >= 2) continue;
+        chosen2.push(row.item);
+        if (chosen2.filter((c) => roleOf(c) === slot.role).length >= slot.count) break;
+      }
+    }
+    for (const row of scored) {
+      if (chosen2.length >= DEFAULT_TARGET_DISHES) break;
+      if (!chosen2.includes(row.item)) chosen2.push(row.item);
+    }
+    return finalize(
+      ensureNonVeg(chosen2, eligible, guestCount, 0),
+      guestCount,
+      budget,
+      diet,
+      eventType,
+      cuisine,
+      minimum,
+      eligible
+    );
+  }
+  const cap = budget * BUDGET_BUFFER;
+  const chosen = [];
+  const chosenCategories = /* @__PURE__ */ new Map();
+  const fits = (candidate) => pricingFor([...chosen, candidate], guestCount).total <= cap;
+  for (const slot of SLOTS) {
+    if (chosen.length >= MAX_DISHES) break;
+    const slotItems = scored.filter((row) => row.role === slot.role);
+    let added = 0;
+    for (const row of slotItems) {
+      if (chosen.length >= MAX_DISHES || added >= slot.count) break;
+      if (chosen.includes(row.item)) continue;
+      const categoryKey = String(row.item.categoryId ?? row.item.categoryName ?? row.item.id);
+      if ((chosenCategories.get(categoryKey) || 0) >= 2) continue;
+      if (!fits(row.item)) continue;
+      chosen.push(row.item);
+      chosenCategories.set(categoryKey, (chosenCategories.get(categoryKey) || 0) + 1);
+      added += 1;
+    }
+  }
+  if (chosen.length < 3) {
+    const remaining = [...eligible].sort(
+      (a, b) => unitCost(a, guestCount) - unitCost(b, guestCount)
+    );
+    for (const item of remaining) {
+      if (chosen.length >= 3) break;
+      if (chosen.includes(item)) continue;
+      if (fits(item)) chosen.push(item);
+    }
+  }
+  if (chosen.length === 0) {
+    const cheapest = [...eligible].sort(
+      (a, b) => unitCost(a, guestCount) - unitCost(b, guestCount)
+    )[0];
+    if (cheapest) chosen.push(cheapest);
+  }
+  return finalize(
+    trimToBudget(ensureNonVeg(chosen, eligible, guestCount, budget), guestCount, budget),
+    guestCount,
+    budget,
+    diet,
+    eventType,
+    cuisine,
+    minimum,
+    eligible
+  );
+}
+function finalize(chosen, guestCount, budget, diet, eventType, cuisine, minimum, eligible) {
+  const pricing = pricingFor(chosen, guestCount);
+  const cap = budget * BUDGET_BUFFER;
+  const withinBudget = budget <= 0 ? true : pricing.total <= cap;
+  const budgetStatus = budget <= 0 ? "not-set" : pricing.total <= budget ? "within-budget" : pricing.total <= cap ? "within-buffer" : "over-budget";
+  const warnings = [];
+  if (budget > 0 && !withinBudget) {
+    warnings.push(
+      `Our closest menu for ${guestCount} guests costs \u20B9${pricing.total.toLocaleString("en-IN")}, above your \u20B9${budget.toLocaleString("en-IN")} budget.`
+    );
+    if (minimum.total > 0) {
+      warnings.push(
+        `A minimum 3-dish menu for ${guestCount} guests starts at about \u20B9${minimum.total.toLocaleString("en-IN")}.`
+      );
+    }
+  }
+  if (budget > 0 && budget < minimum.total && minimum.total > 0) {
+    warnings.push("Increase the guest count budget or reduce the number of courses to fit your target.");
+  }
+  if (diet === "veg") {
+    warnings.push("Only vegetarian and Jain dishes are included, as requested.");
+  }
+  const recommendedItems = chosen.map((item) => ({
+    id: item.id,
+    name: item.name,
+    category: item.categoryName || "Menu",
+    categoryId: item.categoryId ?? null,
+    price: priceOf(item),
+    pricingUnit: item.pricingUnit || "per-plate",
+    dietType: item.dietType || (diet === "veg" ? "veg" : "nonveg"),
+    quantity: 1,
+    lineTotal: unitCost(item, guestCount),
+    reason: budget > 0 ? `Fits your \u20B9${budget.toLocaleString("en-IN")} event budget for ${guestCount} guests` : "Balanced option for this event"
+  }));
+  const message = budget > 0 ? withinBudget ? `A ${recommendedItems.length}-dish menu for ${guestCount} guests at \u20B9${pricing.total.toLocaleString("en-IN")} \u2014 ${budgetStatus === "within-buffer" ? "just within" : "within"} your \u20B9${budget.toLocaleString("en-IN")} budget.` : `The closest menu we can build is \u20B9${pricing.total.toLocaleString("en-IN")} for ${guestCount} guests. Try increasing the budget or guest count.` : `A ${recommendedItems.length}-dish menu for ${guestCount} guests, estimated at \u20B9${pricing.total.toLocaleString("en-IN")}.`;
+  const alternatives = eligible.filter((item) => !chosen.includes(item)).sort((a, b) => unitCost(a, guestCount) - unitCost(b, guestCount)).slice(0, 5).map((item) => ({ id: item.id, name: item.name, price: priceOf(item) }));
+  return {
+    guestCount,
+    budget,
+    targetBudget: budget,
+    diet,
+    eventType,
+    cuisine,
+    recommendedItems,
+    pricing,
+    budgetStatus,
+    withinBudget,
+    budgetDifference: budget > 0 ? budget - pricing.total : 0,
+    minimumBudget: minimum.total,
+    warnings,
+    message,
+    alternativeBudgetOptions: alternatives,
+    disclaimer: DISCLAIMER,
+    generatedAt: (/* @__PURE__ */ new Date()).toISOString()
+  };
+}
+function validateMenuAssistantResult(result) {
+  const problems = [];
+  if (!result || typeof result !== "object") return ["Result is missing"];
+  if (!Array.isArray(result.recommendedItems)) problems.push("recommendedItems must be an array");
+  if (!result.pricing || !Number.isFinite(result.pricing.total)) problems.push("pricing.total is invalid");
+  if (Array.isArray(result.recommendedItems)) {
+    for (const item of result.recommendedItems) {
+      if (!item || item.id === void 0 || !item.name) problems.push("A recommended item is malformed");
+      if (!Number.isFinite(Number(item.price)) || Number(item.price) < 0) problems.push(`Invalid price for ${item?.name}`);
+      if (!Number.isFinite(Number(item.lineTotal))) problems.push(`Invalid line total for ${item?.name}`);
+      if (result.diet === "veg" && !/^(veg|jain|vegetarian)$/i.test(String(item.dietType || ""))) {
+        problems.push(`Non-veg item ${item?.name} in a vegetarian menu`);
+      }
+    }
+    const expected = result.recommendedItems.reduce((sum, item) => sum + Number(item.lineTotal || 0), 0);
+    if (Number.isFinite(result.pricing?.subtotal) && Math.abs(expected - result.pricing.subtotal) > 1) {
+      problems.push("Item totals do not add up to the menu subtotal");
+    }
+  }
+  if (result.budget > 0 && result.pricing && Number.isFinite(result.pricing.total)) {
+    if (result.pricing.total > result.budget * BUDGET_BUFFER + 1) {
+      problems.push("Menu total exceeds the customer budget");
+    }
+  }
+  return problems;
 }
 
 // server/routes.ts
@@ -3307,53 +3682,68 @@ function registerRoutes(app) {
     });
   });
   app.post("/api/public/ai/menu-assistant", async (req, res) => {
-    try {
-      const { guestCount = 20, budget = 0, eventType = "event", diet = "any", cuisine = "" } = req.body || {};
-      const items = await storage.getMenuItems(true);
-      const categories = await storage.getMenuCategories(true);
-      const categoryById = new Map(categories.map((c) => [c.id, c]));
-      const eligible = items.filter((i) => diet === "any" || i.dietType === diet || diet === "veg" && i.dietType === "jain");
-      const perPersonBudget = budget > 0 ? Math.floor(Number(budget) / Math.max(1, Number(guestCount))) : 0;
-      const scored = eligible.map((i) => {
-        const cat = categoryById.get(i.categoryId);
-        const catName = (cat?.name || "").toLowerCase();
-        let score = 0;
-        if (catName.includes("starter") || catName.includes("main")) score += 4;
-        if (catName.includes("dessert")) score += 2;
-        if (catName.includes("live")) score += eventType === "wedding" ? 3 : 1;
-        if (cuisine && String(i.description || "").toLowerCase().includes(String(cuisine).toLowerCase())) score += 3;
-        if (perPersonBudget > 0 && i.price <= perPersonBudget) score += 3;
-        return { ...i, categoryName: cat?.name || "Menu", score };
-      }).sort((a, b) => b.score - a.score || a.price - b.price);
-      const selected = [];
-      const usedCategories = /* @__PURE__ */ new Set();
-      for (const item of scored) {
-        if (selected.length >= 8) break;
-        if (usedCategories.has(item.categoryId) && selected.filter((s) => s.categoryId === item.categoryId).length >= 2) continue;
-        selected.push(item);
-        usedCategories.add(item.categoryId);
+    const body = req.body || {};
+    const guestCount = Math.min(5e3, Math.max(1, Math.floor(Number(body.guestCount) || 20)));
+    const budget = Math.max(0, Math.round(Number(body.budget) || 0));
+    const diet = body.dietaryPreference ?? body.diet ?? "mixed";
+    let items = [];
+    let categories = [];
+    let readError = null;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        [items, categories] = await Promise.all([
+          storage.getMenuItems(true),
+          storage.getMenuCategories(true)
+        ]);
+        readError = null;
+        break;
+      } catch (e) {
+        readError = e;
+        await new Promise((resolve) => setTimeout(resolve, 150));
       }
-      const pricing = calculateMenuPricing(
-        selected.map((i) => ({ id: i.id, name: i.name, price: i.price, pricingUnit: i.pricingUnit })),
-        { guestCount: Number(guestCount) || 10 }
-      );
-      res.json({
-        recommendedItems: selected.map((i) => ({
-          id: i.id,
-          name: i.name,
-          category: i.categoryName,
-          price: i.price,
-          pricingUnit: i.pricingUnit,
-          dietType: i.dietType,
-          reason: i.score > 5 ? "Popular fit for this event" : "Balanced menu option"
-        })),
-        pricing,
-        budgetStatus: budget > 0 ? pricing.total <= Number(budget) ? "within-budget" : "over-budget" : "not-set",
-        alternativeBudgetOptions: budget > 0 ? scored.filter((i) => i.price <= Math.max(1, perPersonBudget || 1)).slice(0, 5).map((i) => ({ id: i.id, name: i.name, price: i.price })) : [],
-        disclaimer: "Availability and final pricing are confirmed in an approved quotation."
+    }
+    if (readError) {
+      console.error("AI menu assistant catalogue read failed:", readError?.message || readError);
+      return res.status(503).json({
+        error: "The menu assistant is temporarily unavailable. Please try again in a moment.",
+        code: "ASSISTANT_UNAVAILABLE",
+        retryable: true
       });
+    }
+    const categoryById = new Map(categories.map((c) => [String(c.id), c]));
+    const catalogue = (Array.isArray(items) ? items : []).map((item) => ({
+      ...item,
+      categoryName: categoryById.get(String(item.categoryId))?.name || "Menu"
+    }));
+    const input = {
+      items: catalogue,
+      guestCount,
+      budget,
+      eventType: body.eventType || "event",
+      dietaryPreference: diet,
+      cuisine: body.cuisine || ""
+    };
+    try {
+      let result = buildMenuRecommendation(input);
+      let problems = validateMenuAssistantResult(result);
+      if (problems.length > 0 && budget > 0) {
+        result = buildMenuRecommendation({ ...input, budget: Math.max(1, Math.floor(budget * 0.9)) });
+        problems = validateMenuAssistantResult(result);
+      }
+      if (problems.length > 0) {
+        console.error("AI menu assistant produced an invalid result:", problems.join("; "));
+        return res.status(502).json({
+          error: "We could not build a valid menu for that budget. Please try a different amount.",
+          code: "ASSISTANT_INVALID_RESULT"
+        });
+      }
+      res.json({ ok: true, ...result });
     } catch (e) {
-      serverError(res, e);
+      console.error("AI menu assistant failed:", e?.message || e);
+      res.status(500).json({
+        error: "The menu assistant hit a problem. Please try again in a moment.",
+        code: "ASSISTANT_ERROR"
+      });
     }
   });
   app.get("/api/public/order-tracking/:id", async (req, res) => {
@@ -3730,6 +4120,98 @@ function registerRoutes(app) {
       if (!quotation || quotation.customerId !== customer.id) return res.status(404).json({ error: "Quotation not found" });
       if (!["approved", "sent"].includes(quotation.status)) return res.status(400).json({ error: "Quotation is not ready for acceptance" });
       res.json(await storage.updateQuotation(quotation.id, { status: "accepted" }));
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  const MAX_SAVED_MENUS = 20;
+  function sanitizeSavedMenuItems(raw) {
+    if (!Array.isArray(raw)) return [];
+    return raw.slice(0, 60).map((item) => {
+      if (!item || item.id === void 0 || item.id === null) return null;
+      const name = String(item.name || "").trim().slice(0, 200);
+      const price = Number(item.price);
+      const quantity = Math.floor(Number(item.quantity));
+      if (!name || !Number.isFinite(price) || price < 0) return null;
+      return {
+        id: item.id,
+        name,
+        price,
+        pricingUnit: String(item.pricingUnit || "per-plate").slice(0, 40),
+        dietType: String(item.dietType || "").slice(0, 20),
+        categoryName: String(item.categoryName || "Menu").slice(0, 120),
+        quantity: Number.isFinite(quantity) && quantity > 0 ? Math.min(quantity, 999) : 1
+      };
+    }).filter(Boolean);
+  }
+  app.get("/api/public/me/saved-menus", async (req, res) => {
+    try {
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      res.json(await storage.getSavedMenusByCustomerId(customer.id));
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  app.post("/api/public/me/saved-menus", async (req, res) => {
+    try {
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      if (!requireVerifiedEmail(customer, res)) return;
+      const items = sanitizeSavedMenuItems(req.body?.items);
+      if (items.length === 0) return res.status(400).json({ error: "Add at least one dish before saving." });
+      const guestCount = Math.min(5e3, Math.max(1, Math.floor(Number(req.body?.guestCount) || 10)));
+      const occasion = req.body?.occasion ? String(req.body.occasion).slice(0, 60) : null;
+      const name = String(req.body?.name || `Menu for ${occasion || "your event"} \xB7 ${guestCount} guests`).trim().slice(0, 200);
+      const notes = req.body?.notes ? String(req.body.notes).slice(0, 2e3) : null;
+      const aiMeta = req.body?.aiMeta && typeof req.body.aiMeta === "object" ? req.body.aiMeta : null;
+      if (req.body?.id) {
+        const existing = await storage.getSavedMenu(Number(req.body.id));
+        if (!existing || existing.customerId !== customer.id) {
+          return res.status(404).json({ error: "Saved menu not found" });
+        }
+        const updated = await storage.updateSavedMenu(existing.id, {
+          name,
+          guestCount,
+          occasion,
+          notes,
+          items,
+          aiMeta,
+          updatedAt: /* @__PURE__ */ new Date()
+        });
+        return res.json(updated);
+      }
+      const existingMenus = await storage.getSavedMenusByCustomerId(customer.id);
+      if (existingMenus.length >= MAX_SAVED_MENUS) {
+        return res.status(400).json({
+          error: `You can save up to ${MAX_SAVED_MENUS} menus. Delete an older one first.`,
+          code: "SAVED_MENU_LIMIT"
+        });
+      }
+      const created = await storage.createSavedMenu({
+        customerId: customer.id,
+        name,
+        guestCount,
+        occasion,
+        notes,
+        items,
+        aiMeta
+      });
+      res.status(201).json(created);
+    } catch (e) {
+      serverError(res, e);
+    }
+  });
+  app.delete("/api/public/me/saved-menus/:id", async (req, res) => {
+    try {
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      const existing = await storage.getSavedMenu(Number(req.params.id));
+      if (!existing || existing.customerId !== customer.id) {
+        return res.status(404).json({ error: "Saved menu not found" });
+      }
+      await storage.deleteSavedMenu(existing.id);
+      res.status(204).end();
     } catch (e) {
       serverError(res, e);
     }

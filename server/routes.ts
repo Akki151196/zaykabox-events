@@ -8,6 +8,7 @@ import { OtpError, isOtpConfigured, requestOtp, verifyOtp } from "./customerOtp"
 import { revokeCustomerSession } from "./customerSession";
 import { insertTestimonialSchema, insertGalleryItemSchema, insertOrderStatusHistorySchema, insertDailyDishSchema, insertExtraMenuItemSchema, insertBannerSchema, insertPromoBannerSchema, insertSiteSettingSchema, insertComplimentaryDishSchema, insertCompanySchema, insertKitchenInventorySchema, insertKitchenOrderSchema, insertExpenseConfigSchema, insertLoyaltyAccountSchema, insertLiveEventSchema } from "../shared/schema";
 import { calculateMenuPricing, evaluateTastingCredit, applyCoupon, DEFAULT_TASTING_RULES } from "../shared/pricing";
+import { buildMenuRecommendation, validateMenuAssistantResult } from "../shared/menuAssistant";
 
 const isDev = process.env.NODE_ENV !== "production";
 function serverError(res: Response, e: any, message = "Internal server error") {
@@ -123,51 +124,79 @@ export function registerRoutes(app: Express) {
   });
 
   // ── AI menu assistant (deterministic, never invents prices/stock) ───────
+  // The "assistant" is a rules engine over the live catalogue. It must always
+  // return structured JSON, respect the whole-event budget, and never crash a
+  // request: transient catalogue reads are retried, failures fall back.
   app.post("/api/public/ai/menu-assistant", async (req: Request, res: Response) => {
-    try {
-      const { guestCount = 20, budget = 0, eventType = "event", diet = "any", cuisine = "" } = req.body || {};
-      const items = await storage.getMenuItems(true);
-      const categories = await storage.getMenuCategories(true);
-      const categoryById = new Map(categories.map(c => [c.id, c]));
-      const eligible = items.filter(i => diet === "any" || i.dietType === diet || (diet === "veg" && i.dietType === "jain"));
-      const perPersonBudget = budget > 0 ? Math.floor(Number(budget) / Math.max(1, Number(guestCount))) : 0;
-      const scored = eligible.map(i => {
-        const cat = categoryById.get(i.categoryId);
-        const catName = (cat?.name || "").toLowerCase();
-        let score = 0;
-        if (catName.includes("starter") || catName.includes("main")) score += 4;
-        if (catName.includes("dessert")) score += 2;
-        if (catName.includes("live")) score += eventType === "wedding" ? 3 : 1;
-        if (cuisine && String(i.description || "").toLowerCase().includes(String(cuisine).toLowerCase())) score += 3;
-        if (perPersonBudget > 0 && i.price <= perPersonBudget) score += 3;
-        return { ...i, categoryName: cat?.name || "Menu", score };
-      }).sort((a, b) => b.score - a.score || a.price - b.price);
+    const body = req.body || {};
+    const guestCount = Math.min(5000, Math.max(1, Math.floor(Number(body.guestCount) || 20)));
+    const budget = Math.max(0, Math.round(Number(body.budget) || 0));
+    const diet = body.dietaryPreference ?? body.diet ?? "mixed";
 
-      const selected: any[] = [];
-      const usedCategories = new Set<number>();
-      for (const item of scored) {
-        if (selected.length >= 8) break;
-        if (usedCategories.has(item.categoryId) && selected.filter(s => s.categoryId === item.categoryId).length >= 2) continue;
-        selected.push(item);
-        usedCategories.add(item.categoryId);
+    let items: any[] = [];
+    let categories: any[] = [];
+    let readError: any = null;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        [items, categories] = await Promise.all([
+          storage.getMenuItems(true),
+          storage.getMenuCategories(true),
+        ]);
+        readError = null;
+        break;
+      } catch (e) {
+        readError = e;
+        await new Promise((resolve) => setTimeout(resolve, 150));
       }
-
-      const pricing = calculateMenuPricing(
-        selected.map(i => ({ id: i.id, name: i.name, price: i.price, pricingUnit: i.pricingUnit })),
-        { guestCount: Number(guestCount) || 10 }
-      );
-
-      res.json({
-        recommendedItems: selected.map(i => ({
-          id: i.id, name: i.name, category: i.categoryName, price: i.price,
-          pricingUnit: i.pricingUnit, dietType: i.dietType, reason: i.score > 5 ? "Popular fit for this event" : "Balanced menu option",
-        })),
-        pricing,
-        budgetStatus: budget > 0 ? (pricing.total <= Number(budget) ? "within-budget" : "over-budget") : "not-set",
-        alternativeBudgetOptions: budget > 0 ? scored.filter(i => i.price <= Math.max(1, perPersonBudget || 1)).slice(0, 5).map(i => ({ id: i.id, name: i.name, price: i.price })) : [],
-        disclaimer: "Availability and final pricing are confirmed in an approved quotation.",
+    }
+    if (readError) {
+      console.error("AI menu assistant catalogue read failed:", readError?.message || readError);
+      return res.status(503).json({
+        error: "The menu assistant is temporarily unavailable. Please try again in a moment.",
+        code: "ASSISTANT_UNAVAILABLE",
+        retryable: true,
       });
-    } catch (e) { serverError(res, e); }
+    }
+
+    const categoryById = new Map(categories.map((c) => [String(c.id), c]));
+    const catalogue = (Array.isArray(items) ? items : []).map((item) => ({
+      ...item,
+      categoryName: categoryById.get(String(item.categoryId))?.name || "Menu",
+    }));
+
+    const input = {
+      items: catalogue,
+      guestCount,
+      budget,
+      eventType: body.eventType || "event",
+      dietaryPreference: diet,
+      cuisine: body.cuisine || "",
+    };
+
+    try {
+      let result = buildMenuRecommendation(input);
+      let problems = validateMenuAssistantResult(result);
+      // A second, tighter pass is enough to recover from rounding or an
+      // especially tight budget. Anything still invalid is not sent.
+      if (problems.length > 0 && budget > 0) {
+        result = buildMenuRecommendation({ ...input, budget: Math.max(1, Math.floor(budget * 0.9)) });
+        problems = validateMenuAssistantResult(result);
+      }
+      if (problems.length > 0) {
+        console.error("AI menu assistant produced an invalid result:", problems.join("; "));
+        return res.status(502).json({
+          error: "We could not build a valid menu for that budget. Please try a different amount.",
+          code: "ASSISTANT_INVALID_RESULT",
+        });
+      }
+      res.json({ ok: true, ...result });
+    } catch (e: any) {
+      console.error("AI menu assistant failed:", e?.message || e);
+      res.status(500).json({
+        error: "The menu assistant hit a problem. Please try again in a moment.",
+        code: "ASSISTANT_ERROR",
+      });
+    }
   });
 
   app.get("/api/public/order-tracking/:id", async (req: Request, res: Response) => {
@@ -527,6 +556,97 @@ export function registerRoutes(app: Express) {
       if (!quotation || quotation.customerId !== customer.id) return res.status(404).json({ error: "Quotation not found" });
       if (!["approved", "sent"].includes(quotation.status)) return res.status(400).json({ error: "Quotation is not ready for acceptance" });
       res.json(await storage.updateQuotation(quotation.id, { status: "accepted" }));
+    } catch (e) { serverError(res, e); }
+  });
+
+  // ── Saved menus (menu builder) ─────────────────────────────────────────
+  // Menus live in the database for signed-in customers so they survive a new
+  // device, a cleared cache or an in-app browser that blocks localStorage.
+  const MAX_SAVED_MENUS = 20;
+
+  function sanitizeSavedMenuItems(raw: any): any[] {
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .slice(0, 60)
+      .map((item: any) => {
+        if (!item || item.id === undefined || item.id === null) return null;
+        const name = String(item.name || "").trim().slice(0, 200);
+        const price = Number(item.price);
+        const quantity = Math.floor(Number(item.quantity));
+        if (!name || !Number.isFinite(price) || price < 0) return null;
+        return {
+          id: item.id,
+          name,
+          price,
+          pricingUnit: String(item.pricingUnit || "per-plate").slice(0, 40),
+          dietType: String(item.dietType || "").slice(0, 20),
+          categoryName: String(item.categoryName || "Menu").slice(0, 120),
+          quantity: Number.isFinite(quantity) && quantity > 0 ? Math.min(quantity, 999) : 1,
+        };
+      })
+      .filter(Boolean);
+  }
+
+  app.get("/api/public/me/saved-menus", async (req, res) => {
+    try {
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      res.json(await storage.getSavedMenusByCustomerId(customer.id));
+    } catch (e) { serverError(res, e); }
+  });
+
+  app.post("/api/public/me/saved-menus", async (req, res) => {
+    try {
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      if (!requireVerifiedEmail(customer, res)) return;
+
+      const items = sanitizeSavedMenuItems(req.body?.items);
+      if (items.length === 0) return res.status(400).json({ error: "Add at least one dish before saving." });
+
+      const guestCount = Math.min(5000, Math.max(1, Math.floor(Number(req.body?.guestCount) || 10)));
+      const occasion = req.body?.occasion ? String(req.body.occasion).slice(0, 60) : null;
+      const name = String(req.body?.name || `Menu for ${occasion || "your event"} · ${guestCount} guests`).trim().slice(0, 200);
+      const notes = req.body?.notes ? String(req.body.notes).slice(0, 2000) : null;
+      const aiMeta = req.body?.aiMeta && typeof req.body.aiMeta === "object" ? req.body.aiMeta : null;
+
+      if (req.body?.id) {
+        const existing = await storage.getSavedMenu(Number(req.body.id));
+        if (!existing || existing.customerId !== customer.id) {
+          return res.status(404).json({ error: "Saved menu not found" });
+        }
+        const updated = await storage.updateSavedMenu(existing.id, {
+          name, guestCount, occasion, notes, items, aiMeta, updatedAt: new Date(),
+        });
+        return res.json(updated);
+      }
+
+      const existingMenus = await storage.getSavedMenusByCustomerId(customer.id);
+      if (existingMenus.length >= MAX_SAVED_MENUS) {
+        return res.status(400).json({
+          error: `You can save up to ${MAX_SAVED_MENUS} menus. Delete an older one first.`,
+          code: "SAVED_MENU_LIMIT",
+        });
+      }
+
+      const created = await storage.createSavedMenu({
+        customerId: customer.id,
+        name, guestCount, occasion, notes, items, aiMeta,
+      });
+      res.status(201).json(created);
+    } catch (e) { serverError(res, e); }
+  });
+
+  app.delete("/api/public/me/saved-menus/:id", async (req, res) => {
+    try {
+      const customer = await getAuthedCustomer(req);
+      if (!customer) return res.status(401).json({ error: "Authentication required" });
+      const existing = await storage.getSavedMenu(Number(req.params.id));
+      if (!existing || existing.customerId !== customer.id) {
+        return res.status(404).json({ error: "Saved menu not found" });
+      }
+      await storage.deleteSavedMenu(existing.id);
+      res.status(204).end();
     } catch (e) { serverError(res, e); }
   });
 
