@@ -1,6 +1,6 @@
 import { calculateMenuPricing, lineTotal, type PricingResult } from "./pricing";
 
-export type DietPreference = "veg" | "nonveg" | "mixed";
+export type DietPreference = "veg" | "nonveg" | "jain" | "mixed";
 
 export type BudgetStatus = "not-set" | "within-budget" | "within-buffer" | "over-budget";
 
@@ -70,7 +70,8 @@ const DISCLAIMER =
 export function normalizeDietPreference(raw?: string | null): DietPreference {
   const value = String(raw ?? "").trim().toLowerCase();
   if (!value) return "mixed";
-  if (value === "veg" || value === "vegetarian" || value === "pure veg" || value === "jain") return "veg";
+  if (value === "jain" || value === "jain veg" || value === "jain vegetarian") return "jain";
+  if (value === "veg" || value === "vegetarian" || value === "pure veg") return "veg";
   if (
     value === "nonveg" ||
     value === "non-veg" ||
@@ -94,6 +95,21 @@ function isNonVegDish(item: CatalogueItem): boolean {
 }
 
 /**
+ * Jain food avoids non-veg and root vegetables (onion, garlic, potato, carrot,
+ * radish, beetroot, ginger). We can only detect these from the dish name and
+ * description, so the result carries a confirmation warning.
+ */
+const JAIN_FORBIDDEN = /(onion|pyaz|pyaaz|garlic|lasoon|lasan|lehsun|potato|aloo|\balu\b|carrot|gajar|radish|mooli|beet(root)?\b|arbi|suran|sweet potato|shakarkandi|turnip|ginger|adrak|spring onion|scallion)/i;
+
+export function isJainDish(item: CatalogueItem): boolean {
+  if (!isVegDish(item)) return false;
+  const diet = String(item.dietType ?? "").toLowerCase();
+  if (diet === "jain") return true;
+  const haystack = `${item.name || ""} ${item.description || ""}`;
+  return !JAIN_FORBIDDEN.test(haystack);
+}
+
+/**
  * Things like cutlery, staffing and decoration are valid upsells but not food,
  * so they must never be recommended as part of an edible menu.
  */
@@ -104,9 +120,10 @@ function isServiceItem(item: CatalogueItem): boolean {
   );
 }
 
-/** Veg preference must never see a non-veg dish, even by mistake. */
+/** Veg must never see non-veg; Jain must also exclude root vegetables. */
 export function isDietEligible(item: CatalogueItem, diet: DietPreference): boolean {
   if (diet === "veg") return isVegDish(item);
+  if (diet === "jain") return isJainDish(item);
   return true;
 }
 
@@ -446,7 +463,10 @@ function finalize(
     warnings.push("Increase the guest count budget or reduce the number of courses to fit your target.");
   }
   if (diet === "veg") {
-    warnings.push("Only vegetarian and Jain dishes are included, as requested.");
+    warnings.push("Only vegetarian dishes are included, as requested.");
+  }
+  if (diet === "jain") {
+    warnings.push("Jain menus exclude non-veg and root vegetables such as onion, garlic and potato. Please confirm recipes with our kitchen.");
   }
 
   const recommendedItems: RecommendedItem[] = chosen.map((item) => ({
@@ -456,7 +476,7 @@ function finalize(
     categoryId: item.categoryId ?? null,
     price: priceOf(item),
     pricingUnit: item.pricingUnit || "per-plate",
-    dietType: item.dietType || (diet === "veg" ? "veg" : "nonveg"),
+    dietType: item.dietType || (diet === "jain" ? "jain" : diet === "veg" ? "veg" : "nonveg"),
     quantity: 1,
     lineTotal: unitCost(item, guestCount),
     reason:
@@ -517,6 +537,14 @@ export function validateMenuAssistantResult(result: MenuAssistantResult): string
       if (!Number.isFinite(Number(item.lineTotal))) problems.push(`Invalid line total for ${item?.name}`);
       if (result.diet === "veg" && !/^(veg|jain|vegetarian)$/i.test(String(item.dietType || ""))) {
         problems.push(`Non-veg item ${item?.name} in a vegetarian menu`);
+      }
+      if (result.diet === "jain") {
+        if (!/^(veg|jain|vegetarian)$/i.test(String(item.dietType || ""))) {
+          problems.push(`Non-veg item ${item?.name} in a Jain menu`);
+        }
+        if (JAIN_FORBIDDEN.test(String(item?.name || ""))) {
+          problems.push(`Root vegetable item ${item?.name} in a Jain menu`);
+        }
       }
     }
     const expected = result.recommendedItems.reduce((sum, item) => sum + Number(item.lineTotal || 0), 0);

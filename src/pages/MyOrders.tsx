@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -27,31 +27,46 @@ const MyOrders = () => {
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const token = await getFreshCustomerToken();
-      if (!token) {
-        if (!cancelled) setLoading(false);
-        return;
-      }
-      fetch("/api/public/customer-lookup", {
+  const load = useCallback(async () => {
+    const token = await getFreshCustomerToken();
+    if (!token) {
+      setLoading(false);
+      return;
+    }
+    try {
+      const res = await fetch("/api/public/customer-lookup", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-      })
-        .then((res) => {
-          if (res.ok) return res.json();
-          return { orders: [] };
-        })
-        .then((data) => { if (!cancelled) setOrders(data.orders || []); })
-        .catch(() => { if (!cancelled) setOrders([]); })
-        .finally(() => { if (!cancelled) setLoading(false); });
-    })();
-    return () => { cancelled = true; };
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      setOrders(data.orders || []);
+    } catch {
+      // Keep the last known list; the next poll will try again.
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const run = () => { if (!cancelled) void load(); };
+    run();
+    // Keep the customer list close to the admin dashboard without a manual refresh.
+    const timer = window.setInterval(run, 15000);
+    const onVisible = () => { if (document.visibilityState === "visible") run(); };
+    window.addEventListener("focus", run);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", run);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [load]);
 
   return (
     <main className="py-12 animate-fade-in">

@@ -57,6 +57,10 @@ const OrderTracking = () => {
       return res.json();
     },
     enabled: !!searchId,
+    // Admin status changes should appear on the customer screen within seconds.
+    refetchInterval: 15000,
+    refetchOnWindowFocus: true,
+    staleTime: 0,
   });
 
   const handleSearch = (e: React.FormEvent) => {

@@ -2,12 +2,14 @@ import { createContext, useContext, useState, useEffect, useCallback, useRef, ty
 import {
   GoogleAuthProvider,
   createUserWithEmailAndPassword,
+  getRedirectResult,
   onIdTokenChanged,
   reload,
   sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
   updateProfile,
   type User,
@@ -147,17 +149,45 @@ function toProfile(data: any): CustomerProfile {
   };
 }
 
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * The account row is created on the server the first time a Firebase token is
+ * seen. A cold start, a slow database or a just-created Google account can make
+ * the first read fail, which used to surface as "Could not load your account".
+ * Retry transient failures before giving up.
+ */
 async function fetchProfile(token: string): Promise<CustomerProfile> {
-  const res = await fetch("/api/public/customer-me", {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  if (!res.ok) {
-    const body = await res.json().catch(() => ({}));
-    const error = new Error(body.error || "Could not load your account.") as Error & { status?: number };
-    error.status = res.status;
-    throw error;
+  let lastError: any = null;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const res = await fetch("/api/public/customer-me", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) return toProfile(await res.json());
+      const body = await res.json().catch(() => ({}));
+      const error = new Error(body.error || "Could not load your account.") as Error & { status?: number };
+      error.status = res.status;
+      if (res.status >= 500 && attempt < 2) {
+        lastError = error;
+        await sleep(400 * (attempt + 1));
+        continue;
+      }
+      throw error;
+    } catch (error: any) {
+      if (typeof error?.status === "number") throw error;
+      // Network / gateway failure: retry, then report.
+      lastError = error;
+      if (attempt < 2) {
+        await sleep(400 * (attempt + 1));
+        continue;
+      }
+      throw error;
+    }
   }
-  return toProfile(await res.json());
+  throw lastError || new Error("Could not load your account.");
 }
 
 export function CustomerAuthProvider({ children }: { children: ReactNode }) {
@@ -172,7 +202,20 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
     storeSession(null);
     const token = await user.getIdToken();
     cachedToken = token;
-    const profile = await fetchProfile(token);
+    let profile: CustomerProfile;
+    try {
+      profile = await fetchProfile(token);
+    } catch (error: any) {
+      // A brand-new Google user can briefly present a token the API has not
+      // seen yet. Force a refresh once before treating it as a real failure.
+      if (error?.status === 401) {
+        const fresh = await user.getIdToken(true);
+        cachedToken = fresh;
+        profile = await fetchProfile(fresh);
+      } else {
+        throw error;
+      }
+    }
     const merged: CustomerProfile = {
       ...profile,
       emailVerified: profile.emailVerified || user.emailVerified,
@@ -181,6 +224,22 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
     if (mounted.current) setCustomer(merged);
     return merged;
   }, []);
+
+  // Completes a Google redirect sign-in when the popup flow was unavailable.
+  useEffect(() => {
+    if (!firebaseAuth) return;
+    let cancelled = false;
+    getRedirectResult(firebaseAuth)
+      .then(async (result) => {
+        if (!cancelled && result?.user) await applyUser(result.user);
+      })
+      .catch(() => {
+        // The normal onIdTokenChanged listener still restores the session.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [applyUser]);
 
   const syncUser = useCallback(async (user: User | null) => {
     if (!user) {
@@ -298,8 +357,22 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
     const auth = requireAuth();
     const provider = new GoogleAuthProvider();
     provider.setCustomParameters({ prompt: "select_account" });
-    const credential = await signInWithPopup(auth, provider);
-    await applyUser(credential.user);
+    try {
+      const credential = await signInWithPopup(auth, provider);
+      await applyUser(credential.user);
+    } catch (error: any) {
+      // Popups are blocked or instantly closed inside many embedded/preview
+      // browsers. Fall back to the full-page redirect flow.
+      const fallbackCodes = new Set([
+        "auth/popup-blocked",
+        "auth/popup-closed-by-user",
+        "auth/cancelled-popup-request",
+        "auth/operation-not-supported-in-this-environment",
+        "auth/web-storage-unsupported",
+      ]);
+      if (!fallbackCodes.has(error?.code)) throw error;
+      await signInWithRedirect(auth, provider);
+    }
   }, [applyUser]);
 
   const resetPassword = useCallback(async (email: string) => {

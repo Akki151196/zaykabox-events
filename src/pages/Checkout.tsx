@@ -9,20 +9,61 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
-import { CalendarIcon, CheckCircle, Users, AlertTriangle, Minus, Plus, Copy, Share2, Clock, Phone, FileText, Gift } from "lucide-react";
+import { CalendarIcon, CheckCircle, Users, AlertTriangle, Minus, Plus, Copy, Share2, Clock, Phone, FileText, Gift, ShoppingBag } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
+import { calculateMenuPricing } from "@shared/pricing";
+
+const MENU_DRAFT_KEY = "zaykabox_menu_draft";
+
+interface MenuDraftItem {
+  id: number;
+  name: string;
+  price: number;
+  pricingUnit?: string;
+  quantity?: number;
+  dietType?: string;
+  categoryName?: string;
+}
+
+interface MenuDraft {
+  items: MenuDraftItem[];
+  guestCount?: number;
+  eventDate?: string;
+  occasion?: string;
+  notes?: string;
+}
+
+function readMenuDraft(): MenuDraft | null {
+  try {
+    const raw = sessionStorage.getItem(MENU_DRAFT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.items)) return null;
+    return parsed as MenuDraft;
+  } catch {
+    return null;
+  }
+}
 
 const Checkout = () => {
   const [searchParams] = useSearchParams();
   const pkgId = searchParams.get("package");
+  const menuMode = searchParams.get("menu") === "1";
   const customItemsParam = searchParams.get("customItems");
   const addOnsParam = searchParams.get("addOns");
   const dishIdParam = searchParams.get("dishId");
   const selectedDishId = dishIdParam ? Number(dishIdParam) : null;
+
+  const [menuDraft] = useState<MenuDraft | null>(() => (menuMode ? readMenuDraft() : null));
+  const menuItems = useMemo(
+    () => (menuDraft?.items || []).filter((item) => item && Number.isFinite(Number(item.id)) && item.name),
+    [menuDraft]
+  );
+  const isMenuCheckout = menuItems.length > 0;
 
   const customItems = useMemo(() => {
     try { return customItemsParam ? JSON.parse(customItemsParam) : []; }
@@ -66,6 +107,7 @@ const Checkout = () => {
   const [form, setForm] = useState({
     name: "",
     phone: "",
+    email: "",
     address: "",
     city: config.city || "",
     time: "",
@@ -82,8 +124,22 @@ const Checkout = () => {
       ...prev,
       name: prev.name || customer.name || "",
       phone: prev.phone || customer.phone || "",
+      email: prev.email || customer.email || "",
     }));
   }, [customer]);
+
+  // Hydrate the custom menu draft coming from the menu builder.
+  useEffect(() => {
+    if (!menuDraft) return;
+    if (menuDraft.guestCount) setGuestCount(Math.max(10, Number(menuDraft.guestCount) || 10));
+    if (menuDraft.eventDate) {
+      const parsed = new Date(menuDraft.eventDate);
+      if (!Number.isNaN(parsed.getTime())) setDate(parsed);
+    }
+    if (menuDraft.notes) {
+      setForm((prev) => ({ ...prev, instructions: prev.instructions || menuDraft.notes || "" }));
+    }
+  }, [menuDraft, setGuestCount]);
 
   const getEffectivePrice = (p: any, guests: number) => {
     if (p.priceSlab1 && p.priceSlab2) {
@@ -92,7 +148,7 @@ const Checkout = () => {
     return p.pricePerPerson;
   };
 
-  const pricing = useMemo(() => {
+  const packagePricing = useMemo(() => {
     if (!pkg) return null;
     const effectivePrice = getEffectivePrice(pkg, guestCount);
     const base = effectivePrice * guestCount;
@@ -105,8 +161,38 @@ const Checkout = () => {
     const gst = Math.ceil(subtotal * 0.05);
     const total = subtotal + gst + (pkg.serviceFee || 0) + (pkg.deliveryFee || 0);
     const advance = Math.ceil(total * 0.3);
-    return { base, effectivePrice, addOnTotal, customItemsTotal, gst, total, advance };
+    return { base, effectivePrice, addOnTotal, customItemsTotal, gst, total, advance, serviceCharge: 0, lines: [] as any[] };
   }, [pkg, guestCount, selectedAddOns, customItems]);
+
+  const menuPricing = useMemo(() => {
+    if (!isMenuCheckout) return null;
+    return calculateMenuPricing(
+      menuItems.map((item) => ({
+        id: item.id,
+        name: item.name,
+        price: Number(item.price) || 0,
+        pricingUnit: item.pricingUnit,
+        quantity: Number(item.quantity) || 1,
+      })),
+      { guestCount }
+    );
+  }, [isMenuCheckout, menuItems, guestCount]);
+
+  const pricing = useMemo(() => {
+    if (packagePricing) return packagePricing;
+    if (!menuPricing) return null;
+    return {
+      base: menuPricing.subtotal,
+      effectivePrice: 0,
+      addOnTotal: 0,
+      customItemsTotal: menuPricing.subtotal,
+      gst: menuPricing.tax,
+      total: menuPricing.total,
+      advance: menuPricing.advanceAmount,
+      serviceCharge: menuPricing.serviceCharge,
+      lines: menuPricing.lines,
+    };
+  }, [packagePricing, menuPricing]);
 
   const belowMin = guestCount < minGuests;
 
@@ -134,8 +220,16 @@ const Checkout = () => {
       toast({ title: "Please fill all required fields", variant: "destructive" });
       return;
     }
-    if (!pkg) {
-      toast({ title: "No package selected", variant: "destructive" });
+    if (!form.email.trim()) {
+      toast({
+        title: "Add your email address",
+        description: "We send your booking confirmation by email.",
+        variant: "destructive",
+      });
+      return;
+    }
+    if (!pkg && !isMenuCheckout) {
+      toast({ title: "No menu selected", description: "Build a menu or choose a package first.", variant: "destructive" });
       return;
     }
     setSubmitting(true);
@@ -148,20 +242,21 @@ const Checkout = () => {
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
-          packageId: pkg.id,
-          cityId: pkg.cityId,
+          packageId: pkg?.id ?? null,
+          cityId: pkg?.cityId ?? null,
           customerName: form.name,
-          customerEmail: "",
+          customerEmail: form.email.trim(),
           customerPhone: form.phone,
           eventDate: format(date, "yyyy-MM-dd"),
           guestCount,
-          occasion: config.occasion || null,
-          serviceType: config.serviceType || pkg.serviceType || null,
+          occasion: config.occasion || menuDraft?.occasion || null,
+          serviceType: config.serviceType || pkg?.serviceType || (isMenuCheckout ? "custom" : null),
           specialRequests: form.instructions || null,
           selectedAddOns: selectedAddOns,
-          customMenuItems: customItems,
+          customMenuItems: isMenuCheckout
+            ? menuItems.map((item) => ({ id: item.id, quantity: Number(item.quantity) || 1 }))
+            : customItems,
           selectedComplimentaryDishId: selectedDishId || null,
-          totalAmount: pricing?.total || 0,
           status: "pending",
         }),
       });
@@ -174,12 +269,16 @@ const Checkout = () => {
         if (body.code === "EMAIL_UNVERIFIED") {
           throw new Error("Please verify your email address, then try again.");
         }
+        if (body.code === "EMAIL_REQUIRED") {
+          throw new Error(body.error || "Please add your email address.");
+        }
         throw new Error(body.error || "Failed to create order");
       }
       const orderData = await res.json();
+      try { sessionStorage.removeItem(MENU_DRAFT_KEY); } catch { /* ignore */ }
       setCreatedOrderId(orderData.id);
       setSubmitted(true);
-      toast({ title: "Booking Confirmed!", description: "We'll contact you shortly to confirm details." });
+      toast({ title: "Booking Confirmed!", description: "A confirmation email is on its way." });
     } catch (err) {
       toast({
         title: "Something went wrong",
@@ -199,7 +298,7 @@ const Checkout = () => {
   };
 
   const shareOnWhatsApp = () => {
-    const text = `*ZaykaBox Booking Confirmed!*\n\nOrder #${createdOrderId}\nPackage: ${pkg?.name || ""}\nGuests: ${guestCount}\nDate: ${date ? format(date, "PPP") : ""}\nTotal: Rs.${pricing?.total.toLocaleString()}\nAdvance: Rs.${pricing?.advance.toLocaleString()}\n\nTrack your order at: ${window.location.origin}/track-order`;
+    const text = `*ZaykaBox Booking Confirmed!*\n\nOrder #${createdOrderId}\n${pkg ? "Package" : "Menu"}: ${pkg?.name || "Custom menu"}\nGuests: ${guestCount}\nDate: ${date ? format(date, "PPP") : ""}\nTotal: Rs.${pricing?.total.toLocaleString()}\nAdvance: Rs.${pricing?.advance.toLocaleString()}\n\nTrack your order at: ${window.location.origin}/track-order`;
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
   };
 
@@ -230,10 +329,10 @@ const Checkout = () => {
               </div>
             )}
             <div className="grid grid-cols-2 gap-3 text-sm">
-              {pkg && (
+              {(pkg || isMenuCheckout) && (
                 <div>
-                  <p className="text-muted-foreground">Package</p>
-                  <p className="font-medium">{pkg.name}</p>
+                  <p className="text-muted-foreground">{pkg ? "Package" : "Menu"}</p>
+                  <p className="font-medium">{pkg?.name || "Custom menu"}</p>
                 </div>
               )}
               <div>
@@ -469,6 +568,19 @@ const Checkout = () => {
                 />
               </div>
               <div className="space-y-2">
+                <Label>Email Address *</Label>
+                <Input
+                  data-testid="input-email"
+                  type="email"
+                  value={form.email}
+                  onChange={(e) => setForm({ ...form, email: e.target.value })}
+                  placeholder="you@example.com"
+                  required
+                  maxLength={200}
+                />
+                <p className="text-xs text-muted-foreground">We send your booking confirmation and invoice here.</p>
+              </div>
+              <div className="space-y-2">
                 <Label>Special Instructions</Label>
                 <Textarea
                   data-testid="input-instructions"
@@ -483,7 +595,7 @@ const Checkout = () => {
             <Button
               data-testid="button-submit-booking"
               type="submit"
-              disabled={belowMin || submitting || !pkg}
+              disabled={belowMin || submitting || (!pkg && !isMenuCheckout)}
               className="w-full bg-primary text-primary-foreground hover:bg-primary/90 rounded-full py-6 text-base"
             >
               {submitting ? "Processing..." : `Pay Advance ₹${pricing?.advance.toLocaleString() || 0} & Book`}
@@ -601,8 +713,57 @@ const Checkout = () => {
                     </div>
                   )}
                 </>
+              ) : isMenuCheckout && pricing ? (
+                <>
+                  <div className="flex items-center gap-3">
+                    <div className="h-12 w-12 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+                      <ShoppingBag className="h-6 w-6 text-primary" />
+                    </div>
+                    <div>
+                      <h3 className="font-medium text-sm">Custom menu</h3>
+                      <p className="text-xs text-muted-foreground">{menuItems.length} dishes · {guestCount} guests</p>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1 text-sm">
+                    {pricing.lines.map((line: any, index: number) => (
+                      <div key={`${line.id}-${index}`} className="flex justify-between gap-3">
+                        <span className="text-muted-foreground truncate">{line.name} × {line.quantity || 1}</span>
+                        <span className="shrink-0">₹{Number(line.lineTotal || 0).toLocaleString()}</span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="border-t pt-3 space-y-2 text-sm">
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Food subtotal</span>
+                      <span>₹{pricing.base.toLocaleString()}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Service &amp; staff</span>
+                      <span>₹{pricing.serviceCharge.toLocaleString()}</span>
+                    </div>
+                    <div className="flex justify-between text-xs text-muted-foreground">
+                      <span>GST (5%)</span>
+                      <span>₹{pricing.gst.toLocaleString()}</span>
+                    </div>
+                    <div className="border-t pt-2 flex justify-between font-bold">
+                      <span>Total</span>
+                      <span className="text-primary" data-testid="text-summary-total">₹{pricing.total.toLocaleString()}</span>
+                    </div>
+                    <div className="border-t pt-2 flex justify-between font-bold text-primary">
+                      <span>Advance (30%)</span>
+                      <span data-testid="text-summary-advance">₹{pricing.advance.toLocaleString()}</span>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Remaining ₹{(pricing.total - pricing.advance).toLocaleString()} due before the event.
+                    </p>
+                  </div>
+                </>
               ) : (
-                <p className="text-sm text-muted-foreground" data-testid="text-no-package">No package selected. Go back and choose a package.</p>
+                <p className="text-sm text-muted-foreground" data-testid="text-no-package">
+                  No menu selected. Build a menu or choose a package first.
+                </p>
               )}
             </div>
           </div>

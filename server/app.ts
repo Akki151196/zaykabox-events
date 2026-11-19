@@ -29,6 +29,9 @@ export async function createApp(options: { serveStatic?: boolean } = {}) {
   app.use(helmet({
     contentSecurityPolicy: false,
     crossOriginEmbedderPolicy: false,
+    // Firebase Google sign-in opens a popup that must keep its opener link.
+    // The helmet default ("same-origin") makes the popup close immediately.
+    crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" },
   }));
 
   const apiLimiter = rateLimit({

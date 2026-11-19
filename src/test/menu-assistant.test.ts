@@ -96,7 +96,8 @@ describe("normalizeDietPreference", () => {
   it("maps UI and API spellings to one value", () => {
     expect(normalizeDietPreference("veg")).toBe("veg");
     expect(normalizeDietPreference("Vegetarian")).toBe("veg");
-    expect(normalizeDietPreference("jain")).toBe("veg");
+    expect(normalizeDietPreference("jain")).toBe("jain");
+    expect(normalizeDietPreference("Jain Veg")).toBe("jain");
     expect(normalizeDietPreference("non-veg")).toBe("nonveg");
     expect(normalizeDietPreference("Non Veg")).toBe("nonveg");
     expect(normalizeDietPreference("both")).toBe("mixed");

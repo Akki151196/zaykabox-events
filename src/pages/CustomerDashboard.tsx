@@ -97,15 +97,15 @@ const CustomerDashboard = () => {
 
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     setError("");
     try {
       setData(await customerRequest("GET", "/api/public/me/overview"));
     } catch (e: any) {
       setError(e.message || "Could not load your account");
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
@@ -116,7 +116,20 @@ const CustomerDashboard = () => {
       setLoading(false);
       return;
     }
-    load();
+    let cancelled = false;
+    const refresh = () => { if (!cancelled) void load(true); };
+    void load();
+    // Poll so admin status/tracking changes show up without a hard refresh.
+    const timer = window.setInterval(refresh, 15000);
+    const onVisible = () => { if (document.visibilityState === "visible") refresh(); };
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [isAuthenticated, load, setShowLoginModal, setRedirectAfterLogin]);
 
   const counts = useMemo(() => {
@@ -323,7 +336,7 @@ const CustomerDashboard = () => {
             </p>
           </div>
           <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={load}><RefreshCw className="h-4 w-4 mr-1" /> Refresh</Button>
+            <Button variant="outline" size="sm" onClick={() => void load()}><RefreshCw className="h-4 w-4 mr-1" /> Refresh</Button>
             <Link to="/menu-builder"><Button size="sm"><ShoppingBag className="h-4 w-4 mr-1" /> Build a menu</Button></Link>
           </div>
         </div>

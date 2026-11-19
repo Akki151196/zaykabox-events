@@ -3230,7 +3230,8 @@ var DISCLAIMER = "Availability and final pricing are confirmed in an approved qu
 function normalizeDietPreference(raw) {
   const value = String(raw ?? "").trim().toLowerCase();
   if (!value) return "mixed";
-  if (value === "veg" || value === "vegetarian" || value === "pure veg" || value === "jain") return "veg";
+  if (value === "jain" || value === "jain veg" || value === "jain vegetarian") return "jain";
+  if (value === "veg" || value === "vegetarian" || value === "pure veg") return "veg";
   if (value === "nonveg" || value === "non-veg" || value === "non veg" || value === "nonvegetarian" || value === "non-vegetarian") {
     return "nonveg";
   }
@@ -3244,6 +3245,14 @@ function isNonVegDish(item) {
   const diet = String(item.dietType ?? "").toLowerCase();
   return diet === "nonveg" || diet === "non-veg" || diet === "non veg" || diet === "nonvegetarian";
 }
+var JAIN_FORBIDDEN = /(onion|pyaz|pyaaz|garlic|lasoon|lasan|lehsun|potato|aloo|\balu\b|carrot|gajar|radish|mooli|beet(root)?\b|arbi|suran|sweet potato|shakarkandi|turnip|ginger|adrak|spring onion|scallion)/i;
+function isJainDish(item) {
+  if (!isVegDish(item)) return false;
+  const diet = String(item.dietType ?? "").toLowerCase();
+  if (diet === "jain") return true;
+  const haystack = `${item.name || ""} ${item.description || ""}`;
+  return !JAIN_FORBIDDEN.test(haystack);
+}
 function isServiceItem(item) {
   const haystack = `${item.name || ""} ${item.categoryName || ""}`.toLowerCase();
   return /(crockery|cutlery|utensil|tableware|disposable|decoration|decor\b|rental|equipment|staff|manpower|service charge|delivery charge|cleaning|generator|lighting|sound system|buffet service|setup|furniture)/.test(
@@ -3252,6 +3261,7 @@ function isServiceItem(item) {
 }
 function isDietEligible(item, diet) {
   if (diet === "veg") return isVegDish(item);
+  if (diet === "jain") return isJainDish(item);
   return true;
 }
 function roleOf(item) {
@@ -3508,7 +3518,10 @@ function finalize(chosen, guestCount, budget, diet, eventType, cuisine, minimum,
     warnings.push("Increase the guest count budget or reduce the number of courses to fit your target.");
   }
   if (diet === "veg") {
-    warnings.push("Only vegetarian and Jain dishes are included, as requested.");
+    warnings.push("Only vegetarian dishes are included, as requested.");
+  }
+  if (diet === "jain") {
+    warnings.push("Jain menus exclude non-veg and root vegetables such as onion, garlic and potato. Please confirm recipes with our kitchen.");
   }
   const recommendedItems = chosen.map((item) => ({
     id: item.id,
@@ -3517,7 +3530,7 @@ function finalize(chosen, guestCount, budget, diet, eventType, cuisine, minimum,
     categoryId: item.categoryId ?? null,
     price: priceOf(item),
     pricingUnit: item.pricingUnit || "per-plate",
-    dietType: item.dietType || (diet === "veg" ? "veg" : "nonveg"),
+    dietType: item.dietType || (diet === "jain" ? "jain" : diet === "veg" ? "veg" : "nonveg"),
     quantity: 1,
     lineTotal: unitCost(item, guestCount),
     reason: budget > 0 ? `Fits your \u20B9${budget.toLocaleString("en-IN")} event budget for ${guestCount} guests` : "Balanced option for this event"
@@ -3557,6 +3570,14 @@ function validateMenuAssistantResult(result) {
       if (result.diet === "veg" && !/^(veg|jain|vegetarian)$/i.test(String(item.dietType || ""))) {
         problems.push(`Non-veg item ${item?.name} in a vegetarian menu`);
       }
+      if (result.diet === "jain") {
+        if (!/^(veg|jain|vegetarian)$/i.test(String(item.dietType || ""))) {
+          problems.push(`Non-veg item ${item?.name} in a Jain menu`);
+        }
+        if (JAIN_FORBIDDEN.test(String(item?.name || ""))) {
+          problems.push(`Root vegetable item ${item?.name} in a Jain menu`);
+        }
+      }
     }
     const expected = result.recommendedItems.reduce((sum, item) => sum + Number(item.lineTotal || 0), 0);
     if (Number.isFinite(result.pricing?.subtotal) && Math.abs(expected - result.pricing.subtotal) > 1) {
@@ -3569,6 +3590,168 @@ function validateMenuAssistantResult(result) {
     }
   }
   return problems;
+}
+
+// server/mailer.ts
+var import_nodemailer = __toESM(require("nodemailer"), 1);
+function env2(name) {
+  return (process.env[name] || "").trim();
+}
+function smtpPort() {
+  const parsed = Number(env2("SMTP_PORT"));
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 465;
+}
+function isMailConfigured() {
+  return Boolean(env2("SMTP_HOST") && env2("SMTP_USER") && env2("SMTP_PASS") && (env2("MAIL_FROM") || env2("SMTP_USER")));
+}
+function mailFrom() {
+  const address = env2("MAIL_FROM") || env2("SMTP_USER");
+  const name = env2("MAIL_FROM_NAME") || "ZaykaBox";
+  return `${name} <${address}>`;
+}
+function siteUrl() {
+  return (env2("PUBLIC_SITE_URL") || "https://www.zaykabox.com").replace(/\/+$/, "");
+}
+var cached = null;
+function transport() {
+  if (cached) return cached;
+  const port = smtpPort();
+  cached = import_nodemailer.default.createTransport({
+    host: env2("SMTP_HOST"),
+    port,
+    secure: port === 465,
+    requireTLS: port !== 465,
+    auth: { user: env2("SMTP_USER"), pass: env2("SMTP_PASS") },
+    connectionTimeout: 12e3,
+    greetingTimeout: 12e3,
+    socketTimeout: 2e4
+  });
+  return cached;
+}
+function escapeHtml(value) {
+  return String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+function money(value) {
+  return Number(value || 0).toLocaleString("en-IN");
+}
+function formatDate(value) {
+  const raw = String(value || "");
+  const date = raw ? new Date(raw) : null;
+  if (!date || Number.isNaN(date.getTime())) return raw || "To be confirmed";
+  return date.toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" });
+}
+function menuLines(order) {
+  const items = Array.isArray(order.customMenuItems) ? order.customMenuItems : [];
+  return items.map((item) => {
+    const name = String(item?.name || "Dish");
+    const quantity = Number(item?.quantity) || 1;
+    const unit = String(item?.pricingUnit || "");
+    const perPerson = unit === "per-person" || unit === "per-plate";
+    return `${name}${perPerson ? "" : ` \xD7 ${quantity}`}`;
+  });
+}
+function buildCustomerEmail(order) {
+  const name = order.customerName || "there";
+  const lines = menuLines(order);
+  const advance = Math.round(Number(order.totalAmount || 0) * 0.3);
+  const trackingUrl = `${siteUrl()}/track-order?id=${order.id}`;
+  const dishList = lines.length ? `<ul style="margin:8px 0 0;padding-left:20px;color:#3f3f46;">${lines.map((line) => `<li style="margin:2px 0;">${escapeHtml(line)}</li>`).join("")}</ul>` : "";
+  const html = `
+  <div style="font-family:Arial,Helvetica,sans-serif;background:#fdf8f3;padding:24px;">
+    <div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #f0e2d2;border-radius:12px;overflow:hidden;">
+      <div style="background:#b91c1c;color:#ffffff;padding:18px 24px;">
+        <div style="font-size:20px;font-weight:bold;letter-spacing:0.5px;">ZaykaBox</div>
+        <div style="font-size:12px;opacity:0.9;">Har Occasion Ka Perfect Taste</div>
+      </div>
+      <div style="padding:24px;color:#27272a;">
+        <h1 style="font-size:20px;margin:0 0 8px;">Booking confirmed</h1>
+        <p style="margin:0 0 16px;">Hi ${escapeHtml(name)}, thank you for booking with ZaykaBox. Your order <strong>#${order.id}</strong> has been received.</p>
+        <table style="width:100%;border-collapse:collapse;font-size:14px;">
+          <tr><td style="padding:6px 0;color:#71717a;">Event date</td><td style="padding:6px 0;text-align:right;font-weight:bold;">${escapeHtml(formatDate(order.eventDate))}</td></tr>
+          <tr><td style="padding:6px 0;color:#71717a;">Guests</td><td style="padding:6px 0;text-align:right;font-weight:bold;">${escapeHtml(order.guestCount || 0)}</td></tr>
+          <tr><td style="padding:6px 0;color:#71717a;">Occasion</td><td style="padding:6px 0;text-align:right;font-weight:bold;">${escapeHtml(order.occasion || "Event")}</td></tr>
+          <tr><td style="padding:6px 0;color:#71717a;">Order total</td><td style="padding:6px 0;text-align:right;font-weight:bold;">\u20B9${money(order.totalAmount)}</td></tr>
+          <tr><td style="padding:6px 0;color:#71717a;">Advance (30%)</td><td style="padding:6px 0;text-align:right;font-weight:bold;color:#b91c1c;">\u20B9${money(advance)}</td></tr>
+        </table>
+        ${dishList ? `<div style="margin-top:18px;"><div style="font-size:13px;font-weight:bold;color:#71717a;text-transform:uppercase;letter-spacing:0.5px;">Your menu</div>${dishList}</div>` : ""}
+        ${order.specialRequests ? `<div style="margin-top:18px;font-size:13px;color:#71717a;">Notes: ${escapeHtml(order.specialRequests)}</div>` : ""}
+        <div style="margin-top:24px;text-align:center;">
+          <a href="${escapeHtml(trackingUrl)}" style="display:inline-block;background:#b91c1c;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:8px;font-weight:bold;">Track your order</a>
+        </div>
+        <p style="margin:20px 0 0;font-size:12px;color:#71717a;">Our team will call you within 24 hours to confirm the menu and delivery details. If anything changes, reply to this email or call us.</p>
+      </div>
+    </div>
+  </div>`;
+  const text2 = [
+    `Booking confirmed - ZaykaBox order #${order.id}`,
+    `Hi ${name}, thank you for booking with ZaykaBox.`,
+    `Event date: ${formatDate(order.eventDate)}`,
+    `Guests: ${order.guestCount || 0}`,
+    `Occasion: ${order.occasion || "Event"}`,
+    `Order total: Rs.${money(order.totalAmount)}`,
+    `Advance (30%): Rs.${money(advance)}`,
+    lines.length ? `Menu: ${lines.join(", ")}` : "",
+    order.specialRequests ? `Notes: ${order.specialRequests}` : "",
+    `Track your order: ${trackingUrl}`
+  ].filter(Boolean).join("\n");
+  return {
+    subject: `Booking confirmed \u2013 ZaykaBox order #${order.id}`,
+    html,
+    text: text2
+  };
+}
+function buildAdminEmail(order) {
+  const lines = menuLines(order);
+  const html = `
+  <div style="font-family:Arial,Helvetica,sans-serif;color:#27272a;">
+    <h2 style="margin:0 0 12px;">New booking #${order.id}</h2>
+    <table style="border-collapse:collapse;font-size:14px;">
+      <tr><td style="padding:4px 12px 4px 0;color:#71717a;">Customer</td><td>${escapeHtml(order.customerName || "\u2014")}</td></tr>
+      <tr><td style="padding:4px 12px 4px 0;color:#71717a;">Phone</td><td>${escapeHtml(order.customerPhone || "\u2014")}</td></tr>
+      <tr><td style="padding:4px 12px 4px 0;color:#71717a;">Email</td><td>${escapeHtml(order.customerEmail || "\u2014")}</td></tr>
+      <tr><td style="padding:4px 12px 4px 0;color:#71717a;">Event date</td><td>${escapeHtml(formatDate(order.eventDate))}</td></tr>
+      <tr><td style="padding:4px 12px 4px 0;color:#71717a;">Guests</td><td>${escapeHtml(order.guestCount || 0)}</td></tr>
+      <tr><td style="padding:4px 12px 4px 0;color:#71717a;">Occasion</td><td>${escapeHtml(order.occasion || "\u2014")}</td></tr>
+      <tr><td style="padding:4px 12px 4px 0;color:#71717a;">Total</td><td>Rs.${money(order.totalAmount)}</td></tr>
+    </table>
+    ${lines.length ? `<p style="margin:12px 0 4px;"><strong>Menu</strong></p><ul>${lines.map((line) => `<li>${escapeHtml(line)}</li>`).join("")}</ul>` : ""}
+    ${order.specialRequests ? `<p style="margin:12px 0 4px;"><strong>Notes</strong></p><p>${escapeHtml(order.specialRequests)}</p>` : ""}
+  </div>`;
+  return {
+    subject: `New booking #${order.id} \u2013 ${order.customerName || "Customer"}`,
+    html,
+    text: `New booking #${order.id}
+Customer: ${order.customerName || "\u2014"}
+Phone: ${order.customerPhone || "\u2014"}
+Email: ${order.customerEmail || "\u2014"}
+Event: ${formatDate(order.eventDate)}
+Guests: ${order.guestCount || 0}
+Total: Rs.${money(order.totalAmount)}
+Menu: ${lines.join(", ") || "\u2014"}
+Notes: ${order.specialRequests || "\u2014"}`
+  };
+}
+async function sendOrderConfirmationEmails(order) {
+  if (!isMailConfigured()) return false;
+  const mailer = transport();
+  const from = mailFrom();
+  const customerEmail = (order.customerEmail || "").trim();
+  if (customerEmail) {
+    const message = buildCustomerEmail(order);
+    await mailer.sendMail({ from, to: customerEmail, ...message });
+  }
+  const adminEmail = env2("ADMIN_ORDER_EMAIL");
+  if (adminEmail) {
+    const message = buildAdminEmail(order);
+    await mailer.sendMail({ from, to: adminEmail, ...message });
+  }
+  return true;
+}
+function queueOrderConfirmation(order) {
+  if (!isMailConfigured()) return;
+  void sendOrderConfirmationEmails(order).catch((error) => {
+    console.error("Order confirmation email failed:", error?.code || error?.name || "send error");
+  });
 }
 
 // server/routes.ts
@@ -4157,7 +4340,6 @@ function registerRoutes(app) {
     try {
       const customer = await getAuthedCustomer(req);
       if (!customer) return res.status(401).json({ error: "Authentication required" });
-      if (!requireVerifiedEmail(customer, res)) return;
       const items = sanitizeSavedMenuItems(req.body?.items);
       if (items.length === 0) return res.status(400).json({ error: "Add at least one dish before saving." });
       const guestCount = Math.min(5e3, Math.max(1, Math.floor(Number(req.body?.guestCount) || 10)));
@@ -4464,23 +4646,34 @@ function registerRoutes(app) {
       if (!guestCount || guestCount < 10) {
         return res.status(400).json({ error: "Minimum 10 guests required" });
       }
-      if (!req.body.packageId) {
-        return res.status(400).json({ error: "Package selection is required" });
+      const packageId = Number(req.body.packageId) || null;
+      const requestedCustomItems = Array.isArray(req.body.customMenuItems) ? req.body.customMenuItems : [];
+      if (!packageId && requestedCustomItems.length === 0) {
+        return res.status(400).json({ error: "Add dishes to your menu before checking out." });
       }
-      const pkg = await storage.getPackage(Number(req.body.packageId));
-      if (!pkg || pkg.active === false) {
-        return res.status(404).json({ error: "Package not found" });
-      }
-      if (guestCount < (pkg.minGuests || 10) || guestCount > (pkg.maxGuests || 500)) {
+      const providedEmail = normalizeEmail(req.body.customerEmail);
+      const customerEmail = normalizeEmail(customer.email) || providedEmail;
+      if (!customerEmail) {
         return res.status(400).json({
-          error: `Guest count must be between ${pkg.minGuests || 10} and ${pkg.maxGuests || 500}`
+          error: "Please add an email address so we can send your booking confirmation.",
+          code: "EMAIL_REQUIRED"
         });
       }
-      const effectivePrice = pkg.priceSlab1 && pkg.priceSlab2 ? guestCount <= 25 ? pkg.priceSlab1 : pkg.priceSlab2 : pkg.pricePerPerson;
+      const pkg = packageId ? await storage.getPackage(packageId) : null;
+      if (packageId && (!pkg || pkg.active === false)) {
+        return res.status(404).json({ error: "Package not found" });
+      }
+      if (pkg) {
+        if (guestCount < (pkg.minGuests || 10) || guestCount > (pkg.maxGuests || 500)) {
+          return res.status(400).json({
+            error: `Guest count must be between ${pkg.minGuests || 10} and ${pkg.maxGuests || 500}`
+          });
+        }
+      }
+      const effectivePrice = pkg ? pkg.priceSlab1 && pkg.priceSlab2 ? guestCount <= 25 ? pkg.priceSlab1 : pkg.priceSlab2 : pkg.pricePerPerson : 0;
       const requestedAddOns = Array.isArray(req.body.selectedAddOns) ? req.body.selectedAddOns.map(String) : [];
-      const packageAddOns = Array.isArray(pkg.addOns) ? pkg.addOns : [];
+      const packageAddOns = pkg && Array.isArray(pkg.addOns) ? pkg.addOns : [];
       const addOnTotal = packageAddOns.filter((a) => requestedAddOns.includes(String(a.name || a.id))).reduce((sum, a) => sum + Number(a.price || a.pricePerPerson || 0) * guestCount, 0);
-      const requestedCustomItems = Array.isArray(req.body.customMenuItems) ? req.body.customMenuItems : [];
       const [extraItems, catalogueItems] = await Promise.all([
         storage.getActiveExtraMenuItems(),
         storage.getMenuItems(true)
@@ -4491,32 +4684,52 @@ function registerRoutes(app) {
         const catalogue = catalogueItems.find((m) => String(m.id) === rawId.replace(/^ex/, ""));
         const source = extra || catalogue;
         if (!source) throw new Error(`Menu item ${rawId || "(unknown)"} is no longer available`);
+        const quantity = Math.max(1, Math.floor(Number(item?.quantity) || 1));
+        const unitPrice = Number(source.pricePerPerson ?? source.price ?? 0);
+        const pricingUnit = String(source.pricingUnit || "per-person");
         return {
           id: rawId,
           name: source.name,
           category: source.category || null,
           isVeg: source.isVeg ?? null,
-          pricePerPerson: Number(source.pricePerPerson ?? source.price ?? 0)
+          pricePerPerson: unitPrice,
+          pricingUnit,
+          quantity
         };
       });
-      const customItemsTotal = pricedCustomItems.reduce(
-        (sum, item) => sum + item.pricePerPerson * guestCount,
-        0
-      );
-      const subtotal = effectivePrice * guestCount + addOnTotal + customItemsTotal;
-      const gst = Math.ceil(subtotal * 0.05);
-      const totalAmount = subtotal + gst + Number(pkg.serviceFee || 0) + Number(pkg.deliveryFee || 0);
+      let totalAmount;
+      if (pkg) {
+        const customItemsTotal = pricedCustomItems.reduce(
+          (sum, item) => sum + item.pricePerPerson * guestCount,
+          0
+        );
+        const subtotal = effectivePrice * guestCount + addOnTotal + customItemsTotal;
+        const gst = Math.ceil(subtotal * 0.05);
+        totalAmount = subtotal + gst + Number(pkg.serviceFee || 0) + Number(pkg.deliveryFee || 0);
+      } else {
+        const customPricing = calculateMenuPricing(
+          pricedCustomItems.map((item) => ({
+            id: item.id,
+            name: item.name,
+            price: item.pricePerPerson,
+            pricingUnit: item.pricingUnit,
+            quantity: item.quantity
+          })),
+          { guestCount }
+        );
+        totalAmount = customPricing.total;
+      }
       const order = await storage.createOrder({
-        packageId: pkg.id,
-        cityId: pkg.cityId,
+        packageId: pkg?.id ?? null,
+        cityId: pkg?.cityId ?? (Number(req.body.cityId) || null),
         customerId: customer.id,
         customerName: customer.name || "Customer",
-        customerEmail: customer.email || "",
+        customerEmail,
         customerPhone: customer.phone || normalizePhone(req.body.customerPhone) || "",
         eventDate: req.body.eventDate,
         guestCount,
         occasion: req.body.occasion || null,
-        serviceType: req.body.serviceType || pkg.serviceType || null,
+        serviceType: req.body.serviceType || pkg?.serviceType || (pkg ? null : "custom"),
         specialRequests: req.body.specialRequests || null,
         selectedAddOns: requestedAddOns,
         customMenuItems: pricedCustomItems,
@@ -4525,12 +4738,19 @@ function registerRoutes(app) {
         status: "pending",
         trackingStatus: "confirmed"
       });
+      const patch = {};
       if (!customer.phone && order.customerPhone) {
         const owner = await storage.getCustomerByPhone(order.customerPhone);
-        if (!owner || owner.id === customer.id) {
-          await storage.updateCustomer(customer.id, { phone: order.customerPhone, updatedAt: /* @__PURE__ */ new Date() });
-        }
+        if (!owner || owner.id === customer.id) patch.phone = order.customerPhone;
       }
+      if (!customer.email && customerEmail) {
+        const owner = await storage.getCustomerByEmail(customerEmail);
+        if (!owner || owner.id === customer.id) patch.email = customerEmail;
+      }
+      if (Object.keys(patch).length > 0) {
+        await storage.updateCustomer(customer.id, { ...patch, updatedAt: /* @__PURE__ */ new Date() });
+      }
+      queueOrderConfirmation(order);
       res.status(201).json(order);
     } catch (e) {
       if (e?.message?.startsWith("Menu item")) {
@@ -5403,7 +5623,7 @@ var REQUIRED_VARS = [
 function isR2Configured() {
   return REQUIRED_VARS.every((name) => Boolean(process.env[name]));
 }
-function env2(name) {
+function env3(name) {
   const value = process.env[name];
   if (!value) throw new Error(`${name} is not configured`);
   return value;
@@ -5416,17 +5636,17 @@ function getClient() {
   if (!client) {
     client = new import_client_s3.S3Client({
       region: "auto",
-      endpoint: `https://${env2("CLOUDFLARE_ACCOUNT_ID")}.r2.cloudflarestorage.com`,
+      endpoint: `https://${env3("CLOUDFLARE_ACCOUNT_ID")}.r2.cloudflarestorage.com`,
       credentials: {
-        accessKeyId: env2("CLOUDFLARE_R2_ACCESS_KEY_ID"),
-        secretAccessKey: env2("CLOUDFLARE_R2_SECRET_ACCESS_KEY")
+        accessKeyId: env3("CLOUDFLARE_R2_ACCESS_KEY_ID"),
+        secretAccessKey: env3("CLOUDFLARE_R2_SECRET_ACCESS_KEY")
       }
     });
   }
   return client;
 }
 function r2Bucket() {
-  return env2("R2_BUCKET_NAME");
+  return env3("R2_BUCKET_NAME");
 }
 function publicBase() {
   const raw = process.env.R2_PUBLIC_URL?.trim();
@@ -5968,7 +6188,10 @@ async function createApp(options = {}) {
   });
   app.use((0, import_helmet.default)({
     contentSecurityPolicy: false,
-    crossOriginEmbedderPolicy: false
+    crossOriginEmbedderPolicy: false,
+    // Firebase Google sign-in opens a popup that must keep its opener link.
+    // The helmet default ("same-origin") makes the popup close immediately.
+    crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" }
   }));
   const apiLimiter = (0, import_express_rate_limit.default)({
     windowMs: 15 * 60 * 1e3,

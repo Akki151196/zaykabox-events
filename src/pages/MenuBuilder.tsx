@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,11 +10,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { useCustomerAuth, getFreshCustomerToken } from "@/contexts/CustomerAuthContext";
 import { useToast } from "@/hooks/use-toast";
-import { customerRequest } from "@/lib/customerApi";
 import { SafeImage } from "@/components/SafeImage";
 import { calculateMenuPricing } from "@shared/pricing";
 import {
-  Sparkles, Users, Plus, Minus, X, ShoppingBag, Share2, Save, Copy, FileText,
+  Sparkles, Users, Plus, Minus, X, ShoppingBag, Share2, Save, Copy,
   Leaf, Drumstick, Loader2, Wand2, ChevronRight, IndianRupee, AlertTriangle, Trash2,
 } from "lucide-react";
 
@@ -28,7 +27,7 @@ interface SelectedDish {
   quantity: number;
 }
 
-type DietPreference = "veg" | "nonveg" | "mixed";
+type DietPreference = "veg" | "nonveg" | "jain" | "mixed";
 
 interface SavedMenu {
   id: number | string;
@@ -97,19 +96,16 @@ function writeLocalMenus(menus: SavedMenu[]) {
 const MenuBuilder = () => {
   const { isAuthenticated, setShowLoginModal, setRedirectAfterLogin } = useCustomerAuth();
   const { toast } = useToast();
+  const navigate = useNavigate();
   const [guestCount, setGuestCount] = useState(25);
   const [diet, setDiet] = useState("any");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<SelectedDish[]>([]);
   const [savedMenus, setSavedMenus] = useState<SavedMenu[]>(() => readLocalMenus());
   const [savingMenu, setSavingMenu] = useState(false);
-  const [couponCode, setCouponCode] = useState("");
-  const [couponDiscount, setCouponDiscount] = useState(0);
-  const [couponMessage, setCouponMessage] = useState("");
   const [eventDate, setEventDate] = useState("");
   const [occasion, setOccasion] = useState("wedding");
   const [notes, setNotes] = useState("");
-  const [submitting, setSubmitting] = useState(false);
 
   const [aiOpen, setAiOpen] = useState(false);
   const [aiEventType, setAiEventType] = useState("wedding");
@@ -162,8 +158,8 @@ const MenuBuilder = () => {
 
   const pricing = useMemo(() => calculateMenuPricing(
     selected.map(s => ({ id: s.id, name: s.name, price: s.price, pricingUnit: s.pricingUnit, quantity: s.quantity })),
-    { guestCount, discount: couponDiscount }
-  ), [selected, guestCount, couponDiscount]);
+    { guestCount }
+  ), [selected, guestCount]);
 
   const addDish = (item: any) => {
     setSelected(prev => {
@@ -216,16 +212,37 @@ const MenuBuilder = () => {
         return;
       }
       const token = await getFreshCustomerToken();
-      const res = await fetch("/api/public/me/saved-menus", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify(payload),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "Could not save your menu");
+      const post = async () => {
+        const res = await fetch("/api/public/me/saved-menus", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          const error = new Error(data.error || "Could not save your menu") as Error & { status?: number };
+          error.status = res.status;
+          throw error;
+        }
+        return data;
+      };
+
+      let data: any;
+      try {
+        data = await post();
+      } catch (error: any) {
+        // One retry covers a dropped connection or a cold server.
+        if (!error?.status || error.status >= 500) {
+          await new Promise((resolve) => setTimeout(resolve, 500));
+          data = await post();
+        } else {
+          throw error;
+        }
+      }
+
       const saved = normalizeSavedMenu(data);
       if (saved) {
         const next = [saved, ...savedMenus.filter((m) => String(m.id) !== String(saved.id))].slice(0, 20);
@@ -238,11 +255,20 @@ const MenuBuilder = () => {
       });
     } catch (e: any) {
       saveLocally();
-      toast({
-        title: "Saved on this device only",
-        description: e?.message || "We could not reach your account, but the menu is kept in this browser.",
-        variant: "destructive",
-      });
+      if (e?.status === 401) {
+        setRedirectAfterLogin("/menu-builder");
+        setShowLoginModal(true);
+        toast({
+          title: "Sign in to save to your account",
+          description: "We kept a copy on this device. Sign in and save again to sync it.",
+        });
+      } else {
+        toast({
+          title: "Saved on this device only",
+          description: e?.message || "We could not reach your account, but the menu is kept in this browser.",
+          variant: "destructive",
+        });
+      }
     } finally {
       setSavingMenu(false);
     }
@@ -295,22 +321,6 @@ const MenuBuilder = () => {
     }
   };
 
-  const validateCoupon = async () => {
-    if (!couponCode) return;
-    try {
-      const res = await fetch("/api/public/coupons/validate", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code: couponCode, subtotal: pricing.subtotal }),
-      });
-      const data = await res.json();
-      if (!res.ok) { setCouponMessage(data.error || "Invalid coupon"); setCouponDiscount(0); return; }
-      setCouponDiscount(data.discount);
-      setCouponMessage(`Coupon applied: ₹${data.discount} off`);
-    } catch {
-      setCouponMessage("Could not validate coupon");
-    }
-  };
-
   const requireAuth = () => {
     if (isAuthenticated) return true;
     setRedirectAfterLogin("/menu-builder");
@@ -318,22 +328,35 @@ const MenuBuilder = () => {
     return false;
   };
 
-  const requestQuotation = async () => {
+  const goToCheckout = () => {
     if (!requireAuth()) return;
-    if (selected.length === 0) { toast({ title: "Select dishes first", variant: "destructive" }); return; }
-    setSubmitting(true);
-    try {
-      const quotation = await customerRequest("POST", "/api/public/quotations", {
-        items: selected.map(s => ({ id: s.id, quantity: s.quantity })),
-        guestCount, eventDate, occasion, notes, couponCode: couponCode || undefined,
-      });
-      toast({ title: "Quotation requested", description: `Estimate ₹${quotation.total.toLocaleString("en-IN")} submitted for review.` });
-      setNotes("");
-    } catch (e: any) {
-      toast({ title: "Could not request quotation", description: e.message, variant: "destructive" });
-    } finally {
-      setSubmitting(false);
+    if (selected.length === 0) {
+      toast({ title: "Select dishes first", variant: "destructive" });
+      return;
     }
+    try {
+      sessionStorage.setItem(
+        "zaykabox_menu_draft",
+        JSON.stringify({
+          items: selected,
+          guestCount,
+          eventDate,
+          occasion,
+          notes,
+          aiMeta: aiResult
+            ? { budget: aiResult.budget, diet: aiResult.diet, total: aiResult.pricing?.total ?? null }
+            : null,
+        })
+      );
+    } catch {
+      toast({
+        title: "Could not open checkout",
+        description: "Your browser blocked local storage. Please allow storage and try again.",
+        variant: "destructive",
+      });
+      return;
+    }
+    navigate("/checkout?menu=1");
   };
 
   const runAssistant = async () => {
@@ -430,7 +453,7 @@ const MenuBuilder = () => {
           <div>
             <p className="text-xs uppercase tracking-widest text-primary font-bold">Custom menu builder</p>
             <h1 className="text-3xl md:text-4xl font-display font-bold">Build your perfect menu</h1>
-            <p className="text-muted-foreground mt-1">Choose dishes, set guest count and see a live estimate. Final prices are confirmed in an approved quotation.</p>
+            <p className="text-muted-foreground mt-1">Choose dishes, set guest count and see a live price. Book instantly with a 30% advance.</p>
           </div>
           <Button variant="outline" onClick={() => setAiOpen(v => !v)}><Wand2 className="h-4 w-4 mr-2" /> AI menu assistant</Button>
         </div>
@@ -453,8 +476,9 @@ const MenuBuilder = () => {
                   <Select value={aiDiet} onValueChange={(value) => setAiDiet(value as DietPreference)}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="veg">Vegetarian / Jain only</SelectItem>
-                      <SelectItem value="nonveg">Non-Vegetarian</SelectItem>
+                      <SelectItem value="veg">Veg</SelectItem>
+                      <SelectItem value="nonveg">Non-Veg</SelectItem>
+                      <SelectItem value="jain">Jain</SelectItem>
                       <SelectItem value="mixed">Both / Mixed</SelectItem>
                     </SelectContent>
                   </Select>
@@ -571,8 +595,8 @@ const MenuBuilder = () => {
             ))}
           </div>
 
-          <div className="space-y-4">
-            <Card className="lg:sticky lg:top-20">
+          <div className="space-y-4 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:overscroll-contain lg:pr-2">
+            <Card>
               <CardHeader><CardTitle className="flex items-center gap-2 text-lg"><ShoppingBag className="h-5 w-5" /> Your menu</CardTitle></CardHeader>
               <CardContent className="space-y-4">
                 {selected.length === 0 ? (
@@ -613,15 +637,6 @@ const MenuBuilder = () => {
                   <div className="flex justify-between text-xs text-muted-foreground"><span>Advance (30%)</span><span>₹{pricing.advanceAmount.toLocaleString("en-IN")}</span></div>
                 </div>
 
-                <div className="space-y-2">
-                  <Label className="text-xs">Coupon</Label>
-                  <div className="flex gap-2">
-                    <Input value={couponCode} onChange={e => setCouponCode(e.target.value.toUpperCase())} placeholder="WELCOME10" />
-                    <Button variant="outline" size="sm" onClick={validateCoupon}>Apply</Button>
-                  </div>
-                  {couponMessage && <p className={`text-xs ${couponDiscount > 0 ? "text-green-600" : "text-destructive"}`}>{couponMessage}</p>}
-                </div>
-
                 <div className="grid grid-cols-2 gap-2">
                   <div><Label className="text-xs">Event date</Label><Input type="date" value={eventDate} onChange={e => setEventDate(e.target.value)} /></div>
                   <div><Label className="text-xs">Occasion</Label>
@@ -632,8 +647,8 @@ const MenuBuilder = () => {
                 </div>
                 <div><Label className="text-xs">Notes for the team</Label><Textarea value={notes} onChange={e => setNotes(e.target.value)} placeholder="Jain options, allergies, venue notes..." rows={2} /></div>
 
-                <Button className="w-full" onClick={requestQuotation} disabled={submitting || selected.length === 0}>
-                  {submitting ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <FileText className="h-4 w-4 mr-2" />} Request quotation
+                <Button className="w-full" onClick={goToCheckout} disabled={selected.length === 0}>
+                  <ShoppingBag className="h-4 w-4 mr-2" /> Proceed to checkout
                 </Button>
                 <div className="grid grid-cols-3 gap-2">
                   <Button variant="outline" size="sm" onClick={() => void saveMenu()} disabled={selected.length === 0 || savingMenu}>

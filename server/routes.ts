@@ -3,12 +3,13 @@ import { storage } from "./storage";
 import { isAdmin } from "./replit_integrations/auth";
 import { registerAdminBulkRoutes } from "./admin-bulk";
 import { validateImageUrls } from "./imageValidation";
-import { CustomerAuthError, getRequestCustomer, isFirebaseConfigured, normalizePhone, publicCustomer } from "./customerAuth";
+import { CustomerAuthError, getRequestCustomer, isFirebaseConfigured, normalizeEmail, normalizePhone, publicCustomer } from "./customerAuth";
 import { OtpError, isOtpConfigured, requestOtp, verifyOtp } from "./customerOtp";
 import { revokeCustomerSession } from "./customerSession";
 import { insertTestimonialSchema, insertGalleryItemSchema, insertOrderStatusHistorySchema, insertDailyDishSchema, insertExtraMenuItemSchema, insertBannerSchema, insertPromoBannerSchema, insertSiteSettingSchema, insertComplimentaryDishSchema, insertCompanySchema, insertKitchenInventorySchema, insertKitchenOrderSchema, insertExpenseConfigSchema, insertLoyaltyAccountSchema, insertLiveEventSchema } from "../shared/schema";
 import { calculateMenuPricing, evaluateTastingCredit, applyCoupon, DEFAULT_TASTING_RULES } from "../shared/pricing";
 import { buildMenuRecommendation, validateMenuAssistantResult } from "../shared/menuAssistant";
+import { queueOrderConfirmation } from "./mailer";
 
 const isDev = process.env.NODE_ENV !== "production";
 function serverError(res: Response, e: any, message = "Internal server error") {
@@ -599,7 +600,6 @@ export function registerRoutes(app: Express) {
     try {
       const customer = await getAuthedCustomer(req);
       if (!customer) return res.status(401).json({ error: "Authentication required" });
-      if (!requireVerifiedEmail(customer, res)) return;
 
       const items = sanitizeSavedMenuItems(req.body?.items);
       if (items.length === 0) return res.status(400).json({ error: "Add at least one dish before saving." });
@@ -902,35 +902,52 @@ export function registerRoutes(app: Express) {
       if (!guestCount || guestCount < 10) {
         return res.status(400).json({ error: "Minimum 10 guests required" });
       }
-      if (!req.body.packageId) {
-        return res.status(400).json({ error: "Package selection is required" });
+
+      const packageId = Number(req.body.packageId) || null;
+      const requestedCustomItems = Array.isArray(req.body.customMenuItems) ? req.body.customMenuItems : [];
+      if (!packageId && requestedCustomItems.length === 0) {
+        return res.status(400).json({ error: "Add dishes to your menu before checking out." });
+      }
+
+      // Customer must have an email on file so the confirmation can be sent.
+      // A mobile-only account gets the address supplied at checkout.
+      const providedEmail = normalizeEmail(req.body.customerEmail);
+      const customerEmail = normalizeEmail(customer.email) || providedEmail;
+      if (!customerEmail) {
+        return res.status(400).json({
+          error: "Please add an email address so we can send your booking confirmation.",
+          code: "EMAIL_REQUIRED",
+        });
       }
 
       // Never trust client-submitted prices. Rebuild the total from the package
       // and catalogue records, exactly like the public package page does.
-      const pkg = await storage.getPackage(Number(req.body.packageId));
-      if (!pkg || pkg.active === false) {
+      const pkg = packageId ? await storage.getPackage(packageId) : null;
+      if (packageId && (!pkg || pkg.active === false)) {
         return res.status(404).json({ error: "Package not found" });
       }
-      if (guestCount < (pkg.minGuests || 10) || guestCount > (pkg.maxGuests || 500)) {
-        return res.status(400).json({
-          error: `Guest count must be between ${pkg.minGuests || 10} and ${pkg.maxGuests || 500}`,
-        });
+      if (pkg) {
+        if (guestCount < (pkg.minGuests || 10) || guestCount > (pkg.maxGuests || 500)) {
+          return res.status(400).json({
+            error: `Guest count must be between ${pkg.minGuests || 10} and ${pkg.maxGuests || 500}`,
+          });
+        }
       }
 
-      const effectivePrice = pkg.priceSlab1 && pkg.priceSlab2
-        ? (guestCount <= 25 ? pkg.priceSlab1 : pkg.priceSlab2)
-        : pkg.pricePerPerson;
+      const effectivePrice = pkg
+        ? (pkg.priceSlab1 && pkg.priceSlab2
+            ? (guestCount <= 25 ? pkg.priceSlab1 : pkg.priceSlab2)
+            : pkg.pricePerPerson)
+        : 0;
 
       const requestedAddOns = Array.isArray(req.body.selectedAddOns)
         ? req.body.selectedAddOns.map(String)
         : [];
-      const packageAddOns = Array.isArray(pkg.addOns) ? pkg.addOns : [];
+      const packageAddOns = pkg && Array.isArray(pkg.addOns) ? pkg.addOns : [];
       const addOnTotal = packageAddOns
         .filter((a: any) => requestedAddOns.includes(String(a.name || a.id)))
         .reduce((sum: number, a: any) => sum + Number(a.price || a.pricePerPerson || 0) * guestCount, 0);
 
-      const requestedCustomItems = Array.isArray(req.body.customMenuItems) ? req.body.customMenuItems : [];
       const [extraItems, catalogueItems] = await Promise.all([
         storage.getActiveExtraMenuItems(),
         storage.getMenuItems(true),
@@ -941,34 +958,55 @@ export function registerRoutes(app: Express) {
         const catalogue = catalogueItems.find((m: any) => String(m.id) === rawId.replace(/^ex/, ""));
         const source = extra || catalogue;
         if (!source) throw new Error(`Menu item ${rawId || "(unknown)"} is no longer available`);
+        const quantity = Math.max(1, Math.floor(Number(item?.quantity) || 1));
+        const unitPrice = Number(source.pricePerPerson ?? source.price ?? 0);
+        const pricingUnit = String(source.pricingUnit || "per-person");
         return {
           id: rawId,
           name: source.name,
           category: source.category || null,
           isVeg: source.isVeg ?? null,
-          pricePerPerson: Number(source.pricePerPerson ?? source.price ?? 0),
+          pricePerPerson: unitPrice,
+          pricingUnit,
+          quantity,
         };
       });
-      const customItemsTotal = pricedCustomItems.reduce(
-        (sum: number, item: any) => sum + item.pricePerPerson * guestCount,
-        0
-      );
 
-      const subtotal = effectivePrice * guestCount + addOnTotal + customItemsTotal;
-      const gst = Math.ceil(subtotal * 0.05);
-      const totalAmount = subtotal + gst + Number(pkg.serviceFee || 0) + Number(pkg.deliveryFee || 0);
+      let totalAmount: number;
+      if (pkg) {
+        const customItemsTotal = pricedCustomItems.reduce(
+          (sum: number, item: any) => sum + item.pricePerPerson * guestCount,
+          0
+        );
+        const subtotal = effectivePrice * guestCount + addOnTotal + customItemsTotal;
+        const gst = Math.ceil(subtotal * 0.05);
+        totalAmount = subtotal + gst + Number(pkg.serviceFee || 0) + Number(pkg.deliveryFee || 0);
+      } else {
+        // Custom menu checkout: food + staff charge + GST, priced entirely here.
+        const customPricing = calculateMenuPricing(
+          pricedCustomItems.map((item: any) => ({
+            id: item.id,
+            name: item.name,
+            price: item.pricePerPerson,
+            pricingUnit: item.pricingUnit,
+            quantity: item.quantity,
+          })),
+          { guestCount }
+        );
+        totalAmount = customPricing.total;
+      }
 
       const order = await storage.createOrder({
-        packageId: pkg.id,
-        cityId: pkg.cityId,
+        packageId: pkg?.id ?? null,
+        cityId: pkg?.cityId ?? (Number(req.body.cityId) || null),
         customerId: customer.id,
         customerName: customer.name || "Customer",
-        customerEmail: customer.email || "",
+        customerEmail,
         customerPhone: customer.phone || normalizePhone(req.body.customerPhone) || "",
         eventDate: req.body.eventDate,
         guestCount,
         occasion: req.body.occasion || null,
-        serviceType: req.body.serviceType || pkg.serviceType || null,
+        serviceType: req.body.serviceType || pkg?.serviceType || (pkg ? null : "custom"),
         specialRequests: req.body.specialRequests || null,
         selectedAddOns: requestedAddOns,
         customMenuItems: pricedCustomItems,
@@ -978,13 +1016,20 @@ export function registerRoutes(app: Express) {
         trackingStatus: "confirmed",
       });
 
-      // Keep the account in sync with any phone supplied at checkout.
+      // Keep the account in sync with the contact details supplied at checkout.
+      const patch: any = {};
       if (!customer.phone && order.customerPhone) {
         const owner = await storage.getCustomerByPhone(order.customerPhone);
-        if (!owner || owner.id === customer.id) {
-          await storage.updateCustomer(customer.id, { phone: order.customerPhone, updatedAt: new Date() });
-        }
+        if (!owner || owner.id === customer.id) patch.phone = order.customerPhone;
       }
+      if (!customer.email && customerEmail) {
+        const owner = await storage.getCustomerByEmail(customerEmail);
+        if (!owner || owner.id === customer.id) patch.email = customerEmail;
+      }
+      if (Object.keys(patch).length > 0) {
+        await storage.updateCustomer(customer.id, { ...patch, updatedAt: new Date() });
+      }
+      queueOrderConfirmation(order);
       res.status(201).json(order);
     } catch (e: any) {
       if (e?.message?.startsWith("Menu item")) {
