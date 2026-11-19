@@ -190,6 +190,16 @@ export async function createApp(options: { serveStatic?: boolean } = {}) {
       ? fs.readFileSync(indexPath, "utf-8")
       : "<!doctype html><html><body>Starting…</body></html>";
 
+    // BIMI logo lives at the build root. Serve it from disk with the correct
+    // type so it can never fall through to the SPA shell or a 404 page.
+    const bimiLogoPath = path.join(distPath, "bimi-logo.svg");
+    app.get("/bimi-logo.svg", (_req, res) => {
+      if (!fs.existsSync(bimiLogoPath)) return res.status(404).type("text/plain").send("Not found");
+      res.set("Content-Type", "image/svg+xml");
+      res.set("Cache-Control", "public, max-age=86400");
+      return res.sendFile(bimiLogoPath);
+    });
+
     app.use(express.static(distPath, { maxAge: "1h" }));
 
     app.get("/{*splat}", (_req, res) => {

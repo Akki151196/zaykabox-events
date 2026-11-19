@@ -6318,6 +6318,13 @@ async function createApp(options = {}) {
   if (serveStatic) {
     const indexPath = import_path2.default.join(distPath, "index.html");
     const indexHtml = import_fs.default.existsSync(indexPath) ? import_fs.default.readFileSync(indexPath, "utf-8") : "<!doctype html><html><body>Starting\u2026</body></html>";
+    const bimiLogoPath = import_path2.default.join(distPath, "bimi-logo.svg");
+    app.get("/bimi-logo.svg", (_req, res) => {
+      if (!import_fs.default.existsSync(bimiLogoPath)) return res.status(404).type("text/plain").send("Not found");
+      res.set("Content-Type", "image/svg+xml");
+      res.set("Cache-Control", "public, max-age=86400");
+      return res.sendFile(bimiLogoPath);
+    });
     app.use(import_express.default.static(distPath, { maxAge: "1h" }));
     app.get("/{*splat}", (_req, res) => {
       res.status(200).type("html").set("Cache-Control", "no-cache").send(indexHtml);

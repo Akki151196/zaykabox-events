@@ -16,7 +16,7 @@
       "destination": "/api/[...path]"
     },
     {
-      "source": "/(.*)",
+      "source": "/((?!bimi-logo\\.svg$).*)",
       "destination": "/index.html"
     }
   ],
