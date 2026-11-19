@@ -114,6 +114,8 @@ const MenuBuilder = () => {
   const [aiLoading, setAiLoading] = useState(false);
   const [aiResult, setAiResult] = useState<any>(null);
   const [aiError, setAiError] = useState("");
+  const [aiReference, setAiReference] = useState("");
+  const [aiRetryable, setAiRetryable] = useState(false);
 
   const { data: categories = [], isLoading: categoriesLoading } = useQuery<any[]>({ queryKey: ["/api/public/menu-categories"] });
   const { data: items = [], isLoading: itemsLoading } = useQuery<any[]>({ queryKey: ["/api/public/menu-items"] });
@@ -363,6 +365,8 @@ const MenuBuilder = () => {
     setAiLoading(true);
     setAiResult(null);
     setAiError("");
+    setAiReference("");
+    setAiRetryable(false);
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 25_000);
     try {
@@ -381,9 +385,14 @@ const MenuBuilder = () => {
       const contentType = res.headers.get("content-type") || "";
       const data = contentType.includes("application/json") ? await res.json().catch(() => null) : null;
       if (!res.ok) {
-        throw new Error(
+        const error = new Error(
           data?.error || `The assistant could not respond (${res.status}). Please try again in a moment.`
-        );
+        ) as Error & { status?: number; reference?: string; retryable?: boolean; code?: string };
+        error.status = res.status;
+        error.reference = data?.reference || res.headers.get("x-request-id") || "";
+        error.code = data?.code;
+        error.retryable = data?.retryable ?? res.status >= 500;
+        throw error;
       }
       if (!data || !Array.isArray(data.recommendedItems)) {
         throw new Error("The assistant returned an unexpected response. Please try again.");
@@ -394,8 +403,12 @@ const MenuBuilder = () => {
       const message =
         e?.name === "AbortError"
           ? "The assistant took too long to respond. Please try again."
-          : e?.message || "The assistant is unavailable right now. Please try again.";
+          : e?.code === "ASSISTANT_DAILY_LIMIT"
+            ? "You have reached today's limit for the menu assistant. Please try again tomorrow."
+            : e?.message || "The assistant is unavailable right now. Please try again.";
       setAiError(message);
+      setAiReference(e?.reference || "");
+      setAiRetryable(e?.retryable === true && e?.code !== "ASSISTANT_DAILY_LIMIT");
       toast({ title: "Assistant error", description: message, variant: "destructive" });
     } finally {
       window.clearTimeout(timer);
@@ -486,7 +499,23 @@ const MenuBuilder = () => {
               </div>
               <Button onClick={runAssistant} disabled={aiLoading}>{aiLoading ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Sparkles className="h-4 w-4 mr-2" />}Suggest a menu</Button>
               {aiError && (
-                <p className="text-sm text-destructive flex items-start gap-2"><AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />{aiError}</p>
+                <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 space-y-2">
+                  <p className="text-sm text-destructive flex items-start gap-2">
+                    <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
+                    <span>{aiError}</span>
+                  </p>
+                  {aiReference && (
+                    <p className="text-[11px] text-muted-foreground">
+                      Reference: <span className="font-mono">{aiReference}</span>
+                    </p>
+                  )}
+                  {aiRetryable && (
+                    <Button size="sm" variant="outline" onClick={runAssistant} disabled={aiLoading}>
+                      {aiLoading ? <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" /> : null}
+                      Try again
+                    </Button>
+                  )}
+                </div>
               )}
               {aiResult && (
                 <div className="bg-background rounded-lg border p-4 space-y-3">

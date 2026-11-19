@@ -9,7 +9,8 @@ import { registerUploadRoutes } from "./uploadRoute";
 import { seed, seedAdminUser, seedKitchenInventory, seedMenuCatalogue, seedGrowthData } from "./seed";
 import { setupAuth, registerAuthRoutes } from "./replit_integrations/auth";
 import { pgClient } from "./pgClient";
-import { envSnapshot } from "./env";
+import { envSnapshot, logRuntimeConfig, runtimeConfigReport } from "./env";
+import { requestContext } from "./observability";
 import path from "path";
 import fs from "fs";
 import crypto from "crypto";
@@ -21,6 +22,9 @@ export async function createApp(options: { serveStatic?: boolean } = {}) {
   // (the proxy's IP), so after 10 login hits in 15 min nobody can log in.
   app.set("trust proxy", 1);
   const distPath = path.resolve(process.cwd(), "dist");
+  const configReport = logRuntimeConfig();
+
+  app.use(requestContext);
 
   app.get("/health", (_req, res) => {
     res.status(200).json({ status: "ok" });
@@ -121,8 +125,50 @@ export async function createApp(options: { serveStatic?: boolean } = {}) {
     message: { message: "Too many verification attempts. Please wait and try again.", error: "Too many verification attempts. Please wait and try again." },
   });
 
+  // The planner is cheap today (local rules engine), but it is the one endpoint
+  // most likely to gain an external model. Limit it separately so adding a
+  // provider later cannot silently become an unbounded bill.
+  const assistantLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 30,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => "assistant:" + ipKeyGenerator(req.ip, 56),
+    message: {
+      message: "You have used the menu assistant a lot. Please try again later.",
+      error: "Too many assistant requests. Please wait a few minutes.",
+      code: "ASSISTANT_RATE_LIMITED",
+      retryable: true,
+    },
+  });
+
+  const assistantDaily = new Map<string, { day: string; count: number }>();
+  const ASSISTANT_DAILY_LIMIT = Math.max(10, Number(process.env.ASSISTANT_DAILY_LIMIT || 100) || 100);
+
+  const assistantDailyLimiter = (req: any, res: any, next: any) => {
+    const key = ipKeyGenerator(req.ip, 56);
+    const day = new Date().toISOString().slice(0, 10);
+    if (assistantDaily.size > 5000) assistantDaily.clear();
+    const entry = assistantDaily.get(key);
+    if (!entry || entry.day !== day) {
+      assistantDaily.set(key, { day, count: 1 });
+      return next();
+    }
+    if (entry.count >= ASSISTANT_DAILY_LIMIT) {
+      return res.status(429).json({
+        error: "Daily limit reached for the menu assistant. Please try again tomorrow.",
+        code: "ASSISTANT_DAILY_LIMIT",
+        retryable: false,
+      });
+    }
+    entry.count += 1;
+    return next();
+  };
+
   app.use("/api/", apiLimiter);
   app.use("/api/login", loginLimiter);
+  app.use("/api/public/ai/menu-assistant", assistantLimiter);
+  app.use("/api/public/ai/menu-assistant", assistantDailyLimiter);
   app.use("/api/public/send-otp", otpSendLimiter);
   app.use("/api/public/verify-otp", otpVerifyLimiter);
   app.use("/api/public/customer-me", customerReadLimiter);
@@ -146,25 +192,27 @@ export async function createApp(options: { serveStatic?: boolean } = {}) {
     next();
   });
 
-  app.get("/api/health", async (_req, res) => {
+  app.get("/api/health", async (req, res) => {
     const config = envSnapshot();
     try {
       await db.execute(sql`SELECT 1`);
-      res.json({ status: "ok", db: "connected", config });
+      res.json({
+        status: "ok",
+        db: "connected",
+        config,
+        configIssues: { blocking: configReport.blocking, optional: configReport.optional },
+      });
     } catch (e: any) {
-      console.error("Health check DB error:", e);
-      // Redact anything that looks like a connection string; never echo credentials.
-      const scrub = (s: unknown) =>
-        String(s ?? "")
-          .replace(/postgres(ql)?:\/\/\S+/gi, "[redacted-connection-string]")
-          .slice(0, 400);
+      // Details stay in the server log. The browser gets a reference only.
+      console.error("Health check DB error:", e?.code || e?.name || "unknown");
       res.status(500).json({
         status: "error",
         db: "disconnected",
         config,
-        error: scrub(e?.message || e),
+        configIssues: { blocking: configReport.blocking, optional: configReport.optional },
+        error: "Database health check failed.",
         code: e?.code || e?.cause?.code || null,
-        detail: scrub(e?.cause?.message || ""),
+        reference: `ZK-${String((req as any).requestId || "").replace(/[^a-z0-9]/gi, "").slice(0, 8).toUpperCase()}`,
       });
     }
   });

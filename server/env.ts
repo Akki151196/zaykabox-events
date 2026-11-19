@@ -78,6 +78,52 @@ export function databaseUrlVarsPresent(): Record<string, boolean> {
   return result;
 }
 
+export interface RuntimeConfigReport {
+  blocking: string[];
+  optional: string[];
+  production: boolean;
+}
+
+/**
+ * Names only. A blocking issue means a core flow cannot work at all; optional
+ * issues disable a feature (email, OTP) but must not take the site down.
+ */
+export function runtimeConfigReport(): RuntimeConfigReport {
+  const production = process.env.NODE_ENV === "production";
+  const blocking: string[] = [];
+  const optional: string[] = [];
+
+  if (!getDatabaseUrl()) blocking.push("DATABASE_URL");
+  if (!(process.env.FIREBASE_PROJECT_ID || process.env.VITE_FIREBASE_PROJECT_ID)) {
+    blocking.push("FIREBASE_PROJECT_ID");
+  }
+  if (production && !process.env.SESSION_SECRET) blocking.push("SESSION_SECRET");
+
+  if (!(process.env.APITXT_AUTH_KEY || "").trim()) optional.push("APITXT_AUTH_KEY (mobile OTP disabled)");
+  if (!(process.env.SMTP_HOST || "").trim() || !(process.env.SMTP_PASS || "").trim()) {
+    optional.push("SMTP_HOST/SMTP_PASS (email disabled)");
+  }
+
+  return { blocking, optional, production };
+}
+
+export function logRuntimeConfig(): RuntimeConfigReport {
+  const report = runtimeConfigReport();
+  if (report.blocking.length > 0) {
+    console.error(
+      `[config] Missing required environment variables: ${report.blocking.join(", ")}. ` +
+        "Core sign-in, database or session features will fail until these are set."
+    );
+  }
+  if (report.optional.length > 0) {
+    console.warn(`[config] Optional integrations disabled: ${report.optional.join(", ")}`);
+  }
+  if (report.blocking.length === 0 && report.optional.length === 0) {
+    console.log("[config] Environment configuration complete.");
+  }
+  return report;
+}
+
 export function envSnapshot() {
   return {
     databaseUrlPresent: !!getDatabaseUrl(),

@@ -8,7 +8,7 @@ import { OtpError, isOtpConfigured, requestOtp, verifyOtp } from "./customerOtp"
 import { revokeCustomerSession } from "./customerSession";
 import { insertTestimonialSchema, insertGalleryItemSchema, insertOrderStatusHistorySchema, insertDailyDishSchema, insertExtraMenuItemSchema, insertBannerSchema, insertPromoBannerSchema, insertSiteSettingSchema, insertComplimentaryDishSchema, insertCompanySchema, insertKitchenInventorySchema, insertKitchenOrderSchema, insertExpenseConfigSchema, insertLoyaltyAccountSchema, insertLiveEventSchema } from "../shared/schema";
 import { calculateMenuPricing, evaluateTastingCredit, applyCoupon, DEFAULT_TASTING_RULES } from "../shared/pricing";
-import { buildMenuRecommendation, validateMenuAssistantResult } from "../shared/menuAssistant";
+import { handleMenuAssistant } from "./menuAssistantRoute";
 import { queueOrderConfirmation } from "./mailer";
 
 const isDev = process.env.NODE_ENV !== "production";
@@ -125,79 +125,16 @@ export function registerRoutes(app: Express) {
   });
 
   // ── AI menu assistant (deterministic, never invents prices/stock) ───────
-  // The "assistant" is a rules engine over the live catalogue. It must always
-  // return structured JSON, respect the whole-event budget, and never crash a
-  // request: transient catalogue reads are retried, failures fall back.
+  // The "assistant" is a rules engine over the live catalogue. Validation,
+  // caching, retries and error shaping live in menuAssistantRoute so the
+  // behaviour is unit-testable without a database.
   app.post("/api/public/ai/menu-assistant", async (req: Request, res: Response) => {
-    const body = req.body || {};
-    const guestCount = Math.min(5000, Math.max(1, Math.floor(Number(body.guestCount) || 20)));
-    const budget = Math.max(0, Math.round(Number(body.budget) || 0));
-    const diet = body.dietaryPreference ?? body.diet ?? "mixed";
-
-    let items: any[] = [];
-    let categories: any[] = [];
-    let readError: any = null;
-    for (let attempt = 0; attempt < 2; attempt += 1) {
-      try {
-        [items, categories] = await Promise.all([
-          storage.getMenuItems(true),
-          storage.getMenuCategories(true),
-        ]);
-        readError = null;
-        break;
-      } catch (e) {
-        readError = e;
-        await new Promise((resolve) => setTimeout(resolve, 150));
-      }
-    }
-    if (readError) {
-      console.error("AI menu assistant catalogue read failed:", readError?.message || readError);
-      return res.status(503).json({
-        error: "The menu assistant is temporarily unavailable. Please try again in a moment.",
-        code: "ASSISTANT_UNAVAILABLE",
-        retryable: true,
-      });
-    }
-
-    const categoryById = new Map(categories.map((c) => [String(c.id), c]));
-    const catalogue = (Array.isArray(items) ? items : []).map((item) => ({
-      ...item,
-      categoryName: categoryById.get(String(item.categoryId))?.name || "Menu",
-    }));
-
-    const input = {
-      items: catalogue,
-      guestCount,
-      budget,
-      eventType: body.eventType || "event",
-      dietaryPreference: diet,
-      cuisine: body.cuisine || "",
-    };
-
-    try {
-      let result = buildMenuRecommendation(input);
-      let problems = validateMenuAssistantResult(result);
-      // A second, tighter pass is enough to recover from rounding or an
-      // especially tight budget. Anything still invalid is not sent.
-      if (problems.length > 0 && budget > 0) {
-        result = buildMenuRecommendation({ ...input, budget: Math.max(1, Math.floor(budget * 0.9)) });
-        problems = validateMenuAssistantResult(result);
-      }
-      if (problems.length > 0) {
-        console.error("AI menu assistant produced an invalid result:", problems.join("; "));
-        return res.status(502).json({
-          error: "We could not build a valid menu for that budget. Please try a different amount.",
-          code: "ASSISTANT_INVALID_RESULT",
-        });
-      }
-      res.json({ ok: true, ...result });
-    } catch (e: any) {
-      console.error("AI menu assistant failed:", e?.message || e);
-      res.status(500).json({
-        error: "The menu assistant hit a problem. Please try again in a moment.",
-        code: "ASSISTANT_ERROR",
-      });
-    }
+    await handleMenuAssistant(req, res, {
+      loadCatalogue: async () => ({
+        items: await storage.getMenuItems(true),
+        categories: await storage.getMenuCategories(true),
+      }),
+    });
   });
 
   app.get("/api/public/order-tracking/:id", async (req: Request, res: Response) => {
