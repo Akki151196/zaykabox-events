@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Plus, Trash2, Pencil, Eye, EyeOff, Image } from "lucide-react";
+import type { GalleryItem } from "../../../shared/schema";
 
 const eventTypeOptions = ["Wedding", "Corporate", "Birthday", "Anniversary", "Other"];
 
@@ -21,21 +22,21 @@ const emptyForm = {
 
 const AdminGallery = () => {
   const queryClient = useQueryClient();
-  const { data: rawGallery, isLoading } = useQuery<any[]>({ queryKey: ["/api/gallery"] });
+  const { data: rawGallery, isLoading } = useQuery<GalleryItem[]>({ queryKey: ["/api/gallery"] });
   const galleryItems = rawGallery ?? [];
 
   const [open, setOpen] = useState(false);
-  const [editingItem, setEditingItem] = useState<any>(null);
+  const [editingItem, setEditingItem] = useState<GalleryItem | null>(null);
   const [form, setForm] = useState({ ...emptyForm });
   const [filterType, setFilterType] = useState("all");
 
   const createMutation = useMutation({
-    mutationFn: (data: any) => apiRequest("POST", "/api/gallery", data),
+    mutationFn: (data: Record<string, unknown>) => apiRequest("POST", "/api/gallery", data),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["/api/gallery"] }); resetForm(); },
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, ...data }: any) => apiRequest("PATCH", `/api/gallery/${id}`, data),
+    mutationFn: ({ id, ...data }: { id: number; [k: string]: unknown }) => apiRequest("PATCH", `/api/gallery/${id}`, data),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["/api/gallery"] }); resetForm(); },
   });
 
@@ -52,7 +53,7 @@ const AdminGallery = () => {
 
   const resetForm = () => { setOpen(false); setEditingItem(null); setForm({ ...emptyForm }); };
 
-  const handleEdit = (item: any) => {
+  const handleEdit = (item: GalleryItem) => {
     setEditingItem(item);
     setForm({
       imageUrl: item.imageUrl,
@@ -72,7 +73,7 @@ const AdminGallery = () => {
     }
   };
 
-  const filteredItems = galleryItems.filter((g: any) => {
+  const filteredItems = galleryItems.filter((g: GalleryItem) => {
     if (filterType === "all") return true;
     if (filterType === "active") return g.active;
     if (filterType === "hidden") return !g.active;
@@ -139,7 +140,7 @@ const AdminGallery = () => {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {filteredItems.map((g: any) => (
+        {filteredItems.map((g: GalleryItem) => (
           <div key={g.id} className={`bg-background rounded-2xl border border-border overflow-hidden ${!g.active ? "opacity-60" : ""}`} data-testid={`card-gallery-${g.id}`}>
             <div className="h-48 w-full overflow-hidden bg-muted relative">
               {g.imageUrl ? (

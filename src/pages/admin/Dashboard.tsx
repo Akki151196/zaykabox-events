@@ -12,6 +12,51 @@ import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/api";
 import { getAuthToken } from "@/hooks/use-auth";
+import type { DailyDish, SiteSetting } from "../../../shared/schema";
+
+type PopularPackage = {
+  id: number;
+  name: string;
+  pricePerPerson?: number;
+  tier?: string;
+  orderCount?: number;
+};
+type ProfitByPackage = {
+  id: number;
+  name: string;
+  tier?: string;
+  orders?: number;
+  revenue?: number;
+  cost?: number;
+  profit?: number;
+};
+type RecentOrder = {
+  id: number;
+  customerName?: string;
+  eventDate?: string;
+  totalAmount?: number;
+  status?: string;
+};
+type DashboardStats = {
+  totalOrders?: number;
+  totalPackages?: number;
+  totalLocations?: number;
+  totalPayments?: number;
+  totalRevenue?: number;
+  collectedRevenue?: number;
+  pendingRevenue?: number;
+  totalCosts?: number;
+  totalProfit?: number;
+  profitMargin?: number;
+  avgBookingValue?: number;
+  overdueOrders?: number;
+  statusBreakdown?: Record<string, number>;
+  popularPackages?: PopularPackage[];
+  recentOrders?: RecentOrder[];
+  monthlyRevenue?: Record<string, number>;
+  tierBreakdown?: Record<string, number>;
+  profitByPackage?: ProfitByPackage[];
+};
 
 async function downloadExport(endpoint: string, filename: string) {
   const headers: Record<string, string> = {};
@@ -45,7 +90,7 @@ const tierColors: Record<string, string> = {
 function DailyDishManager() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const { data: dish, isLoading: dishLoading } = useQuery<any>({
+  const { data: dish, isLoading: dishLoading } = useQuery<DailyDish | null>({
     queryKey: ["/api/daily-dish"],
   });
 
@@ -64,13 +109,13 @@ function DailyDishManager() {
   }, [dish]);
 
   const mutation = useMutation({
-    mutationFn: (data: any) => apiRequest("POST", "/api/daily-dish", data),
+    mutationFn: (data: Record<string, unknown>) => apiRequest("POST", "/api/daily-dish", data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/daily-dish"] });
       queryClient.invalidateQueries({ queryKey: ["/api/public/daily-dish"] });
       toast({ title: "Daily dish updated successfully" });
     },
-    onError: (err: any) => {
+    onError: (err: { message?: string }) => {
       toast({ title: "Error", description: err.message, variant: "destructive" });
     },
   });
@@ -183,7 +228,7 @@ function DailyDishManager() {
 function SiteStatsManager() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const { data: rawSettings, isLoading: settingsLoading } = useQuery<any[]>({
+  const { data: rawSettings, isLoading: settingsLoading } = useQuery<SiteSetting[]>({
     queryKey: ["/api/site-settings"],
   });
   const settings = rawSettings ?? [];
@@ -193,7 +238,7 @@ function SiteStatsManager() {
   useEffect(() => {
     if (settings && Array.isArray(settings) && settings.length > 0) {
       const v: Record<string, string> = {};
-      settings.forEach((s: any) => { v[s.key] = s.value; });
+      settings.forEach((s: SiteSetting) => { v[s.key] = s.value; });
       setValues(v);
     }
   }, [settings]);
@@ -273,7 +318,7 @@ function SiteStatsManager() {
 }
 
 const Dashboard = () => {
-  const { data: stats, isLoading } = useQuery<any>({
+  const { data: stats, isLoading } = useQuery<DashboardStats | null>({
     queryKey: ["/api/stats"],
   });
 
@@ -303,7 +348,7 @@ const Dashboard = () => {
     { label: "Pending", value: stats?.pendingRevenue || 0, color: "text-yellow-600" },
   ];
 
-  const profitCards = [
+  const profitCards: { label: string; value: number | string; color: string; icon: React.ElementType; isText?: boolean }[] = [
     { label: "Total Costs", value: stats?.totalCosts || 0, color: "text-red-600", icon: Target },
     { label: "Net Profit", value: stats?.totalProfit || 0, color: (stats?.totalProfit || 0) >= 0 ? "text-green-600" : "text-red-600", icon: TrendingUp },
     { label: "Profit Margin", value: `${stats?.profitMargin || 0}%`, color: (stats?.profitMargin || 0) >= 0 ? "text-green-600" : "text-red-600", icon: Percent, isText: true },
@@ -378,7 +423,7 @@ const Dashboard = () => {
               <p className="text-sm text-muted-foreground">{card.label}</p>
             </div>
             <p className={`text-2xl font-bold ${card.color}`}>
-              {(card as any).isText ? card.value : `₹${typeof card.value === "number" ? card.value.toLocaleString() : card.value}`}
+              {card.isText ? card.value : `₹${typeof card.value === "number" ? card.value.toLocaleString() : card.value}`}
             </p>
           </div>
         ))}
@@ -436,7 +481,7 @@ const Dashboard = () => {
             <p className="text-sm text-muted-foreground">No packages yet</p>
           ) : (
             <div className="space-y-3">
-              {popularPackages.map((pkg: any, idx: number) => (
+              {            popularPackages.map((pkg: PopularPackage, idx: number) => (
                 <div key={pkg.id} className="flex items-center justify-between p-3 bg-muted/30 rounded-lg" data-testid={`popular-package-${pkg.id}`}>
                   <div className="flex items-center gap-3">
                     <span className="text-xs font-bold text-muted-foreground w-5">#{idx + 1}</span>
@@ -531,7 +576,7 @@ const Dashboard = () => {
                 </tr>
               </thead>
               <tbody>
-                {profitByPackage.map((p: any) => (
+                {                profitByPackage.map((p: ProfitByPackage) => (
                   <tr key={p.id} className="border-b border-border last:border-0" data-testid={`profit-row-${p.id}`}>
                     <td className="p-3 font-medium">{p.name}</td>
                     <td className="p-3"><Badge className={`${tierColors[p.tier] || ""} capitalize text-xs`}>{p.tier}</Badge></td>
@@ -566,7 +611,7 @@ const Dashboard = () => {
                 </tr>
               </thead>
               <tbody>
-                {recentOrders.map((order: any) => (
+                {                recentOrders.map((order: RecentOrder) => (
                   <tr key={order.id} className="border-b border-border last:border-0" data-testid={`recent-order-${order.id}`}>
                     <td className="p-3">#{order.id}</td>
                     <td className="p-3">{order.customerName}</td>

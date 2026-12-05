@@ -56,7 +56,7 @@ const AdminExtraMenuItems = () => {
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, ...data }: any) => apiRequest("PATCH", `/api/extra-menu-items/${id}`, data),
+    mutationFn: ({ id, ...data }: { id: number; [k: string]: unknown }) => apiRequest("PATCH", `/api/extra-menu-items/${id}`, data),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["/api/extra-menu-items"] }); resetForm(); },
   });
 

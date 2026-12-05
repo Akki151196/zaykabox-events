@@ -5,9 +5,23 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { IndianRupee, TrendingUp, TrendingDown, Loader2, PieChart } from "lucide-react";
 
+type ProfitabilityRow = {
+  orderId: number;
+  customerName?: string;
+  eventDate?: string;
+  guestCount?: number;
+  revenue?: number;
+  totalExpenses?: number;
+  actualExpenses?: number;
+  profit?: number;
+  margin?: number;
+  revenuePerGuest?: number;
+  costPerGuest?: number;
+};
+
 const AdminProfitability = () => {
   const [search, setSearch] = useState("");
-  const { data: rows = [], isLoading } = useQuery<any[]>({ queryKey: ["/api/profitability"] });
+  const { data: rows = [], isLoading } = useQuery<ProfitabilityRow[]>({ queryKey: ["/api/profitability"] });
 
   const filtered = useMemo(
     () => rows.filter(r => !search || String(r.customerName || "").toLowerCase().includes(search.toLowerCase()) || String(r.orderId).includes(search)),

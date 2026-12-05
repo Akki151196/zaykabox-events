@@ -29,13 +29,13 @@ export type CrudField = {
   placeholder?: string;
   required?: boolean;
   options?: { value: string; label: string }[];
-  defaultValue?: any;
+  defaultValue?: unknown;
 };
 
 export type CrudColumn = {
   key: string;
   label: string;
-  render?: (row: any) => React.ReactNode;
+  render?: (row: Record<string, unknown>) => React.ReactNode;
 };
 
 type CrudManagerProps = {
@@ -48,7 +48,7 @@ type CrudManagerProps = {
   emptyText?: string;
   bulkActions?: BulkAction[];
   importFields?: BulkImportField[];
-  importTransform?: (row: Record<string, any>) => Record<string, any>;
+  importTransform?: (row: Record<string, unknown>) => Record<string, unknown>;
   importNameKey?: string;
   disableImport?: boolean;
 };
@@ -69,13 +69,13 @@ const CrudManager = ({
 }: CrudManagerProps) => {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [editing, setEditing] = useState<any | null>(null);
+  const [editing, setEditing] = useState<Record<string, unknown> | null>(null);
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [search, setSearch] = useState("");
-  const [form, setForm] = useState<Record<string, any>>({});
+  const [form, setForm] = useState<Record<string, unknown>>({});
   const [error, setError] = useState("");
 
-  const { data = [], isLoading } = useQuery<any[]>({ queryKey: [endpoint] });
+  const { data = [], isLoading } = useQuery<Record<string, unknown>[]>({ queryKey: [endpoint] });
 
   const filtered = useMemo(() => {
     if (!search.trim()) return data;
@@ -113,7 +113,7 @@ const CrudManager = ({
     await Promise.all(ids.map((id) => apiRequest("DELETE", `${endpoint}/${id}`)));
     invalidate();
   };
-  const bulkPatch = async (ids: string[], payload: Record<string, any>) => {
+  const bulkPatch = async (ids: string[], payload: Record<string, unknown>) => {
     await Promise.all(ids.map((id) => apiRequest("PATCH", `${endpoint}/${id}`, payload)));
     invalidate();
   };
@@ -128,14 +128,14 @@ const CrudManager = ({
       : []);
 
   const createMutation = useMutation({
-    mutationFn: (payload: any) => apiRequest("POST", endpoint, payload),
+    mutationFn: (payload: Record<string, unknown>) => apiRequest("POST", endpoint, payload),
     onSuccess: () => { invalidate(); closeDialog(); },
-    onError: (e: any) => setError(e.message),
+    onError: (e: { message?: string }) => setError(e.message),
   });
   const updateMutation = useMutation({
-    mutationFn: ({ id, payload }: { id: number; payload: any }) => apiRequest("PATCH", `${endpoint}/${id}`, payload),
+    mutationFn: ({ id, payload }: { id: number; payload: Record<string, unknown> }) => apiRequest("PATCH", `${endpoint}/${id}`, payload),
     onSuccess: () => { invalidate(); closeDialog(); },
-    onError: (e: any) => setError(e.message),
+    onError: (e: { message?: string }) => setError(e.message),
   });
   const deleteMutation = useMutation({
     mutationFn: (id: number) => apiRequest("DELETE", `${endpoint}/${id}`),
@@ -143,15 +143,15 @@ const CrudManager = ({
   });
 
   const defaultForm = () => {
-    const next: Record<string, any> = {};
+    const next: Record<string, unknown> = {};
     fields.forEach(f => { next[f.name] = f.defaultValue ?? (f.type === "switch" ? true : f.type === "number" ? 0 : ""); });
     return next;
   };
 
   const openCreate = () => { setEditing(null); setForm(defaultForm()); setError(""); setOpen(true); };
-  const openEdit = (row: any) => {
+  const openEdit = (row: Record<string, unknown>) => {
     setEditing(row);
-    const next: Record<string, any> = {};
+    const next: Record<string, unknown> = {};
     fields.forEach(f => { next[f.name] = row[f.name] ?? (f.type === "switch" ? false : ""); });
     setForm(next);
     setError("");
@@ -162,7 +162,7 @@ const CrudManager = ({
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
-    const payload: Record<string, any> = {};
+    const payload: Record<string, unknown> = {};
     fields.forEach(f => {
       const value = form[f.name];
       if (f.type === "number") payload[f.name] = Number(value) || 0;

@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Link } from "react-router-dom";
 import { Search, Eye, Download, AlertTriangle } from "lucide-react";
+import type { Order, Package, City } from "../../../shared/schema";
 
 const statusColors: Record<string, string> = {
   pending: "bg-yellow-100 text-yellow-800",
@@ -22,16 +23,16 @@ const statusFlow = ["pending", "confirmed", "preparing", "delivered"];
 
 const AdminOrders = () => {
   const queryClient = useQueryClient();
-  const { data: rawOrders, isLoading } = useQuery<any[]>({ queryKey: ["/api/orders"] });
-  const { data: rawPackages } = useQuery<any[]>({ queryKey: ["/api/packages"] });
-  const { data: rawCities } = useQuery<any[]>({ queryKey: ["/api/cities"] });
+  const { data: rawOrders, isLoading } = useQuery<Order[]>({ queryKey: ["/api/orders"] });
+  const { data: rawPackages } = useQuery<Package[]>({ queryKey: ["/api/packages"] });
+  const { data: rawCities } = useQuery<City[]>({ queryKey: ["/api/cities"] });
   const orders = rawOrders ?? [];
   const packages = rawPackages ?? [];
   const cities = rawCities ?? [];
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [selectedOrder, setSelectedOrder] = useState<any>(null);
+  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
 
   const updateMutation = useMutation({
     mutationFn: ({ id, status }: { id: number; status: string }) =>
@@ -39,7 +40,7 @@ const AdminOrders = () => {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/orders"] }),
   });
 
-  const filteredOrders = orders.filter((order: any) => {
+  const filteredOrders = orders.filter((order: Order) => {
     const matchesSearch = !search ||
       order.customerName?.toLowerCase().includes(search.toLowerCase()) ||
       order.customerEmail?.toLowerCase().includes(search.toLowerCase()) ||
@@ -50,13 +51,13 @@ const AdminOrders = () => {
   });
 
   const now = new Date();
-  const isOverdue = (order: any) => {
+  const isOverdue = (order: Order) => {
     if (order.status === "delivered" || order.status === "cancelled") return false;
     return new Date(order.eventDate) < now;
   };
 
-  const getPackageName = (pkgId: number) => packages.find((p: any) => p.id === pkgId)?.name || "—";
-  const getCityName = (cityId: number) => cities.find((c: any) => c.id === cityId)?.name || "—";
+  const getPackageName = (pkgId: number) => packages.find((p: Package) => p.id === pkgId)?.name || "—";
+  const getCityName = (cityId: number) => cities.find((c: City) => c.id === cityId)?.name || "—";
 
   const handleExportCSV = useCallback(async () => {
     const headers: Record<string, string> = {};
@@ -131,7 +132,7 @@ const AdminOrders = () => {
               </tr>
             </thead>
             <tbody>
-              {filteredOrders.map((order: any) => (
+              {filteredOrders.map((order: Order) => (
                 <tr key={order.id} className={`border-b border-border last:border-0 ${isOverdue(order) ? "bg-red-50/50" : ""}`} data-testid={`row-order-${order.id}`}>
                   <td className="p-4">
                     <div className="flex items-center gap-1">

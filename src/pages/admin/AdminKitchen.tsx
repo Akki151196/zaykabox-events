@@ -41,7 +41,7 @@ const AdminKitchen = () => {
 
   const bulkInv = useBulkSelection(filteredInv);
   const bulkKO = useBulkSelection(kitchenOrdersList);
-  const bulkPatch = async (module: "kitchen-inventory" | "kitchen-orders", ids: string[], payload: Record<string, any>, key: string) => {
+  const bulkPatch = async (module: "kitchen-inventory" | "kitchen-orders", ids: string[], payload: Record<string, unknown>, key: string) => {
     await bulkMutate(module, "update", ids, payload);
     queryClient.invalidateQueries({ queryKey: [key] });
   };
@@ -330,7 +330,7 @@ const AdminKitchen = () => {
                       <td className="px-4 py-3 font-mono text-sm">KO-{ko.id}</td>
                       <td className="px-4 py-3">#{ko.orderId}</td>
                       <td className="px-4 py-3">
-                        <Badge variant={statusColors[ko.status] as any || "secondary"}>{ko.status}</Badge>
+                        <Badge variant={(statusColors[ko.status] as string) || "secondary"}>{ko.status}</Badge>
                       </td>
                       <td className="px-4 py-3 text-muted-foreground text-xs">{ko.prepStart ? new Date(ko.prepStart).toLocaleString("en-IN") : "—"}</td>
                       <td className="px-4 py-3 text-muted-foreground text-xs">{ko.deliveryTime ? new Date(ko.deliveryTime).toLocaleString("en-IN") : "—"}</td>

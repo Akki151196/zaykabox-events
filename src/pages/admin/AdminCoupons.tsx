@@ -2,9 +2,10 @@ import { CrudManager } from "@/components/admin/CrudManager";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { IndianRupee } from "lucide-react";
+import type { Coupon } from "../../../shared/schema";
 
 const AdminCoupons = () => {
-  const { data: coupons = [] } = useQuery<any[]>({ queryKey: ["/api/coupons"] });
+  const { data: coupons = [] } = useQuery<Coupon[]>({ queryKey: ["/api/coupons"] });
   const active = coupons.filter(c => c.active).length;
   const used = coupons.reduce((s, c) => s + (c.usedCount || 0), 0);
   const maxValue = coupons.reduce((s, c) => Math.max(s, c.maxDiscount || 0), 0);
@@ -42,8 +43,8 @@ const AdminCoupons = () => {
         columns={[
           { key: "code", label: "Code" },
           { key: "description", label: "Description" },
-          { key: "discountValue", label: "Discount", render: row => row.discountType === "percent" ? `${row.discountValue}%` : `₹${row.discountValue}` },
-          { key: "minOrderValue", label: "Min Order", render: row => `₹${(row.minOrderValue || 0).toLocaleString("en-IN")}` },
+          { key: "discountValue", label: "Discount", render: row => row.discountType === "percent" ? `${row.discountValue as number}%` : `₹${row.discountValue as number}` },
+          { key: "minOrderValue", label: "Min Order", render: row => `₹${((row.minOrderValue as number) || 0).toLocaleString("en-IN")}` },
           { key: "usedCount", label: "Used" },
           { key: "expiresAt", label: "Expires" },
           { key: "active", label: "Active" },

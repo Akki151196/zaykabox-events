@@ -7,8 +7,8 @@ const statusOptions = [
   { value: "rejected", label: "Rejected" },
 ];
 
-const statusCell = (row: any) => (
-  <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${row.status === "approved" ? "bg-green-100 text-green-700" : row.status === "rejected" ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-700"}`}>{row.status}</span>
+const statusCell = (row: Record<string, unknown>) => (
+  <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${row.status === "approved" ? "bg-green-100 text-green-700" : row.status === "rejected" ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-700"}`}>{row.status as string}</span>
 );
 
 const AdminReviews = () => (
@@ -42,7 +42,7 @@ const AdminReviews = () => (
           columns={[
             { key: "customerName", label: "Customer" },
             { key: "orderId", label: "Order" },
-            { key: "rating", label: "Rating", render: row => `${row.rating}/5` },
+            { key: "rating", label: "Rating", render: row => `${row.rating as number}/5` },
             { key: "comment", label: "Comment" },
             { key: "status", label: "Status", render: statusCell },
           ]}
@@ -68,7 +68,7 @@ const AdminReviews = () => (
             { key: "dishName", label: "Dish" },
             { key: "customerName", label: "Customer" },
             { key: "orderId", label: "Order" },
-            { key: "rating", label: "Rating", render: row => `${row.rating}/5` },
+            { key: "rating", label: "Rating", render: row => `${row.rating as number}/5` },
             { key: "comment", label: "Comment" },
             { key: "status", label: "Status", render: statusCell },
           ]}

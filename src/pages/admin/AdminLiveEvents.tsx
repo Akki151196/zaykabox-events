@@ -64,7 +64,7 @@ const AdminLiveEvents = () => {
   });
   const updateMutation = useMutation({
     mutationFn: ({ id, data }: { id: number; data: Partial<typeof emptyForm> }) => {
-      const loc = (data.catererLocation as any)?.lat ? data.catererLocation : null;
+      const loc = (data.catererLocation as { lat?: string } | null)?.lat ? data.catererLocation : null;
       return apiRequest("PATCH", `/api/live-events/${id}`, {
         currentStatus: data.currentStatus,
         guestFeedback: data.guestFeedback || null,
@@ -78,7 +78,7 @@ const AdminLiveEvents = () => {
   const resetForm = () => { setOpen(false); setEditingItem(null); setForm({ ...emptyForm }); };
   const handleEdit = (item: LiveEvent) => {
     setEditingItem(item);
-    const loc = (item.catererLocation as any) || {};
+    const loc = (item.catererLocation as { address?: string; lat?: string; lng?: string } | null) || {};
     setForm({
       orderId: item.orderId || 0,
       currentStatus: item.currentStatus,
@@ -182,7 +182,7 @@ const AdminLiveEvents = () => {
       <div className="space-y-4">
         {filtered.map(ev => {
           const statusInfo = liveStatuses.find(s => s.value === ev.currentStatus);
-          const loc = (ev.catererLocation as any) || {};
+          const loc = (ev.catererLocation as { address?: string; lat?: string; lng?: string } | null) || {};
           return (
             <div key={ev.id} className="rounded-xl border border-border bg-background p-5">
               <div className="flex items-start justify-between gap-2 mb-3">

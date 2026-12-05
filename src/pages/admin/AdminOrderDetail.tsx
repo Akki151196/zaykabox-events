@@ -12,9 +12,12 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ArrowLeft, IndianRupee, Truck, CheckCircle, Clock, Circle, Play, MapPin, PartyPopper, Gift } from "lucide-react";
+import type { Order, ComplimentaryDish } from "../../../shared/schema";
+
+type TrackingEntry = { status: string; createdAt: string; note: string | null };
 
 const ComplimentaryDishDisplay = ({ dishId }: { dishId: number }) => {
-  const { data: dish } = useQuery<any>({
+  const { data: dish } = useQuery<ComplimentaryDish | null>({
     queryKey: ["/api/public/complimentary-dish", dishId],
     queryFn: async () => {
       const headers: Record<string, string> = {};
@@ -79,7 +82,7 @@ const AdminOrderDetail = () => {
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
-  const { data: order, isLoading } = useQuery<any>({
+  const { data: order, isLoading } = useQuery<Order | null>({
     queryKey: ["/api/orders", id],
     queryFn: async () => {
       const headers: Record<string, string> = {};
@@ -92,7 +95,7 @@ const AdminOrderDetail = () => {
     enabled: !!id,
   });
 
-  const { data: trackingHistory = [] } = useQuery<any[]>({
+  const { data: trackingHistory = [] } = useQuery<TrackingEntry[]>({
     queryKey: ["/api/orders", id, "tracking"],
     queryFn: async () => {
       const headers: Record<string, string> = {};
@@ -172,7 +175,7 @@ const AdminOrderDetail = () => {
   const currentTrackingIdx = trackingStatuses.findIndex(s => s.key === order.trackingStatus);
 
   const historyMap: Record<string, { timestamp: string; note: string | null }> = {};
-  trackingHistory.forEach((entry: any) => {
+  trackingHistory.forEach((entry: TrackingEntry) => {
     historyMap[entry.status] = {
       timestamp: entry.createdAt,
       note: entry.note,

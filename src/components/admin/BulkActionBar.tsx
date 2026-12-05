@@ -73,7 +73,7 @@ export default function BulkActionBar({
     setBusy(label);
     try {
       await fn();
-    } catch (e: any) {
+    } catch (e: { message?: string }) {
       toast({ title: `${label} failed`, description: e?.message || "Please try again.", variant: "destructive" });
     } finally {
       setBusy(null);

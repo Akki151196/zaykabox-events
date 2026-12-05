@@ -4,14 +4,24 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Search, Phone, Mail, ShoppingBag } from "lucide-react";
 
+interface AdminCustomer {
+  id: number;
+  name: string;
+  phone?: string | null;
+  email?: string | null;
+  orderCount?: number;
+  lastOrderDate?: string | null;
+  createdAt: string | Date;
+}
+
 const AdminCustomers = () => {
-  const { data: rawCustomers, isLoading } = useQuery<any[]>({
+  const { data: rawCustomers, isLoading } = useQuery<AdminCustomer[]>({
     queryKey: ["/api/customers"],
   });
   const customers = rawCustomers ?? [];
   const [search, setSearch] = useState("");
 
-  const filtered = customers.filter((c: any) => {
+  const filtered = customers.filter((c: AdminCustomer) => {
     if (!search.trim()) return true;
     const q = search.toLowerCase();
     return (
@@ -57,7 +67,7 @@ const AdminCustomers = () => {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((c: any) => (
+              {filtered.map((c: AdminCustomer) => (
                 <tr key={c.id} className="border-b hover:bg-muted/30 transition-colors">
                   <td className="p-3">
                     <p className="font-medium">{c.name}</p>

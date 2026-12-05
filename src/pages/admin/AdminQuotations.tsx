@@ -11,6 +11,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { FileText, Loader2, IndianRupee, CalendarDays, Users } from "lucide-react";
+import type { Quotation } from "../../../shared/schema";
+
+type QuotationLineItem = { name: string; quantity?: number; lineTotal?: number };
 
 const STATUSES = ["requested", "draft", "sent", "approved", "accepted", "rejected", "expired", "cancelled"];
 
@@ -25,13 +28,13 @@ const AdminQuotations = () => {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [filter, setFilter] = useState("all");
-  const [selected, setSelected] = useState<any | null>(null);
+  const [selected, setSelected] = useState<Quotation | null>(null);
   const [status, setStatus] = useState("requested");
   const [discount, setDiscount] = useState("0");
   const [notes, setNotes] = useState("");
   const [validUntil, setValidUntil] = useState("");
 
-  const { data: quotations = [], isLoading } = useQuery<any[]>({ queryKey: ["/api/quotations"] });
+  const { data: quotations = [], isLoading } = useQuery<Quotation[]>({ queryKey: ["/api/quotations"] });
 
   const filtered = useMemo(
     () => filter === "all" ? quotations : quotations.filter(q => q.status === filter),
@@ -39,16 +42,16 @@ const AdminQuotations = () => {
   );
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }: { id: number; data: any }) => apiRequest("PATCH", `/api/quotations/${id}`, data),
+    mutationFn: ({ id, data }: { id: number; data: Record<string, unknown> }) => apiRequest("PATCH", `/api/quotations/${id}`, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/quotations"] });
       toast({ title: "Quotation updated" });
       setSelected(null);
     },
-    onError: (e: any) => toast({ title: "Update failed", description: e.message, variant: "destructive" }),
+    onError: (e: { message?: string }) => toast({ title: "Update failed", description: e.message, variant: "destructive" }),
   });
 
-  const openManage = (q: any) => {
+  const openManage = (q: Quotation) => {
     setSelected(q);
     setStatus(q.status);
     setDiscount(String(q.discount || 0));
@@ -143,7 +146,7 @@ const AdminQuotations = () => {
               <div>
                 <p className="text-xs text-muted-foreground mb-2">Line items</p>
                 <div className="space-y-1 max-h-48 overflow-y-auto">
-                  {(Array.isArray(selected.items) ? selected.items : []).map((item: any, i: number) => (
+                  {(Array.isArray(selected.items) ? (selected.items as QuotationLineItem[]) : []).map((item, i: number) => (
                     <div key={i} className="flex justify-between text-sm border-b py-1">
                       <span>{item.name} <span className="text-xs text-muted-foreground">× {item.quantity || 1}</span></span>
                       <span>₹{(item.lineTotal || 0).toLocaleString("en-IN")}</span>

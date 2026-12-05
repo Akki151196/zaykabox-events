@@ -2,16 +2,17 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CrudManager } from "@/components/admin/CrudManager";
+import type { Supplier, Ingredient, Staff } from "../../../shared/schema";
 
 const AdminOperations = () => {
-  const { data: suppliers = [] } = useQuery<any[]>({ queryKey: ["/api/suppliers"] });
-  const { data: ingredients = [] } = useQuery<any[]>({ queryKey: ["/api/ingredients"] });
-  const { data: staff = [] } = useQuery<any[]>({ queryKey: ["/api/staff"] });
+  const { data: suppliers = [] } = useQuery<Supplier[]>({ queryKey: ["/api/suppliers"] });
+  const { data: ingredients = [] } = useQuery<Ingredient[]>({ queryKey: ["/api/ingredients"] });
+  const { data: staff = [] } = useQuery<Staff[]>({ queryKey: ["/api/staff"] });
 
   const supplierOptions = useMemo(() => suppliers.map(s => ({ value: String(s.id), label: s.name })), [suppliers]);
   const ingredientOptions = useMemo(() => ingredients.map(i => ({ value: String(i.id), label: i.name })), [ingredients]);
   const staffOptions = useMemo(() => staff.map(s => ({ value: String(s.id), label: `${s.name} (${s.role})` })), [staff]);
-  const nameById = (rows: any[], id: any) => rows.find(r => String(r.id) === String(id))?.name || "—";
+  const nameById = (rows: { id: unknown; name?: string }[], id: unknown) => rows.find(r => String(r.id) === String(id))?.name || "—";
 
   return (
     <div>
@@ -50,9 +51,9 @@ const AdminOperations = () => {
             ]}
             columns={[
               { key: "name", label: "Ingredient" },
-              { key: "stockQuantity", label: "Stock", render: row => `${row.stockQuantity} ${row.unit}` },
-              { key: "reorderLevel", label: "Reorder At", render: row => `${row.reorderLevel} ${row.unit}` },
-              { key: "costPerUnit", label: "Cost/Unit", render: row => `₹${row.costPerUnit}` },
+              { key: "stockQuantity", label: "Stock", render: row => `${row.stockQuantity as number} ${row.unit as string}` },
+              { key: "reorderLevel", label: "Reorder At", render: row => `${row.reorderLevel as number} ${row.unit as string}` },
+              { key: "costPerUnit", label: "Cost/Unit", render: row => `₹${row.costPerUnit as number}` },
               { key: "supplierId", label: "Supplier", render: row => nameById(suppliers, row.supplierId) },
               { key: "active", label: "Active" },
             ]}
@@ -103,7 +104,7 @@ const AdminOperations = () => {
               { key: "ingredientId", label: "Ingredient", render: row => nameById(ingredients, row.ingredientId) },
               { key: "supplierId", label: "Supplier", render: row => nameById(suppliers, row.supplierId) },
               { key: "quantity", label: "Qty" },
-              { key: "total", label: "Total", render: row => `₹${(row.total || 0).toLocaleString("en-IN")}` },
+              { key: "total", label: "Total", render: row => `₹${((row.total as number) || 0).toLocaleString("en-IN")}` },
               { key: "status", label: "Status" },
               { key: "expectedDate", label: "Expected" },
             ]}
@@ -128,7 +129,7 @@ const AdminOperations = () => {
               { key: "name", label: "Name" },
               { key: "phone", label: "Phone" },
               { key: "role", label: "Role" },
-              { key: "dailyRate", label: "Daily Rate", render: row => `₹${row.dailyRate}` },
+              { key: "dailyRate", label: "Daily Rate", render: row => `₹${row.dailyRate as number}` },
               { key: "active", label: "Active" },
             ]}
           />
@@ -208,7 +209,7 @@ const AdminOperations = () => {
             columns={[
               { key: "orderId", label: "Order" },
               { key: "category", label: "Category" },
-              { key: "amount", label: "Amount", render: row => `₹${(row.amount || 0).toLocaleString("en-IN")}` },
+              { key: "amount", label: "Amount", render: row => `₹${((row.amount as number) || 0).toLocaleString("en-IN")}` },
               { key: "vendor", label: "Vendor" },
               { key: "status", label: "Status" },
               { key: "receiptUrl", label: "Receipt" },
@@ -239,7 +240,7 @@ const AdminOperations = () => {
               { key: "orderId", label: "Order" },
               { key: "priority", label: "Priority" },
               { key: "status", label: "Status" },
-              { key: "createdAt", label: "Created", render: row => row.createdAt ? new Date(row.createdAt).toLocaleDateString("en-IN") : "—" },
+              { key: "createdAt", label: "Created", render: row => row.createdAt ? new Date(row.createdAt as string).toLocaleDateString("en-IN") : "—" },
             ]}
           />
         </TabsContent>

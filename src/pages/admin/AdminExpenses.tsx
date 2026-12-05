@@ -84,7 +84,7 @@ const AdminExpenses = () => {
             endpoint="/api/expenses"
             fields={[
               ...(companies.length > 0
-                ? [{ name: "companyId", label: "Company", type: "select" as const, aliases: ["company"], options: companies.map((company: any) => ({ value: String(company.id), label: company.name })) }]
+                ? [{ name: "companyId", label: "Company", type: "select" as const, aliases: ["company"], options: companies.map((company: Company) => ({ value: String(company.id), label: company.name })) }]
                 : []),
               { name: "department", label: "Department", type: "select", required: true, options: deptOptions.map((dept) => ({ value: dept, label: dept })) },
               { name: "monthlyBudget", label: "Monthly Budget", type: "number", defaultValue: 0 },

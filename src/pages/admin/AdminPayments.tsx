@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Search, Download } from "lucide-react";
+import type { Payment } from "../../../shared/schema";
 
 const statusColors: Record<string, string> = {
   pending: "bg-yellow-100 text-yellow-800",
@@ -17,7 +18,7 @@ const statusColors: Record<string, string> = {
 
 const AdminPayments = () => {
   const queryClient = useQueryClient();
-  const { data: rawPayments, isLoading } = useQuery<any[]>({ queryKey: ["/api/payments"] });
+  const { data: rawPayments, isLoading } = useQuery<Payment[]>({ queryKey: ["/api/payments"] });
   const payments = rawPayments ?? [];
 
   const [search, setSearch] = useState("");
@@ -29,7 +30,7 @@ const AdminPayments = () => {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/payments"] }),
   });
 
-  const filteredPayments = payments.filter((p: any) => {
+  const filteredPayments = payments.filter((p: Payment) => {
     const matchesSearch = !search ||
       String(p.id).includes(search) ||
       String(p.orderId).includes(search) ||
@@ -38,8 +39,8 @@ const AdminPayments = () => {
     return matchesSearch && matchesStatus;
   });
 
-  const totalAmount = filteredPayments.reduce((s: number, p: any) => s + (p.amount || 0), 0);
-  const completedAmount = filteredPayments.filter((p: any) => p.status === "completed").reduce((s: number, p: any) => s + (p.amount || 0), 0);
+  const totalAmount = filteredPayments.reduce((s: number, p: Payment) => s + (p.amount || 0), 0);
+  const completedAmount = filteredPayments.filter((p: Payment) => p.status === "completed").reduce((s: number, p: Payment) => s + (p.amount || 0), 0);
 
   const handleExportCSV = useCallback(async () => {
     const headers: Record<string, string> = {};
@@ -130,7 +131,7 @@ const AdminPayments = () => {
               </tr>
             </thead>
             <tbody>
-              {filteredPayments.map((payment: any) => (
+              {filteredPayments.map((payment: Payment) => (
                 <tr key={payment.id} className="border-b border-border last:border-0" data-testid={`row-payment-${payment.id}`}>
                   <td className="p-4">#{payment.id}</td>
                   <td className="p-4">#{payment.orderId}</td>

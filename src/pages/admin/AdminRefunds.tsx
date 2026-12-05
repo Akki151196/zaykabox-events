@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { CrudManager } from "@/components/admin/CrudManager";
+import type { Refund } from "../../../shared/schema";
 import { Card, CardContent } from "@/components/ui/card";
 import { IndianRupee } from "lucide-react";
 
 const AdminRefunds = () => {
-  const { data: refunds = [] } = useQuery<any[]>({ queryKey: ["/api/refunds"] });
+  const { data: refunds = [] } = useQuery<Refund[]>({ queryKey: ["/api/refunds"] });
   const pending = refunds.filter(r => r.status === "requested").length;
   const completed = refunds.filter(r => r.status === "completed");
   const completedValue = completed.reduce((s, r) => s + (r.amount || 0), 0);
@@ -51,10 +52,10 @@ const AdminRefunds = () => {
         columns={[
           { key: "orderId", label: "Order" },
           { key: "customerPhone", label: "Customer" },
-          { key: "amount", label: "Amount", render: row => `₹${(row.amount || 0).toLocaleString("en-IN")}` },
+          { key: "amount", label: "Amount", render: row => `₹${((row.amount as number) || 0).toLocaleString("en-IN")}` },
           { key: "refundType", label: "Type" },
           { key: "status", label: "Status", render: row => (
-            <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${row.status === "completed" ? "bg-green-100 text-green-700" : row.status === "rejected" ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-700"}`}>{row.status}</span>
+            <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${row.status === "completed" ? "bg-green-100 text-green-700" : row.status === "rejected" ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-700"}`}>{row.status as string}</span>
           ) },
           { key: "providerRef", label: "Provider Ref" },
         ]}

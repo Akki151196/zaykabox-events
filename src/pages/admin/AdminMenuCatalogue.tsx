@@ -2,14 +2,15 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CrudManager } from "@/components/admin/CrudManager";
+import type { MenuCategory } from "../../../shared/schema";
 
 const AdminMenuCatalogue = () => {
-  const { data: categories = [] } = useQuery<any[]>({ queryKey: ["/api/menu-categories"] });
+  const { data: categories = [] } = useQuery<MenuCategory[]>({ queryKey: ["/api/menu-categories"] });
   const categoryOptions = useMemo(
-    () => categories.map((c: any) => ({ value: String(c.id), label: c.name })),
+    () => categories.map((c: MenuCategory) => ({ value: String(c.id), label: c.name })),
     [categories]
   );
-  const categoryName = (id: any) => categories.find((c: any) => String(c.id) === String(id))?.name || "—";
+  const categoryName = (id: unknown) => categories.find((c: MenuCategory) => String(c.id) === String(id))?.name || "—";
 
   return (
     <div>

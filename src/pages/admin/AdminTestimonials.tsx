@@ -17,6 +17,7 @@ import BulkImportDialog from "@/components/admin/BulkImportDialog";
 import { useBulkSelection } from "@/hooks/use-bulk-selection";
 import { downloadCsv } from "@/lib/csv";
 import { Plus, Trash2, Pencil, Eye, EyeOff, Star } from "lucide-react";
+import type { Testimonial } from "../../../shared/schema";
 
 const eventTypeOptions = ["Wedding", "Corporate", "Birthday", "Anniversary", "Other"];
 
@@ -31,21 +32,21 @@ const emptyForm = {
 
 const AdminTestimonials = () => {
   const queryClient = useQueryClient();
-  const { data: rawTestimonials, isLoading } = useQuery<any[]>({ queryKey: ["/api/testimonials"] });
+  const { data: rawTestimonials, isLoading } = useQuery<Testimonial[]>({ queryKey: ["/api/testimonials"] });
   const testimonials = rawTestimonials ?? [];
 
   const [open, setOpen] = useState(false);
-  const [editingItem, setEditingItem] = useState<any>(null);
+  const [editingItem, setEditingItem] = useState<Testimonial | null>(null);
   const [form, setForm] = useState({ ...emptyForm });
   const [filterType, setFilterType] = useState("all");
 
   const createMutation = useMutation({
-    mutationFn: (data: any) => apiRequest("POST", "/api/testimonials", data),
+    mutationFn: (data: Record<string, unknown>) => apiRequest("POST", "/api/testimonials", data),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["/api/testimonials"] }); resetForm(); },
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, ...data }: any) => apiRequest("PATCH", `/api/testimonials/${id}`, data),
+    mutationFn: ({ id, ...data }: { id: number; [k: string]: unknown }) => apiRequest("PATCH", `/api/testimonials/${id}`, data),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["/api/testimonials"] }); resetForm(); },
   });
 
@@ -62,7 +63,7 @@ const AdminTestimonials = () => {
 
   const resetForm = () => { setOpen(false); setEditingItem(null); setForm({ ...emptyForm }); };
 
-  const handleEdit = (item: any) => {
+  const handleEdit = (item: Testimonial) => {
     setEditingItem(item);
     setForm({
       clientName: item.clientName,
@@ -85,7 +86,7 @@ const AdminTestimonials = () => {
     }
   };
 
-  const filteredItems = testimonials.filter((t: any) => {
+  const filteredItems = testimonials.filter((t: Testimonial) => {
     if (filterType === "all") return true;
     if (filterType === "active") return t.active;
     if (filterType === "hidden") return !t.active;
@@ -131,7 +132,7 @@ const AdminTestimonials = () => {
               { name: "videoUrl", label: "Video URL" },
               { name: "active", label: "Active", type: "switch", defaultValue: true },
             ]}
-            existingNames={testimonials.map((item: any) => item.clientName)}
+            existingNames={testimonials.map((item: Testimonial) => item.clientName)}
             nameKey="clientName"
             onImported={() => queryClient.invalidateQueries({ queryKey: ["/api/testimonials"] })}
           />
@@ -229,7 +230,7 @@ const AdminTestimonials = () => {
         onExport={() =>
           downloadCsv(
             "testimonials",
-            filteredItems.map((t: any) => ({
+            filteredItems.map((t: Testimonial) => ({
               id: t.id,
               clientName: t.clientName,
               eventType: t.eventType,
@@ -242,7 +243,7 @@ const AdminTestimonials = () => {
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {filteredItems.map((t: any) => (
+        {filteredItems.map((t: Testimonial) => (
           <div key={t.id} className={`bg-background rounded-2xl border border-border overflow-hidden ${!t.active ? "opacity-60" : ""}`} data-testid={`card-testimonial-${t.id}`}>
             <div className="p-6">
               <div className="flex items-start justify-between mb-3 gap-2">

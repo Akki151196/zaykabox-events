@@ -18,6 +18,7 @@ import BulkActionBar from "@/components/admin/BulkActionBar";
 import BulkImportDialog, { type BulkImportField } from "@/components/admin/BulkImportDialog";
 import { useBulkSelection } from "@/hooks/use-bulk-selection";
 import { downloadCsv } from "@/lib/csv";
+import type { Package, City } from "../../../shared/schema";
 
 const serviceTypeOptions = [
   { value: "zayka-box", label: "ZaykaBox" },
@@ -44,6 +45,8 @@ const emptyForm = {
   piecesInBox: null as number | null,
 };
 
+type PackageFormValues = typeof emptyForm & { active?: boolean };
+
 const getTierBadgeClass = (tier: string) => {
   switch (tier) {
     case "gold": return "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-300 dark:border-amber-600";
@@ -54,25 +57,25 @@ const getTierBadgeClass = (tier: string) => {
 
 const AdminPackages = () => {
   const queryClient = useQueryClient();
-  const { data: rawPkgs, isLoading } = useQuery<any[]>({ queryKey: ["/api/packages"] });
-  const { data: rawCities } = useQuery<any[]>({ queryKey: ["/api/cities"] });
+  const { data: rawPkgs, isLoading } = useQuery<Package[]>({ queryKey: ["/api/packages"] });
+  const { data: rawCities } = useQuery<City[]>({ queryKey: ["/api/cities"] });
   const pkgs = rawPkgs ?? [];
   const cities = rawCities ?? [];
 
   const [open, setOpen] = useState(false);
-  const [editingPkg, setEditingPkg] = useState<any>(null);
+  const [editingPkg, setEditingPkg] = useState<Package | null>(null);
   const [form, setForm] = useState({ ...emptyForm });
   const [newItem, setNewItem] = useState({ name: "", category: "Starters", isVeg: true, piecesInBox: null as number | null });
   const [newAddOn, setNewAddOn] = useState({ name: "", price: 0 });
   const [filterType, setFilterType] = useState("all");
 
   const createMutation = useMutation({
-    mutationFn: (data: any) => apiRequest("POST", "/api/packages", data),
+    mutationFn: (data: PackageFormValues) => apiRequest("POST", "/api/packages", data),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["/api/packages"] }); resetForm(); },
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, ...data }: any) => apiRequest("PATCH", `/api/packages/${id}`, data),
+    mutationFn: ({ id, ...data }: { id: number } & PackageFormValues) => apiRequest("PATCH", `/api/packages/${id}`, data),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["/api/packages"] }); resetForm(); },
   });
 
@@ -89,7 +92,7 @@ const AdminPackages = () => {
 
   const resetForm = () => { setOpen(false); setEditingPkg(null); setForm({ ...emptyForm }); };
 
-  const handleEdit = (pkg: any) => {
+  const handleEdit = (pkg: Package) => {
     setEditingPkg(pkg);
     setForm({
       name: pkg.name,
@@ -101,7 +104,7 @@ const AdminPackages = () => {
       maxGuests: pkg.maxGuests,
       isVeg: pkg.isVeg,
       occasion: pkg.occasion || [],
-      menuItems: (pkg.menuItems as any[]) || [],
+      menuItems: (pkg.menuItems as MenuItemForm[]) || [],
       serviceFee: pkg.serviceFee,
       deliveryFee: pkg.deliveryFee,
       cityId: pkg.cityId,
@@ -114,7 +117,7 @@ const AdminPackages = () => {
     setOpen(true);
   };
 
-  const handleDuplicate = (pkg: any) => {
+  const handleDuplicate = (pkg: Package) => {
     setEditingPkg(null);
     setForm({
       name: `${pkg.name} (Copy)`,
@@ -126,7 +129,7 @@ const AdminPackages = () => {
       maxGuests: pkg.maxGuests,
       isVeg: pkg.isVeg,
       occasion: pkg.occasion || [],
-      menuItems: (pkg.menuItems as any[]) || [],
+      menuItems: (pkg.menuItems as MenuItemForm[]) || [],
       serviceFee: pkg.serviceFee,
       deliveryFee: pkg.deliveryFee,
       cityId: pkg.cityId,
@@ -177,7 +180,7 @@ const AdminPackages = () => {
     }));
   };
 
-  const filteredPkgs = pkgs.filter((pkg: any) => {
+  const filteredPkgs = pkgs.filter((pkg: Package) => {
     if (filterType === "all") return true;
     if (filterType === "veg") return pkg.isVeg;
     if (filterType === "nonveg") return !pkg.isVeg;
@@ -215,7 +218,7 @@ const AdminPackages = () => {
     { name: "image", label: "Image URL" },
     { name: "active", label: "Active", type: "switch", defaultValue: true },
     ...(cities.length > 0
-      ? [{ name: "cityId", label: "City", type: "select" as const, options: cities.map((c: any) => ({ value: String(c.id), label: c.name })) }]
+      ? [{ name: "cityId", label: "City", type: "select" as const, options: cities.map((c: City) => ({ value: String(c.id), label: c.name })) }]
       : []),
   ];
 
@@ -231,7 +234,7 @@ const AdminPackages = () => {
             noun="package"
             endpoint="/api/packages"
             fields={packageImportFields}
-            existingNames={pkgs.map((pkg: any) => pkg.name)}
+            existingNames={pkgs.map((pkg: Package) => pkg.name)}
             onImported={() => queryClient.invalidateQueries({ queryKey: ["/api/packages"] })}
           />
           <Dialog open={open} onOpenChange={(v) => { if (!v) resetForm(); setOpen(v); }}>
@@ -279,7 +282,7 @@ const AdminPackages = () => {
                   <Select value={form.cityId?.toString() || ""} onValueChange={v => setForm(f => ({ ...f, cityId: parseInt(v) }))}>
                     <SelectTrigger data-testid="select-city"><SelectValue placeholder="Select city" /></SelectTrigger>
                     <SelectContent>
-                      {cities.map((c: any) => <SelectItem key={c.id} value={c.id.toString()}>{c.name}</SelectItem>)}
+                      {cities.map((c: City) => <SelectItem key={c.id} value={c.id.toString()}>{c.name}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
@@ -476,7 +479,7 @@ const AdminPackages = () => {
         onExport={() =>
           downloadCsv(
             "packages",
-            filteredPkgs.map((p: any) => ({
+            filteredPkgs.map((p: Package) => ({
               id: p.id,
               name: p.name,
               serviceType: p.serviceType,
@@ -492,7 +495,7 @@ const AdminPackages = () => {
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {filteredPkgs.map((pkg: any) => (
+        {filteredPkgs.map((pkg: Package) => (
           <div key={pkg.id} className={`bg-background rounded-2xl border border-border overflow-hidden ${!pkg.active ? "opacity-60" : ""}`} data-testid={`card-package-${pkg.id}`}>
             {pkg.image && (
               <div className="h-40 w-full overflow-hidden">
@@ -551,9 +554,9 @@ const AdminPackages = () => {
                 )}
               </div>
               <div className="mt-3 text-xs text-muted-foreground">
-                {(pkg.menuItems as any[])?.length || 0} menu items
-                {((pkg.addOns as any[])?.length || 0) > 0 && (
-                  <span data-testid={`text-addons-count-${pkg.id}`}> &middot; {(pkg.addOns as any[]).length} add-on{(pkg.addOns as any[]).length !== 1 ? "s" : ""}</span>
+                {(pkg.menuItems as MenuItemForm[])?.length || 0} menu items
+                {((pkg.addOns as AddOnForm[])?.length || 0) > 0 && (
+                  <span data-testid={`text-addons-count-${pkg.id}`}> &middot; {(pkg.addOns as AddOnForm[]).length} add-on{(pkg.addOns as AddOnForm[]).length !== 1 ? "s" : ""}</span>
                 )}
               </div>
             </div>

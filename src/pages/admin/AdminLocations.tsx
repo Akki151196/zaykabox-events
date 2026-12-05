@@ -7,24 +7,25 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Plus, Trash2, Pencil } from "lucide-react";
+import type { City } from "../../../shared/schema";
 
 const AdminLocations = () => {
   const queryClient = useQueryClient();
-  const { data: rawCities, isLoading } = useQuery<any[]>({ queryKey: ["/api/cities"] });
+  const { data: rawCities, isLoading } = useQuery<City[]>({ queryKey: ["/api/cities"] });
   const cities = rawCities ?? [];
 
   const [open, setOpen] = useState(false);
-  const [editingCity, setEditingCity] = useState<any>(null);
+  const [editingCity, setEditingCity] = useState<City | null>(null);
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
 
   const createMutation = useMutation({
-    mutationFn: (data: any) => apiRequest("POST", "/api/cities", data),
+    mutationFn: (data: Record<string, unknown>) => apiRequest("POST", "/api/cities", data),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["/api/cities"] }); resetForm(); },
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, ...data }: any) => apiRequest("PATCH", `/api/cities/${id}`, data),
+    mutationFn: ({ id, ...data }: { id: number; [k: string]: unknown }) => apiRequest("PATCH", `/api/cities/${id}`, data),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["/api/cities"] }); resetForm(); },
   });
 
@@ -35,7 +36,7 @@ const AdminLocations = () => {
 
   const resetForm = () => { setOpen(false); setEditingCity(null); setName(""); setSlug(""); };
 
-  const handleEdit = (city: any) => {
+  const handleEdit = (city: City) => {
     setEditingCity(city);
     setName(city.name);
     setSlug(city.slug);
@@ -83,7 +84,7 @@ const AdminLocations = () => {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {cities.map((city: any) => (
+        {cities.map((city: City) => (
           <div key={city.id} className="bg-background rounded-2xl border border-border p-6 flex items-center justify-between" data-testid={`card-city-${city.id}`}>
             <div>
               <p className="font-semibold text-lg">{city.name}</p>

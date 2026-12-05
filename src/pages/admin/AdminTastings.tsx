@@ -14,6 +14,9 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { ChefHat, CreditCard, IndianRupee, Star, CalendarDays, Loader2, UtensilsCrossed } from "lucide-react";
+import type { Tasting } from "../../../shared/schema";
+
+type TastingDish = { id: number; name: string };
 
 const STATUSES = ["requested", "confirmed", "preparing", "ready", "completed", "feedback_received", "credited", "cancelled"];
 
@@ -28,12 +31,12 @@ const AdminTastings = () => {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [filter, setFilter] = useState("all");
-  const [selected, setSelected] = useState<any | null>(null);
+  const [selected, setSelected] = useState<Tasting | null>(null);
   const [bookingTotal, setBookingTotal] = useState("");
   const [bookingConfirmed, setBookingConfirmed] = useState(true);
   const [advancePaid, setAdvancePaid] = useState(true);
 
-  const { data: tastings = [], isLoading } = useQuery<any[]>({ queryKey: ["/api/tastings"] });
+  const { data: tastings = [], isLoading } = useQuery<Tasting[]>({ queryKey: ["/api/tastings"] });
 
   const filtered = useMemo(
     () => filter === "all" ? tastings : tastings.filter(t => t.status === filter),
@@ -46,9 +49,9 @@ const AdminTastings = () => {
   };
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }: { id: number; data: any }) => apiRequest("PATCH", `/api/tastings/${id}`, data),
+    mutationFn: ({ id, data }: { id: number; data: Record<string, unknown> }) => apiRequest("PATCH", `/api/tastings/${id}`, data),
     onSuccess: () => { invalidate(); toast({ title: "Tasting updated" }); },
-    onError: (e: any) => toast({ title: "Update failed", description: e.message, variant: "destructive" }),
+    onError: (e: { message?: string }) => toast({ title: "Update failed", description: e.message, variant: "destructive" }),
   });
 
   const creditMutation = useMutation({
@@ -62,7 +65,7 @@ const AdminTastings = () => {
       toast({ title: "Tasting credit approved", description: "Credit is now available to the customer." });
       setSelected(null);
     },
-    onError: (e: any) => toast({ title: "Credit not approved", description: e.message, variant: "destructive" }),
+    onError: (e: { message?: string }) => toast({ title: "Credit not approved", description: e.message, variant: "destructive" }),
   });
 
   const totalFees = tastings.filter(t => t.paymentStatus === "paid").reduce((s, t) => s + (t.tastingFee || 0), 0);
@@ -127,7 +130,7 @@ const AdminTastings = () => {
                     <p className="text-xs text-muted-foreground flex items-center gap-1"><CalendarDays className="h-3 w-3" />{t.tastingDate}</p>
                   </td>
                   <td className="px-4 py-3 text-xs text-muted-foreground">
-                    {(Array.isArray(t.selectedDishes) ? t.selectedDishes : []).slice(0, 3).map((d: any) => d.name).join(", ") || "—"}
+                    {(Array.isArray(t.selectedDishes) ? (t.selectedDishes as TastingDish[]) : []).slice(0, 3).map((d) => d.name).join(", ") || "—"}
                   </td>
                   <td className="px-4 py-3">
                     <p>₹{t.tastingFee}</p>
@@ -160,7 +163,7 @@ const AdminTastings = () => {
               <div>
                 <p className="text-xs text-muted-foreground mb-1">Selected dishes</p>
                 <div className="flex flex-wrap gap-2">
-                  {(Array.isArray(selected.selectedDishes) ? selected.selectedDishes : []).map((d: any) => (
+                  {(Array.isArray(selected.selectedDishes) ? (selected.selectedDishes as TastingDish[]) : []).map((d) => (
                     <Badge key={d.id} variant="outline">{d.name}</Badge>
                   ))}
                 </div>

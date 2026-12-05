@@ -89,27 +89,27 @@ const AdminUsers = () => {
   };
 
   const createMutation = useMutation({
-    mutationFn: (data: any) => apiRequest("POST", "/api/admin/users", data),
+    mutationFn: (data: Record<string, unknown>) => apiRequest("POST", "/api/admin/users", data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/users"] });
       toast({ title: "User created successfully" });
       setDialogOpen(false);
       resetForm();
     },
-    onError: (err: any) => {
+    onError: (err: { message?: string }) => {
       toast({ title: "Error", description: err.message, variant: "destructive" });
     },
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, ...data }: any) => apiRequest("PATCH", `/api/admin/users/${id}`, data),
+    mutationFn: ({ id, ...data }: { id: string; [k: string]: unknown }) => apiRequest("PATCH", `/api/admin/users/${id}`, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/users"] });
       toast({ title: "User updated successfully" });
       setDialogOpen(false);
       resetForm();
     },
-    onError: (err: any) => {
+    onError: (err: { message?: string }) => {
       toast({ title: "Error", description: err.message, variant: "destructive" });
     },
   });
@@ -121,7 +121,7 @@ const AdminUsers = () => {
       toast({ title: "User deleted" });
       setDeleteConfirm(null);
     },
-    onError: (err: any) => {
+    onError: (err: { message?: string }) => {
       toast({ title: "Error", description: err.message, variant: "destructive" });
     },
   });
@@ -130,7 +130,7 @@ const AdminUsers = () => {
     e.preventDefault();
     const isAdminAccount = form.role === "admin";
     if (editingUser) {
-      const payload: any = {
+      const payload: Record<string, unknown> = {
         id: editingUser.id,
         email: form.email || null,
         firstName: form.firstName || null,
