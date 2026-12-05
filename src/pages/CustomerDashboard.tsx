@@ -19,6 +19,34 @@ import {
   Truck, Store, Clock, AlertTriangle, ArrowRight, Tag, RefreshCw,
 } from "lucide-react";
 
+type Address = { id: number; label?: string; line1?: string; line2?: string; city?: string; pincode?: string; isDefault?: boolean };
+type OrderItem = { id?: number; name?: string; category?: string };
+type Order = { id: number; occasion?: string; eventDate?: string; guestCount?: number; totalAmount?: number; status?: string; trackingStatus?: string; packageMenuItems?: OrderItem[]; customMenuItems?: (string | OrderItem)[]; selectedAddOns?: (string | OrderItem)[] };
+type Tasting = { id: number; eventType?: string; status?: string; tastingDate?: string; guestCount?: number; deliveryMode?: string; address?: string; selectedDishes?: { id?: number; name?: string }[]; tastingFee?: number; paymentStatus?: string; rating?: number };
+type QuotationItem = { id?: number; name?: string };
+type Quotation = { id: number; occasion?: string; guestCount?: number; eventDate?: string; validUntil?: string; total?: number; status?: string; items?: QuotationItem[]; advanceAmount?: number; discount?: number };
+type Credit = { id: number; amount?: number; status?: string; expiresAt?: string; usedOrderId?: number };
+type Refund = { id: number; amount?: number; refundType?: string; status?: string; reason?: string; providerRef?: string };
+type Review = { id: number; rating?: number; comment?: string; status?: string; createdAt?: string; orderId?: number };
+type DishReview = { id: number; dishName?: string; rating?: number; status?: string; createdAt?: string; orderId?: number };
+type Notification = { id: number; title?: string; message?: string; isRead?: boolean; createdAt?: string; channel?: string };
+type Ticket = { id: number; subject?: string; message?: string; status?: string; createdAt?: string; priority?: string };
+type Coupon = { id: number; code?: string; description?: string; discountType?: string; discountValue?: number };
+type CustomerOverview = {
+  addresses?: Address[];
+  orders?: Order[];
+  tastings?: Tasting[];
+  quotations?: Quotation[];
+  credits?: Credit[];
+  refunds?: Refund[];
+  reviews?: Review[];
+  dishReviews?: DishReview[];
+  notifications?: Notification[];
+  tickets?: Ticket[];
+  supportTickets?: Ticket[];
+  coupons?: Coupon[];
+};
+
 const statusColor = (status: string) => {
   const map: Record<string, string> = {
     pending: "bg-yellow-100 text-yellow-800",
@@ -52,7 +80,7 @@ const fmtDate = (d: string) => {
 
 const emptyAddress = { label: "Home", line1: "", line2: "", city: "Mumbai", pincode: "", isDefault: false };
 
-const orderDishes = (order: any): { name: string; category?: string }[] => {
+const orderDishes = (order: Order): { name: string; category?: string }[] => {
   const raw = [
     ...(Array.isArray(order?.packageMenuItems) ? order.packageMenuItems : []),
     ...(Array.isArray(order?.customMenuItems) ? order.customMenuItems : []),
@@ -73,21 +101,21 @@ const CustomerDashboard = () => {
   const { customer, isAuthenticated, setShowLoginModal, setRedirectAfterLogin } = useCustomerAuth();
   const { toast } = useToast();
 
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<CustomerOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [tab, setTab] = useState("overview");
 
   const [addressDialog, setAddressDialog] = useState(false);
-  const [editingAddress, setEditingAddress] = useState<any>(null);
-  const [addressForm, setAddressForm] = useState<any>(emptyAddress);
+  const [editingAddress, setEditingAddress] = useState<Address | null>(null);
+  const [addressForm, setAddressForm] = useState<Address>(emptyAddress as Address);
   const [savingAddress, setSavingAddress] = useState(false);
 
   const [reviewDialog, setReviewDialog] = useState(false);
   const [reviewForm, setReviewForm] = useState({ rating: 5, foodRating: 5, serviceRating: 5, comment: "", orderId: "" });
   const [savingReview, setSavingReview] = useState(false);
 
-  const [dishOrder, setDishOrder] = useState<any>(null);
+  const [dishOrder, setDishOrder] = useState<Order | null>(null);
   const [dishRatings, setDishRatings] = useState<Record<string, { rating: number; comment: string }>>({});
   const [savingDishes, setSavingDishes] = useState(false);
 
@@ -102,7 +130,7 @@ const CustomerDashboard = () => {
     setError("");
     try {
       setData(await customerRequest("GET", "/api/public/me/overview"));
-    } catch (e: any) {
+    } catch (e: { message?: string }) {
       setError(e.message || "Could not load your account");
     } finally {
       if (!silent) setLoading(false);
@@ -138,12 +166,12 @@ const CustomerDashboard = () => {
       orders: (data.orders || []).length,
       tastings: (data.tastings || []).length,
       quotations: (data.quotations || []).length,
-      credit: (data.credits || []).filter((c: any) => c.status === "active").reduce((s: number, c: any) => s + Number(c.amount || 0), 0),
-      unread: (data.notifications || []).filter((n: any) => !n.isRead).length,
+      credit: (data.credits || []).filter((c: Credit) => c.status === "active").reduce((s: number, c: Credit) => s + Number(c.amount || 0), 0),
+      unread: (data.notifications || []).filter((n: Notification) => !n.isRead).length,
     };
   }, [data]);
 
-  const openAddress = (address?: any) => {
+  const openAddress = (address?: Address) => {
     setEditingAddress(address || null);
     setAddressForm(address ? {
       label: address.label || "Home", line1: address.line1 || "", line2: address.line2 || "",
@@ -164,56 +192,56 @@ const CustomerDashboard = () => {
       toast({ title: editingAddress ? "Address updated" : "Address added" });
       setAddressDialog(false);
       await load();
-    } catch (e: any) {
+    } catch (e: { message?: string }) {
       toast({ title: "Could not save address", description: e.message, variant: "destructive" });
     } finally {
       setSavingAddress(false);
     }
   };
 
-  const deleteAddress = async (address: any) => {
+  const deleteAddress = async (address: Address) => {
     if (!confirm("Delete this address?")) return;
     try {
       await customerRequest("DELETE", `/api/public/me/addresses/${address.id}`);
       toast({ title: "Address deleted" });
       await load();
-    } catch (e: any) {
+    } catch (e: { message?: string }) {
       toast({ title: "Could not delete address", description: e.message, variant: "destructive" });
     }
   };
 
-  const payTasting = async (tasting: any) => {
+  const payTasting = async (tasting: Tasting) => {
     setBusyId(`tasting-${tasting.id}`);
     try {
       await customerRequest("POST", `/api/public/tastings/${tasting.id}/mock-pay`);
       toast({ title: "Tasting payment received" });
       await load();
-    } catch (e: any) {
+    } catch (e: { message?: string }) {
       toast({ title: "Payment failed", description: e.message, variant: "destructive" });
     } finally {
       setBusyId(null);
     }
   };
 
-  const acceptQuotation = async (q: any) => {
+  const acceptQuotation = async (q: Quotation) => {
     setBusyId(`quote-${q.id}`);
     try {
       await customerRequest("POST", `/api/public/quotations/${q.id}/accept`);
       toast({ title: "Quotation accepted", description: "Our team will contact you to confirm the booking." });
       await load();
-    } catch (e: any) {
+    } catch (e: { message?: string }) {
       toast({ title: "Could not accept quotation", description: e.message, variant: "destructive" });
     } finally {
       setBusyId(null);
     }
   };
 
-  const markRead = async (n: any) => {
+  const markRead = async (n: Notification) => {
     if (n.isRead) return;
     try {
       await customerRequest("PATCH", `/api/public/me/notifications/${n.id}/read`);
-      setData((prev: any) => ({ ...prev, notifications: (prev.notifications || []).map((x: any) => x.id === n.id ? { ...x, isRead: true } : x) }));
-    } catch (e: any) {
+      setData((prev) => prev ? ({ ...prev, notifications: (prev.notifications || []).map((x: Notification) => x.id === n.id ? { ...x, isRead: true } : x) }) : prev);
+    } catch (e: { message?: string }) {
       toast({ title: "Could not update notification", description: e.message, variant: "destructive" });
     }
   };
@@ -229,14 +257,14 @@ const CustomerDashboard = () => {
       setReviewDialog(false);
       setReviewForm({ rating: 5, foodRating: 5, serviceRating: 5, comment: "", orderId: "" });
       await load();
-    } catch (e: any) {
+    } catch (e: { message?: string }) {
       toast({ title: "Could not submit review", description: e.message, variant: "destructive" });
     } finally {
       setSavingReview(false);
     }
   };
 
-  const openDishReview = (order: any) => {
+  const openDishReview = (order: Order) => {
     const next: Record<string, { rating: number; comment: string }> = {};
     for (const dish of orderDishes(order)) next[dish.name] = { rating: 5, comment: "" };
     setDishRatings(next);
@@ -245,9 +273,9 @@ const CustomerDashboard = () => {
 
   const submitDishReviews = async () => {
     if (!dishOrder) return;
-    const existing = (data?.dishReviews || []).filter((r: any) => r.orderId === dishOrder.id);
+    const existing = (data?.dishReviews || []).filter((r: DishReview) => r.orderId === dishOrder.id);
     const pending = orderDishes(dishOrder).filter(
-      (d) => !existing.some((r: any) => r.dishName === d.name)
+      (d) => !existing.some((r) => r.dishName === d.name)
     );
     if (pending.length === 0) {
       setDishOrder(null);
@@ -269,7 +297,7 @@ const CustomerDashboard = () => {
       toast({ title: "Dish reviews submitted", description: "They will appear once approved by our team." });
       setDishOrder(null);
       await load();
-    } catch (e: any) {
+    } catch (e: { message?: string }) {
       toast({ title: "Could not submit dish reviews", description: e.message, variant: "destructive" });
     } finally {
       setSavingDishes(false);
@@ -288,7 +316,7 @@ const CustomerDashboard = () => {
       setTicketDialog(false);
       setTicketForm({ subject: "", message: "", priority: "normal" });
       await load();
-    } catch (e: any) {
+    } catch (e: { message?: string }) {
       toast({ title: "Could not create ticket", description: e.message, variant: "destructive" });
     } finally {
       setSavingTicket(false);
@@ -312,7 +340,7 @@ const CustomerDashboard = () => {
   const addresses = data.addresses || [];
   const orders = data.orders || [];
   const activeOrders = orders.filter(
-    (o: any) => !["delivered", "completed", "cancelled"].includes(o.status) && o.trackingStatus !== "delivered"
+    (o) => !["delivered", "completed", "cancelled"].includes(o.status) && o.trackingStatus !== "delivered"
   );
   const tastings = data.tastings || [];
   const quotations = data.quotations || [];
@@ -376,7 +404,7 @@ const CustomerDashboard = () => {
               <Card className="border-primary/30">
                 <CardHeader><CardTitle className="text-lg flex items-center gap-2"><Truck className="h-4 w-4" /> Live order status</CardTitle></CardHeader>
                 <CardContent className="space-y-4">
-                  {activeOrders.slice(0, 2).map((o: any) => (
+                  {activeOrders.slice(0, 2).map((o) => (
                     <div key={o.id}>
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-sm font-medium">Order #{o.id} · {fmtDate(o.eventDate)}</span>
@@ -397,7 +425,7 @@ const CustomerDashboard = () => {
                 <CardContent className="space-y-2">
                   {coupons.length === 0 ? (
                     <p className="text-sm text-muted-foreground">No active offers right now.</p>
-                  ) : coupons.slice(0, 4).map((c: any) => (
+                  ) : coupons.slice(0, 4).map((c) => (
                     <div key={c.id} className="flex items-center justify-between gap-2 rounded-lg border p-2.5">
                       <div>
                         <p className="font-mono font-semibold text-sm">{c.code}</p>
@@ -415,13 +443,13 @@ const CustomerDashboard = () => {
                     <p className="text-muted-foreground">Nothing scheduled yet. Build a menu or book a tasting to get started.</p>
                   ) : (
                     <>
-                      {orders.slice(0, 2).map((o: any) => (
+                      {orders.slice(0, 2).map((o) => (
                         <div key={o.id} className="flex items-center justify-between gap-2">
                           <span className="truncate">Order #{o.id} · {fmtDate(o.eventDate)}</span>
                           <Badge className={statusColor(o.status)}>{o.status}</Badge>
                         </div>
                       ))}
-                      {tastings.slice(0, 2).map((t: any) => (
+                      {tastings.slice(0, 2).map((t) => (
                         <div key={t.id} className="flex items-center justify-between gap-2">
                           <span className="truncate">Tasting · {fmtDate(t.tastingDate)}</span>
                           <Badge className={statusColor(t.status)}>{String(t.status).replace("_", " ")}</Badge>
@@ -443,7 +471,7 @@ const CustomerDashboard = () => {
               <h2 className="font-display font-bold text-xl mb-3 flex items-center gap-2"><ShoppingBag className="h-5 w-5" /> Orders</h2>
               {orders.length === 0 ? <Empty text="No orders yet." /> : (
                 <div className="space-y-2">
-                  {orders.map((o: any) => (
+                  {orders.map((o) => (
                     <Card key={o.id}><CardContent className="p-4">
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <div>
@@ -480,7 +508,7 @@ const CustomerDashboard = () => {
               </div>
               {tastings.length === 0 ? <Empty text="No tasting bookings yet." /> : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {tastings.map((t: any) => (
+                  {tastings.map((t) => (
                     <Card key={t.id}><CardContent className="p-4 space-y-2">
                       <div className="flex items-center justify-between">
                         <p className="font-medium capitalize">{t.eventType} tasting</p>
@@ -492,7 +520,7 @@ const CustomerDashboard = () => {
                         {t.deliveryMode === "delivery" ? t.address : "Pickup"}
                       </p>
                       <div className="flex flex-wrap gap-1">
-                        {(t.selectedDishes || []).map((d: any) => <Badge key={d.id} variant="outline" className="text-xs">{d.name}</Badge>)}
+                        {(t.selectedDishes || []).map((d) => <Badge key={d.id} variant="outline" className="text-xs">{d.name}</Badge>)}
                       </div>
                       <div className="flex items-center justify-between border-t pt-2">
                         <span className="text-sm">{inr(t.tastingFee)} · {t.paymentStatus}</span>
@@ -515,7 +543,7 @@ const CustomerDashboard = () => {
               <h2 className="font-display font-bold text-xl mb-3 flex items-center gap-2"><FileText className="h-5 w-5" /> Quotations</h2>
               {quotations.length === 0 ? <Empty text="No quotation requests yet." /> : (
                 <div className="space-y-2">
-                  {quotations.map((q: any) => (
+                  {quotations.map((q) => (
                     <Card key={q.id}><CardContent className="p-4 space-y-2">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
@@ -528,7 +556,7 @@ const CustomerDashboard = () => {
                         </div>
                       </div>
                       <div className="flex flex-wrap gap-1">
-                        {(q.items || []).slice(0, 6).map((it: any) => <Badge key={it.id} variant="outline" className="text-xs">{it.name}</Badge>)}
+                        {(q.items || []).slice(0, 6).map((it) => <Badge key={it.id} variant="outline" className="text-xs">{it.name}</Badge>)}
                         {(q.items || []).length > 6 && <Badge variant="outline" className="text-xs">+{(q.items || []).length - 6}</Badge>}
                       </div>
                       <div className="flex items-center justify-between border-t pt-2 text-sm">
@@ -553,7 +581,7 @@ const CustomerDashboard = () => {
               <h2 className="font-display font-bold text-xl mb-3 flex items-center gap-2"><Wallet className="h-5 w-5" /> Tasting credits</h2>
               {credits.length === 0 ? <Empty text="No tasting credits yet. Credits activate after a confirmed booking and verified advance payment." /> : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {credits.map((c: any) => (
+                  {credits.map((c) => (
                     <Card key={c.id}><CardContent className="p-4 flex items-center justify-between gap-3">
                       <div>
                         <p className="text-lg font-bold">{inr(c.amount)}</p>
@@ -569,7 +597,7 @@ const CustomerDashboard = () => {
               <h2 className="font-display font-bold text-xl mb-3 flex items-center gap-2"><RefreshCw className="h-5 w-5" /> Refunds</h2>
               {refunds.length === 0 ? <Empty text="No refunds." /> : (
                 <div className="space-y-2">
-                  {refunds.map((r: any) => (
+                  {refunds.map((r) => (
                     <Card key={r.id}><CardContent className="p-4 flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <p className="font-medium">{inr(r.amount)} · <span className="capitalize">{r.refundType}</span></p>
@@ -591,7 +619,7 @@ const CustomerDashboard = () => {
             </div>
             {addresses.length === 0 ? <Empty text="No saved addresses yet." /> : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {addresses.map((a: any) => (
+                {addresses.map((a) => (
                   <Card key={a.id}><CardContent className="p-4">
                     <div className="flex items-start justify-between gap-2">
                       <div>
@@ -617,7 +645,7 @@ const CustomerDashboard = () => {
             </div>
             {reviews.length === 0 ? <Empty text="You have not written any reviews yet." /> : (
               <div className="space-y-2">
-                {reviews.map((r: any) => (
+                {reviews.map((r) => (
                   <Card key={r.id}><CardContent className="p-4">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1">{[1, 2, 3, 4, 5].map(n => <Star key={n} className={`h-4 w-4 ${n <= r.rating ? "fill-primary text-primary" : "text-muted-foreground"}`} />)}</div>
@@ -636,7 +664,7 @@ const CustomerDashboard = () => {
                 <Empty text="No dish reviews yet. Rate the dishes from a delivered order." />
               ) : (
                 <div className="space-y-2">
-                  {dishReviews.map((r: any) => (
+                  {dishReviews.map((r) => (
                     <Card key={`dish-${r.id}`}><CardContent className="p-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
@@ -655,7 +683,7 @@ const CustomerDashboard = () => {
           </TabsContent>
 
           <TabsContent value="notifications" className="space-y-2">
-            {notifications.length === 0 ? <Empty text="No notifications." /> : notifications.map((n: any) => (
+            {notifications.length === 0 ? <Empty text="No notifications." /> : notifications.map((n) => (
               <Card key={n.id} className={n.isRead ? "" : "border-primary/40 bg-primary/5"}>
                 <CardContent className="p-4 flex items-start justify-between gap-3">
                   <div>
@@ -676,7 +704,7 @@ const CustomerDashboard = () => {
             </div>
             {tickets.length === 0 ? <Empty text="No support tickets. Need help? Raise one above." /> : (
               <div className="space-y-2">
-                {tickets.map((t: any) => (
+                {tickets.map((t) => (
                   <Card key={t.id}><CardContent className="p-4">
                     <div className="flex items-center justify-between gap-2">
                       <p className="font-medium">{t.subject}</p>
@@ -737,7 +765,7 @@ const CustomerDashboard = () => {
                 <SelectTrigger><SelectValue placeholder="Select an order" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">No specific order</SelectItem>
-                  {orders.map((o: any) => <SelectItem key={o.id} value={String(o.id)}>Order #{o.id} · {fmtDate(o.eventDate)}</SelectItem>)}
+                  {orders.map((o) => <SelectItem key={o.id} value={String(o.id)}>Order #{o.id} · {fmtDate(o.eventDate)}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
@@ -762,7 +790,7 @@ const CustomerDashboard = () => {
           <div className="space-y-3">
             {dishOrder && orderDishes(dishOrder).map((dish) => {
               const prior = (data?.dishReviews || []).find(
-                (r: any) => r.orderId === dishOrder.id && r.dishName === dish.name
+                (r) => r.orderId === dishOrder.id && r.dishName === dish.name
               );
               const value = dishRatings[dish.name] || { rating: 5, comment: "" };
               return (
