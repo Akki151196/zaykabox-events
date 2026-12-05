@@ -13,22 +13,26 @@ function getSessionSecret(): string {
   if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 16) {
     return process.env.SESSION_SECRET;
   }
-  const dbUrl = getDatabaseUrl();
-  if (dbUrl) {
-    return deriveSecret(dbUrl + "|session");
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "SESSION_SECRET is required in production and must be at least 16 characters long."
+    );
   }
-  return deriveSecret("zaykabox-default-session-secret");
+  // Development-only fallback so local dev still works without configuration.
+  return deriveSecret("zaykabox-dev-only-session-secret");
 }
 
 function getJwtSecret(): string {
   if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 16) {
     return process.env.SESSION_SECRET;
   }
-  const dbUrl = getDatabaseUrl();
-  if (dbUrl) {
-    return deriveSecret(dbUrl + "|jwt");
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "SESSION_SECRET is required in production and must be at least 16 characters long."
+    );
   }
-  return deriveSecret("zaykabox-default-jwt-secret");
+  // Development-only fallback so local dev still works without configuration.
+  return deriveSecret("zaykabox-dev-only-jwt-secret");
 }
 
 function timingSafeEqual(a: string, b: string): boolean {
@@ -95,31 +99,16 @@ export async function setupAuth(app: Express) {
     }
 
     if (!user || !user.password) {
-      console.warn("Login failed: user not found for credential:", username);
       return res.status(401).json({ message: "Invalid username or password" });
     }
 
-    // Users inserted by hand into Neon can hold a plain-text password. bcrypt can
-    // never match that, so compare in constant time and upgrade the row to a hash.
-    let isValid: boolean;
-    if (/^\$2[aby]\$/.test(user.password)) {
-      isValid = await bcrypt.compare(password, user.password);
-    } else {
-      const stored = Buffer.from(String(user.password));
-      const supplied = Buffer.from(String(password));
-      isValid = stored.length === supplied.length && crypto.timingSafeEqual(stored, supplied);
-      if (isValid) {
-        try {
-          await authStorage.updateUserPassword(user.id!, await bcrypt.hash(password, 10));
-          console.warn("Upgraded legacy plain-text password to bcrypt for user:", username);
-        } catch (e) {
-          console.warn("Password upgrade failed for user:", username, (e as Error).message);
-        }
-      }
+    // Only bcrypt hashes are accepted. Plain-text passwords are never supported.
+    if (!/^\$2[aby]\$/.test(user.password)) {
+      return res.status(401).json({ message: "Invalid username or password" });
     }
+    const isValid = await bcrypt.compare(password, user.password);
 
     if (!isValid) {
-      console.warn("Login failed: wrong password for user:", username);
       return res.status(401).json({ message: "Invalid username or password" });
     }
 

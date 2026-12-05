@@ -313,7 +313,12 @@ export async function seedAdminUser() {
   const existingByEmail = existingUsers.find(u => u.email === "admin@zaykabox.com");
   if (existingByEmail) return;
 
-  const hashedPassword = await bcrypt.hash("ZaykaAdmin@2026", 10);
+  const adminPassword = process.env.ADMIN_SEED_PASSWORD;
+  if (!adminPassword || adminPassword.length < 12) {
+    console.warn("Skipping admin seed: set ADMIN_SEED_PASSWORD (>=12 chars) to create the initial admin account.");
+    return;
+  }
+  const hashedPassword = await bcrypt.hash(adminPassword, 10);
   const id = crypto.randomUUID();
   await sheetsClient.append("Users", {
     id,

@@ -23,7 +23,12 @@ if (!connectionString) {
 
 export const pool = new pg.Pool({
   connectionString,
-  ssl: { rejectUnauthorized: false },
+  // In production, verify the server certificate. In development, allow
+  // self-signed certs (e.g. Replit's internal Postgres) for convenience.
+  ssl:
+    process.env.NODE_ENV === "production"
+      ? { rejectUnauthorized: true }
+      : { rejectUnauthorized: false },
   max: 5,
   idleTimeoutMillis: 30_000,
   connectionTimeoutMillis: 15_000,

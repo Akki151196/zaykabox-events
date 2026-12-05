@@ -27,7 +27,20 @@ export async function createApp(options: { serveStatic?: boolean } = {}) {
   });
 
   app.use(helmet({
-    contentSecurityPolicy: false,
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'", "'unsafe-inline'", "https://www.gstatic.com", "https://apis.google.com"],
+        styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+        fontSrc: ["'self'", "https://fonts.gstatic.com"],
+        imgSrc: ["'self'", "data:", "blob:", "https:"],
+        connectSrc: ["'self'", "https:", "wss:"],
+        frameSrc: ["'self'", "https://accounts.google.com", "https://*.firebaseapp.com"],
+        objectSrc: ["'none'"],
+        baseUri: ["'self'"],
+        formAction: ["'self'"],
+      },
+    },
     crossOriginEmbedderPolicy: false,
     // Firebase Google sign-in opens a popup that must keep its opener link.
     // The helmet default ("same-origin") makes the popup close immediately.
@@ -147,25 +160,30 @@ export async function createApp(options: { serveStatic?: boolean } = {}) {
   });
 
   app.get("/api/health", async (_req, res) => {
-    const config = envSnapshot();
     try {
       await db.execute(sql`SELECT 1`);
-      res.json({ status: "ok", db: "connected", config });
+      // Only expose detailed diagnostics in non-production environments.
+      if (process.env.NODE_ENV !== "production") {
+        res.json({ status: "ok", db: "connected", config: envSnapshot() });
+      } else {
+        res.json({ status: "ok", db: "connected" });
+      }
     } catch (e: any) {
       console.error("Health check DB error:", e);
-      // Redact anything that looks like a connection string; never echo credentials.
-      const scrub = (s: unknown) =>
-        String(s ?? "")
-          .replace(/postgres(ql)?:\/\/\S+/gi, "[redacted-connection-string]")
-          .slice(0, 400);
-      res.status(500).json({
-        status: "error",
-        db: "disconnected",
-        config,
-        error: scrub(e?.message || e),
-        code: e?.code || e?.cause?.code || null,
-        detail: scrub(e?.cause?.message || ""),
-      });
+      if (process.env.NODE_ENV !== "production") {
+        const scrub = (s: unknown) =>
+          String(s ?? "")
+            .replace(/postgres(ql)?:\/\/\S+/gi, "[redacted-connection-string]")
+            .slice(0, 400);
+        res.status(500).json({
+          status: "error",
+          db: "disconnected",
+          error: scrub(e?.message || e),
+          code: e?.code || e?.cause?.code || null,
+        });
+      } else {
+        res.status(500).json({ status: "error", db: "disconnected" });
+      }
     }
   });
 

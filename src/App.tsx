@@ -50,6 +50,8 @@ import TastingBooking from "./pages/TastingBooking";
 import CustomerDashboard from "./pages/CustomerDashboard";
 import MyOrders from "./pages/MyOrders";
 import WhatsAppButton from "@/components/WhatsAppButton";
+import MobileBottomBar from "@/components/MobileBottomBar";
+import ErrorBoundary from "@/components/ErrorBoundary";
 import { getAuthToken } from "@/hooks/use-auth";
 
 const queryClient = new QueryClient({
@@ -156,23 +158,33 @@ const AppContent = () => {
 
   return (
     <>
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:bg-primary focus:text-primary-foreground focus:rounded-md"
+      >
+        Skip to main content
+      </a>
       <Header />
       <EmailVerificationBanner />
       <AuthModal />
-      <Routes>
-        <Route path="/" element={<Index />} />
-        <Route path="/packages" element={<Packages />} />
-        <Route path="/packages/:id" element={<PackageDetail />} />
-        <Route path="/checkout" element={<Checkout />} />
-        <Route path="/menu-builder" element={<MenuBuilder />} />
-        <Route path="/tasting" element={<TastingBooking />} />
-        <Route path="/account" element={<ProtectedRoute><CustomerDashboard /></ProtectedRoute>} />
-        <Route path="/my-orders" element={<ProtectedRoute><MyOrders /></ProtectedRoute>} />
-        <Route path="/track-order" element={<ProtectedRoute><OrderTracking /></ProtectedRoute>} />
-        <Route path="*" element={<NotFound />} />
-      </Routes>
+      <main id="main-content" className="flex-1">
+        <Routes>
+          <Route path="/" element={<Index />} />
+          <Route path="/packages" element={<Packages />} />
+          <Route path="/packages/:id" element={<PackageDetail />} />
+          <Route path="/checkout" element={<Checkout />} />
+          <Route path="/menu-builder" element={<MenuBuilder />} />
+          <Route path="/tasting" element={<TastingBooking />} />
+          <Route path="/account" element={<ProtectedRoute><CustomerDashboard /></ProtectedRoute>} />
+          <Route path="/my-orders" element={<ProtectedRoute><MyOrders /></ProtectedRoute>} />
+          <Route path="/track-order" element={<ProtectedRoute><OrderTracking /></ProtectedRoute>} />
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </main>
       <Footer />
       <WhatsAppButton />
+      <MobileBottomBar />
+      <div className="md:hidden h-16" aria-hidden="true" />
     </>
   );
 };
@@ -186,7 +198,9 @@ const App = () => (
           <Sonner />
           <BrowserRouter>
             <ScrollToTop />
-            <AppContent />
+            <ErrorBoundary>
+              <AppContent />
+            </ErrorBoundary>
           </BrowserRouter>
         </CustomerAuthProvider>
       </EventProvider>

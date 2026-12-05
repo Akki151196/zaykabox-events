@@ -77,7 +77,7 @@ const StaticHero = () => {
               size="lg"
               variant="outline"
               onClick={() => navigate("/packages")}
-              className="bg-red-600 text-white hover:bg-red-700 border-red-600 text-base px-8 py-6 rounded-full"
+              className="bg-transparent text-primary-foreground border-primary-foreground/40 hover:bg-primary-foreground/10 text-base px-8 py-6 rounded-full"
             >
               View Packages
             </Button>
